@@ -1,5 +1,5 @@
 const prefix = 'letter-shell:' + self.registration.scope + ':';
-const cacheName = prefix + 'f20e577fca8fe7';
+const cacheName = prefix + '73b7d6c3671da0';
 const files = ['./index.html','./manifest.webmanifest','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-1024.png'];
 const urls = new Set(files.map(path => new URL(path,self.registration.scope).href));
 self.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files.map(path => new Request(path,{cache:'reload'}))))));
