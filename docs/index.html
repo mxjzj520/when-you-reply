@@ -416,8 +416,8 @@ html,body{margin:0;height:100%}body{height:100dvh}
   #feedback-box header{min-height:52px;position:relative}#feedback-box[data-page=list] header{height:72px;align-items:flex-start}#feedback-box[data-page=list] #fb-title{position:absolute;bottom:0;left:0;font-size:12px;font-weight:600}
   #feedback-box .fb-phone{display:inline-block}#feedback-box .fb-desktop{display:none}#feedback-box [data-cmd=close],#feedback-box [data-cmd=more],#feedback-box [data-cmd=new-mobile]{border:0;background:none;box-shadow:none;width:44px;height:44px;padding:0;color:#5d625c}#feedback-box [data-cmd=close]{order:-1;margin-left:-12px}#feedback-box [data-cmd=more]{margin-right:-12px;display:grid;place-items:center}#feedback-box:not([data-page=list]) [data-cmd=more]{visibility:hidden}#feedback-box svg{width:19px;height:19px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
   #feedback-box .fb-tools{display:none}#feedback-box.menu-open .fb-tools{position:absolute;top:calc(44px + env(safe-area-inset-top));right:max(20px,env(safe-area-inset-right));z-index:1;display:flex;flex-direction:column;align-items:stretch;padding:4px 8px;background:#fff;border:0;border-radius:6px;box-shadow:0 3px 18px #0001}#feedback-box .fb-tools:before{content:none}
-  #feedback-box .fb-row{border:0}#feedback-box:not(.selecting) .fb-select{display:none}#feedback-box .fb-note{padding:8px 0}#feedback-box .fb-preview{font-size:11px;color:#40413f;line-height:1.85}#feedback-box .fb-meta.fb-desktop{display:none}#feedback-box .fb-meta.fb-phone{order:1;display:block;margin-top:4px;font-size:10px;line-height:1.6;color:#696c66;font-variant-numeric:tabular-nums}#feedback-box #fb-batch{min-height:52px;justify-content:flex-end;border:0}#feedback-box #fb-batch[hidden]{display:flex!important}#feedback-box [data-cmd=new-mobile]{display:grid;place-items:center}#feedback-box #fb-batch:not([hidden]) [data-cmd=send]{order:-1;margin-right:auto;margin-left:0}#feedback-box .fb-row.is-done .fb-preview{color:#70716e}
-  #feedback-box #fb-rows{scrollbar-width:none}#feedback-box #fb-rows::-webkit-scrollbar{display:none}#feedback-box textarea#fb-text{font-size:13px}#feedback-box #fb-saved{display:none}#feedback-box[data-page=edit] h2{font-size:14px}#feedback-box .fb-mask{display:grid;gap:4px;padding:8px;width:154px}#feedback-box .fb-mask input{width:100%;margin:0;accent-color:#666}
+  #feedback-box .fb-row{border:0}#feedback-box .fb-select{display:none}#feedback-box .fb-note{padding:8px 0}#feedback-box .fb-preview{font-size:11px;color:#40413f;line-height:1.85}#feedback-box .fb-meta.fb-desktop{display:none}#feedback-box .fb-meta.fb-phone{order:1;display:block;margin-top:4px;font-size:10px;line-height:1.6;color:#696c66;font-variant-numeric:tabular-nums}#feedback-box #fb-batch{min-height:52px;justify-content:flex-end;border:0}#feedback-box #fb-batch[hidden]{display:flex!important}#feedback-box [data-cmd=new-mobile]{display:grid;place-items:center}#feedback-box #fb-batch:not([hidden]) [data-cmd=send]{order:-1;margin-right:auto;margin-left:0}#feedback-box .fb-row.is-done .fb-preview{color:#70716e}
+  #feedback-box #fb-rows{scrollbar-width:none}#feedback-box #fb-rows::-webkit-scrollbar{display:none}#feedback-box textarea#fb-text{font-size:13px}#feedback-box #fb-saved{display:none}#feedback-box[data-page=edit] h2{font-size:14px}
 }
 #custom-1787662108853.default-ink .cloud-page{--text:#f6f4ef}
 #custom-1787662108853.default-accent .cloud-page{--accent:#faf8f4}
@@ -431,6 +431,9 @@ html,body{margin:0;height:100%}body{height:100dvh}
   #custom-1787662108853 .cover-tools,#custom-1787662108853 .glass-circle.circle-left,#custom-1787662108853 .glass-circle.circle-topleft{left:max(16px,env(safe-area-inset-left))}
   #custom-1787662108853 .draft-edit-tools,#custom-1787662108853 .glass-circle.circle-topleft{top:max(16px,env(safe-area-inset-top))}
 }
+#fb-appearance{box-sizing:border-box;width:min(82%,340px);max-height:85dvh;margin:auto;padding:18px;border:1px solid #ffffffb3;border-radius:20px;background:linear-gradient(135deg,#fffffff2,#ffffffe0);box-shadow:0 8px 32px #0000000c,inset 0 1px 2px #ffffffb3;color:#333;font:13px/1.6 system-ui,sans-serif;color-scheme:light;-webkit-tap-highlight-color:transparent}
+#fb-appearance::backdrop{background:#1616161a}#fb-appearance h2{font:inherit;text-align:center;margin:0 0 12px;color:#555}#fb-appearance label{display:grid;grid-template-columns:5em minmax(0,1fr) 3.3em;gap:8px;align-items:center;min-height:44px}#fb-appearance select{grid-column:2/-1;background:#fffc;border:1px solid #0001;border-radius:8px;padding:6px;color:inherit;font:inherit}#fb-appearance input{min-width:0;width:100%;accent-color:#666}#fb-appearance span{text-align:right;color:#666;font-variant-numeric:tabular-nums}#fb-appearance footer{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #0001;margin-top:8px}#fb-appearance button{min-height:44px;padding:4px 12px;border:0;background:none;font:inherit;color:#444}#fb-appearance :focus-visible{outline:1px solid #777;outline-offset:2px}
+@media(max-width:700px),(max-height:550px) and (pointer:coarse){#feedback-box{font-family:var(--fb-font,system-ui,sans-serif)}#feedback-box .fb-preview{font-size:var(--fb-size,11px)}#feedback-box .fb-meta.fb-phone{font-size:max(9px,calc(var(--fb-size,11px) - 1px))}#feedback-box textarea#fb-text{font-family:inherit;font-size:calc(var(--fb-size,11px) + 2px)}#feedback-box[data-page=list] #fb-title{font-size:calc(var(--fb-size,11px) + 1px)}}
 </style></head><body>
 <div id="custom-1787662108853" class="letter-widget">
   <div class="pages-wrap">
@@ -1081,10 +1084,15 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
 </script>
 <dialog id="feedback-box" aria-labelledby="fb-title">
 <header><h2 id="fb-title">投信箱</h2><button type="button" data-cmd="close" aria-label="关闭" title="关闭"><span class="fb-desktop">×</span><svg class="fb-phone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="fb-phone" data-cmd="more" aria-label="更多" aria-expanded="false" aria-controls="fb-tools"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>
-<section data-view="list"><div class="fb-tools" id="fb-tools"><button data-cmd="new">＋ 新便签</button><button data-cmd="refresh" hidden>刷新状态</button><button data-cmd="connection">连接</button><label class="fb-phone fb-mask">白色遮罩 <input id="fb-opacity" type="range" min="0" max="100" step="1" value="95"></label><button class="fb-phone" data-cmd="select">选择</button></div><div id="fb-rows"></div><footer id="fb-batch" hidden><button data-cmd="new-mobile" aria-label="新增反馈" title="新增反馈"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M4 20l5-1L21 7a2 2 0 0 0-4-4L5 15z"/></svg></button><button data-cmd="send">寄出所选</button></footer></section>
+<section data-view="list"><div class="fb-tools" id="fb-tools"><button data-cmd="new">＋ 新便签</button><button data-cmd="refresh" hidden>刷新状态</button><button data-cmd="connection">连接</button><button class="fb-phone" data-cmd="appearance" aria-haspopup="dialog">外观</button></div><div id="fb-rows"></div><footer id="fb-batch" hidden><button data-cmd="new-mobile" aria-label="新增反馈" title="新增反馈"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M4 20l5-1L21 7a2 2 0 0 0-4-4L5 15z"/></svg></button><button data-cmd="send">寄出所选</button></footer></section>
 <section data-view="edit" hidden><label for="fb-text">便签正文</label><textarea id="fb-text" maxlength="60000" placeholder="记下遇到的问题……"></textarea><footer><button data-cmd="back">返回</button><small id="fb-saved"></small><button data-cmd="send-one">寄出</button></footer></section>
 <section data-view="connect" hidden><label for="fb-key">本机信箱令牌</label><input id="fb-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴细粒度令牌"><p><a href="https://github.com/settings/personal-access-tokens/new?name=When+You+Reply+Inbox&amp;target_name=mxjzj520&amp;issues=write" target="_blank" rel="noopener noreferrer">在 GitHub 创建令牌 ↗</a><small>只选 when-you-reply-inbox，Issues 选 Read and write。令牌保存在此浏览器，仅在自己的设备上连接。</small></p><footer><button data-cmd="back">返回</button><button data-cmd="forget">断开并清除</button><button data-cmd="connect">保存连接</button></footer></section>
 <output aria-live="polite"></output></dialog>
+<dialog id="fb-appearance" aria-labelledby="fb-appearance-title"><h2 id="fb-appearance-title">外观</h2>
+<label>遮罩浓度<input id="fb-opacity" type="range" min="0" max="100" step="1"><span id="fb-opacity-value"></span></label>
+<label>字体<select id="fb-font"><option value="system">系统默认</option><option value="serif">衬线</option><option value="kai">楷体</option></select></label>
+<label>字号<input id="fb-size" type="range" min="10" max="18" step="1"><span id="fb-size-value"></span></label>
+<footer><button type="button" id="fb-style-cancel">取消</button><button type="button" id="fb-style-save">保存</button></footer><output aria-live="polite"></output></dialog>
 <script>
 (()=>{
   const d=document.querySelector('#feedback-box'), q=s=>d.querySelector(s), command=s=>q('[data-cmd="'+s+'"]');
@@ -1098,14 +1106,23 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
   const mobileLayout=matchMedia('(max-width:700px),(max-height:550px) and (pointer:coarse)');
   let postedCount=0;
   function title(){q('#fb-title').textContent={list:mobileLayout.matches?('问题反馈（'+postedCount+'）'):'投信箱',edit:mobileLayout.matches?'反馈':'便签',connect:'信箱连接'}[view]}
-  const mask=q('#fb-opacity'),maskKey='wyr.feedback-mask.v1';
-  function setMask(v){mask.value=String(v);d.style.setProperty('--fb-opacity',String(Number(mask.value)/100))}
-  mask.oninput=()=>setMask(mask.value);mask.onchange=()=>{try{localStorage.setItem(maskKey,mask.value)}catch{msg('遮罩设置未能保存。')}};
+  const appearance=document.querySelector('#fb-appearance'), pick=s=>appearance.querySelector(s),mask=pick('#fb-opacity'),font=pick('#fb-font'),size=pick('#fb-size');
+  const styleKey='wyr.feedback-style.v1',legacyMask='wyr.feedback-mask.v1',fonts={system:'system-ui,sans-serif',serif:'"Songti SC","SimSun",serif',kai:'"Kaiti SC","STKaiti","KaiTi",cursive'};
+  const bounded=(v,min,max,def)=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?def:Math.min(max,Math.max(min,Math.round(Number(v))));
+  function readStyle(){let v;try{v=JSON.parse(localStorage.getItem(styleKey))}catch{}return {mask:bounded(v?.mask??localStorage.getItem(legacyMask),0,100,95),size:bounded(v?.size,10,18,11),font:Object.hasOwn(fonts,v?.font)?v.font:'system'}}
+  function draftStyle(){return {mask:Number(mask.value),size:Number(size.value),font:font.value}}
+  function paintStyle(v){d.style.setProperty('--fb-opacity',String(v.mask/100));d.style.setProperty('--fb-font',fonts[v.font]);d.style.setProperty('--fb-size',v.size+'px');pick('#fb-opacity-value').textContent=v.mask+'%';pick('#fb-size-value').textContent=v.size+'px'}
+  let originalStyle;
+  command('appearance').onclick=()=>{menu(false);originalStyle=readStyle();mask.value=originalStyle.mask;size.value=originalStyle.size;font.value=originalStyle.font;paintStyle(originalStyle);pick('output').textContent='';appearance.showModal()};
+  appearance.oninput=()=>paintStyle(draftStyle());font.onchange=appearance.oninput;
+  function dismissStyle(){paintStyle(originalStyle);appearance.close();command('more').focus()}
+  pick('#fb-style-cancel').onclick=dismissStyle;appearance.oncancel=e=>{e.preventDefault();dismissStyle()};
+  pick('#fb-style-save').onclick=()=>{const v=draftStyle();try{localStorage.setItem(styleKey,JSON.stringify(v));paintStyle(v);appearance.close();command('more').focus()}catch{pick('output').textContent='无法保存，请重试。'}};
+  mobileLayout.addEventListener('change',()=>{if(!mobileLayout.matches&&appearance.open)dismissStyle()});
   mobileLayout.addEventListener('change',title);
   function menu(on){d.classList.toggle('menu-open',on);command('more').setAttribute('aria-expanded',String(on))}
   command('more').onclick=()=>menu(!d.classList.contains('menu-open'));
-  command('select').onclick=()=>{const on=d.classList.toggle('selecting');command('select').textContent=on?'结束选择':'选择';menu(false);if(!on){selected.clear();renderNotes()}};
-  d.addEventListener('click',e=>{if(!e.target.closest('[data-cmd=more],.fb-mask'))menu(false)});
+  d.addEventListener('click',e=>{if(!e.target.closest('[data-cmd=more]'))menu(false)});
   function show(s){view=s;d.dataset.page=s;menu(false);title();d.querySelectorAll('[data-view]').forEach(el=>el.hidden=el.dataset.view!==s);q('#fb-key').value='';msg('')}
   function buttons(){q('#fb-batch').hidden=!selected.size;command('send').disabled=!selected.size||busy;command('send').textContent='寄出所选（'+selected.size+'）';command('send-one').disabled=busy||!editing?.text.trim();command('refresh').disabled=busy||syncing}
   function status(n){return n.receipt?(n.issueState==='completed'?'已解决':n.issueState==='closed'?'已关闭':'已寄出')+' #'+n.receipt:n.pending?'待核对':'草稿'}
@@ -1119,7 +1136,7 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
   function scheduleSave(){if(!editing||editor.readOnly)return;if(!dirty)saved.textContent='编辑中';dirty=true;sendOne.disabled=busy||!editor.value.trim();clearTimeout(saveTimer);saveTimer=setTimeout(save,240)}
   window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
   function leave(){if(busy||!save())return;q('#fb-key').value='';d.close()}
-  document.querySelector('.feedback-open').onclick=()=>{selected.clear();d.classList.remove('selecting');command('select').textContent='选择';d.style.setProperty('--mail-cover',getComputedStyle(document.querySelector('.bg-display-cover')).backgroundImage);d.showModal();try{setMask(localStorage.getItem(maskKey)??95);list();syncStatus(false)}catch{msg('无法读取本机草稿。');command('send').disabled=true}};
+  document.querySelector('.feedback-open').onclick=()=>{selected.clear();d.style.setProperty('--mail-cover',getComputedStyle(document.querySelector('.bg-display-cover')).backgroundImage);d.showModal();try{paintStyle(readStyle());list();syncStatus(false)}catch{msg('无法读取本机草稿。');command('send').disabled=true}};
   editor.oninput=scheduleSave;editor.onblur=save;command('close').onclick=leave;d.addEventListener('cancel',e=>{e.preventDefault();leave()});
   command('new').onclick=()=>edit({id:crypto.randomUUID(),time:Date.now(),text:''});
   command('new-mobile').onclick=command('new').onclick;
