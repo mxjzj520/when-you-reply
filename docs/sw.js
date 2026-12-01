@@ -1,8 +1,12 @@
 const prefix = 'letter-shell:' + self.registration.scope + ':';
-const cacheName = prefix + 'c7b02479b58570';
+const cacheName = prefix + 'bababe90ae74f8';
 const files = ['./index.html','./manifest.webmanifest','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-1024.png'];
 const urls = new Set(files.map(path => new URL(path,self.registration.scope).href));
-self.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files.map(path => new Request(path,{cache:'reload'}))))));
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const cache = await caches.open(cacheName);
+  await cache.addAll(files.map(path => new Request(path,{cache:'reload'})));
+  await self.skipWaiting();
+})()));
 self.addEventListener('activate', event => event.waitUntil((async () => {
   for (const key of await caches.keys()) if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key);
   await self.clients.claim();
