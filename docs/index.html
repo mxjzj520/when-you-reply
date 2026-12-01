@@ -401,7 +401,14 @@ html,body{margin:0;height:100%}body{height:100dvh}
   #feedback-box::backdrop{background:#fff;backdrop-filter:none}
   #feedback-box{position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:env(safe-area-inset-top,0px) max(20px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(20px,env(safe-area-inset-left,0px));border:0;border-radius:0;box-shadow:none}
   #feedback-box section{flex:1}#feedback-box #fb-rows{flex:1}#feedback-box textarea{height:auto;flex:1}#feedback-box footer{margin-top:4px}
+  #feedback-box{overflow:hidden;padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right))}
+  #feedback-box header{display:flex;justify-content:space-between;min-height:54px;border:0}#feedback-box h2{font-size:20px;font-weight:550}#feedback-box [data-cmd=close]{font-size:20px}
+  #feedback-box [data-view=list]{overflow:hidden;padding-top:0}#feedback-box .fb-tools{justify-content:flex-end;min-height:44px}#feedback-box .fb-tools:before{content:'便签';margin-right:auto;color:var(--mail-muted);font-size:12px}#feedback-box .fb-tools [data-cmd=new]{display:none}#feedback-box .fb-tools button{margin:0;padding:0 8px;font-size:12px}
+  #feedback-box #fb-rows{overscroll-behavior:contain}#feedback-box .fb-note{padding:15px 0}#feedback-box .fb-row{gap:8px}#feedback-box .fb-meta{font-size:12px}#feedback-box #fb-batch{display:flex;margin:0;padding:4px 0;min-height:48px}#feedback-box #fb-batch[hidden]{display:flex!important}#feedback-box #fb-batch[hidden] [data-cmd=send]{display:none}#feedback-box [data-cmd=new-mobile]{display:inline-flex;align-items:center;gap:8px;font-weight:550;padding-left:0}
+  #feedback-box [data-view=edit]{overflow:hidden;padding-top:0}#feedback-box [data-view=edit] label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#feedback-box textarea#fb-text{padding:12px 0;margin:0;min-height:0;line-height:1.85}#feedback-box [data-view=edit] footer{min-height:48px;margin:0}#feedback-box [data-view=edit] small{margin-inline:auto}#feedback-box [data-view=edit] footer button{margin:0}
 }
+@media(min-width:701px){#feedback-box [data-cmd=new-mobile]{display:none}}
+@media(max-height:550px) and (pointer:coarse){#feedback-box [data-cmd=new-mobile]{display:inline-flex}}
 #custom-1787662108853.default-ink .cloud-page{--text:#f6f4ef}
 #custom-1787662108853.default-accent .cloud-page{--accent:#faf8f4}
 :is(#custom-1787662108853,#feedback-box) :is(textarea,input:not([type]),input:is([type=text],[type=password],[type=number],[type=search],[type=email],[type=url],[type=tel]),[contenteditable]:not([contenteditable=false])){-webkit-appearance:none;appearance:none}
@@ -1057,7 +1064,7 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
 </script>
 <dialog id="feedback-box" aria-labelledby="fb-title">
 <header><h2 id="fb-title">投信箱</h2><button type="button" data-cmd="close" aria-label="关闭" title="关闭">×</button></header>
-<section data-view="list"><div class="fb-tools"><button data-cmd="new">＋ 新便签</button><button data-cmd="refresh" hidden>刷新状态</button><button data-cmd="connection">连接</button></div><div id="fb-rows"></div><footer id="fb-batch" hidden><button data-cmd="send">寄出所选</button></footer></section>
+<section data-view="list"><div class="fb-tools"><button data-cmd="new">＋ 新便签</button><button data-cmd="refresh" hidden>刷新状态</button><button data-cmd="connection">连接</button></div><div id="fb-rows"></div><footer id="fb-batch" hidden><button data-cmd="new-mobile">＋ 新便签</button><button data-cmd="send">寄出所选</button></footer></section>
 <section data-view="edit" hidden><label for="fb-text">便签正文</label><textarea id="fb-text" maxlength="60000" placeholder="记下遇到的问题……"></textarea><footer><button data-cmd="back">返回</button><small id="fb-saved"></small><button data-cmd="send-one">寄出</button></footer></section>
 <section data-view="connect" hidden><label for="fb-key">本机信箱令牌</label><input id="fb-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴细粒度令牌"><p><a href="https://github.com/settings/personal-access-tokens/new?name=When+You+Reply+Inbox&amp;target_name=mxjzj520&amp;issues=write" target="_blank" rel="noopener noreferrer">在 GitHub 创建令牌 ↗</a><small>只选 when-you-reply-inbox，Issues 选 Read and write。令牌保存在此浏览器，仅在自己的设备上连接。</small></p><footer><button data-cmd="back">返回</button><button data-cmd="forget">断开并清除</button><button data-cmd="connect">保存连接</button></footer></section>
 <output aria-live="polite"></output></dialog>
@@ -1065,7 +1072,7 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
 (()=>{
   const d=document.querySelector('#feedback-box'), q=s=>d.querySelector(s), command=s=>q('[data-cmd="'+s+'"]');
   const repo='mxjzj520/when-you-reply-inbox', endpoint='https://api.github.com/repos/'+repo, prefix='wyr.private-note.v1.';
-  const selected=new Set();let editing=null,busy=false,view='list',syncing=false;
+  const selected=new Set(),rows=new Map();let editing=null,busy=false,view='list',syncing=false,dirty=false,saveTimer,lastSync=0;
   // Keep the mailbox credential outside application backups and draft records.
   async function deviceKey(value){const db=await new Promise((ok,no)=>{const r=indexedDB.open('wyr-mail-device-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('connection');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});try{return await new Promise((ok,no)=>{const tx=db.transaction('connection',value===undefined?'readonly':'readwrite'),s=tx.objectStore('connection'),r=value===undefined?s.get(repo):value===null?s.delete(repo):s.put(value,repo);tx.oncomplete=()=>ok(r.result);tx.onabort=()=>no(tx.error||Error('本机连接保存失败。'))})}finally{db.close()}}
   const msg=t=>q('output').textContent=t;
@@ -1074,16 +1081,20 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
   function show(s){view=s;q('#fb-title').textContent={list:'投信箱',edit:'便签',connect:'信箱连接'}[s];d.querySelectorAll('[data-view]').forEach(el=>el.hidden=el.dataset.view!==s);q('#fb-key').value='';msg('')}
   function buttons(){q('#fb-batch').hidden=!selected.size;command('send').disabled=!selected.size||busy;command('send').textContent='寄出所选（'+selected.size+'）';command('send-one').disabled=busy||!editing?.text.trim();command('refresh').disabled=busy||syncing}
   function status(n){return n.receipt?(n.issueState==='completed'?'已解决':n.issueState==='closed'?'已关闭':'已寄出')+' #'+n.receipt:n.pending?'待核对':'草稿'}
-  function renderNotes(){const box=q('#fb-rows'),all=notes();box.replaceChildren();command('refresh').hidden=!all.some(n=>n.receipt);if(!all.length){const p=document.createElement('p');p.className='fb-empty';p.textContent='还没有便签';box.append(p)}
+  function renderNotes(){const box=q('#fb-rows'),all=notes(),frag=document.createDocumentFragment();rows.clear();command('refresh').hidden=!all.some(n=>n.receipt);if(!all.length){const p=document.createElement('p');p.className='fb-empty';p.textContent='还没有便签';frag.append(p)}
     all.forEach(n=>{const row=document.createElement('article'),b=document.createElement('button'),meta=document.createElement('span'),preview=document.createElement('span');row.className='fb-row';row.classList.toggle('is-done',n.issueState==='completed');b.type='button';b.className='fb-note';meta.className='fb-meta';meta.textContent=status(n)+' · '+new Date(n.time).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'});preview.className='fb-preview';preview.textContent=n.text.trim()||'空白便签';b.append(meta,preview);b.onclick=()=>edit(n);row.append(b);
-      if(!n.receipt&&!n.pending){const label=document.createElement('label'),c=document.createElement('input');label.className='fb-select';c.type='checkbox';c.checked=selected.has(n.id);c.setAttribute('aria-label','选择便签：'+n.text.slice(0,20));c.onchange=()=>{c.checked?selected.add(n.id):selected.delete(n.id);buttons()};label.append(c);row.append(label)}box.append(row)});buttons()}
+      if(!n.receipt&&!n.pending){const label=document.createElement('label'),c=document.createElement('input');label.className='fb-select';c.type='checkbox';c.checked=selected.has(n.id);c.setAttribute('aria-label','选择便签：'+n.text.slice(0,20));c.onchange=()=>{c.checked?selected.add(n.id):selected.delete(n.id);buttons()};label.append(c);row.append(label)}rows.set(n.id,{n,row,meta});frag.append(row)});box.replaceChildren(frag);buttons()}
   function list(){show('list');editing=null;renderNotes()}
   function edit(n){show('edit');editing=n;const t=q('#fb-text');t.value=n.text;t.readOnly=!!n.receipt||!!n.pending;t.classList.toggle('is-done',n.issueState==='completed');command('send-one').hidden=t.readOnly;q('#fb-saved').textContent=t.readOnly?status(n):'仅保存在本机';buttons();if(t.readOnly)command('close').focus();else t.focus()}
-  function save(){if(view!=='edit'||!editing||editing.receipt||editing.pending)return true;editing.text=q('#fb-text').value;buttons();try{if(editing.text||localStorage.getItem(prefix+editing.id))store(editing);q('#fb-saved').textContent='已存本机';return true}catch{msg('本机保存失败，请先复制正文。');return false}}
+  const editor=q('#fb-text'),saved=q('#fb-saved'),sendOne=command('send-one');
+  function save(){clearTimeout(saveTimer);if(!dirty||view!=='edit'||!editing||editing.receipt||editing.pending)return true;editing.text=editor.value;try{store(editing);dirty=false;saved.textContent='已存本机';return true}catch{msg('本机保存失败，请先复制正文。');return false}}
+  function scheduleSave(){if(!editing||editor.readOnly)return;if(!dirty)saved.textContent='编辑中';dirty=true;sendOne.disabled=busy||!editor.value.trim();clearTimeout(saveTimer);saveTimer=setTimeout(save,240)}
+  window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
   function leave(){if(busy||!save())return;q('#fb-key').value='';d.close()}
   document.querySelector('.feedback-open').onclick=()=>{selected.clear();d.showModal();try{list();syncStatus(false)}catch{msg('无法读取本机草稿。');command('send').disabled=true}};
-  q('#fb-text').oninput=save;command('close').onclick=leave;d.addEventListener('cancel',e=>{e.preventDefault();leave()});
+  editor.oninput=scheduleSave;editor.onblur=save;command('close').onclick=leave;d.addEventListener('cancel',e=>{e.preventDefault();leave()});
   command('new').onclick=()=>edit({id:crypto.randomUUID(),time:Date.now(),text:''});
+  command('new-mobile').onclick=command('new').onclick;
   d.querySelectorAll('[data-cmd="back"]').forEach(b=>b.onclick=()=>{if(save())list()});
   command('connection').onclick=()=>run(async()=>{show('connect');msg(await deviceKey()?'本机已保存连接。':'尚未连接。')});
   command('forget').onclick=()=>run(async()=>{await deviceKey(null);list();msg('已清除本机授权，草稿仍保留。')});
@@ -1094,9 +1105,9 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
     if(body&&(r.status!==201||!Number.isSafeInteger(j.number)||j.number<=0))throw Error('未收到有效的投递编号。');return j}
   async function run(f){if(busy)return;busy=true;const locked=[...d.querySelectorAll('button:not(:disabled),input:not(:disabled)')];locked.forEach(b=>b.disabled=true);try{await f()}catch(e){msg(e.message||'操作失败。')}finally{busy=false;locked.forEach(b=>b.disabled=false);buttons()}}
   command('connect').onclick=()=>run(async()=>{const val=q('#fb-key').value.trim();if(!/^github_pat_[A-Za-z0-9_]+$/.test(val))throw Error('请使用仅授权此仓库的 GitHub 细粒度令牌。');msg('正在核对私有信箱…');await api(val);await deviceKey(val);list();msg('已保存本机连接。')});
-  async function syncStatus(manual){if(syncing||busy||command('refresh').hidden)return;syncing=true;buttons();if(manual)msg('正在刷新状态…');try{const key=await deviceKey();if(!key){if(manual&&view==='list')msg('请先连接私有信箱。');return}const ids=[...new Set(notes().map(n=>n.receipt).filter(n=>Number.isSafeInteger(n)&&n>0))];if(!ids.length)return;await api(key);const states=new Map();let failed=false;
+  async function syncStatus(manual){if(syncing||busy||command('refresh').hidden||(!manual&&Date.now()-lastSync<30000))return;syncing=true;buttons();if(manual)msg('正在刷新状态…');try{const key=await deviceKey();if(!key){if(manual&&view==='list')msg('请先连接私有信箱。');return}const ids=[...new Set(Array.from(rows.values(),r=>r.n.receipt).filter(n=>Number.isSafeInteger(n)&&n>0))];if(!ids.length)return;await api(key);const states=new Map();let failed=false;
     for(let i=0;i<ids.length&&d.open;i+=5)await Promise.all(ids.slice(i,i+5).map(async id=>{try{const j=await api(key,null,id);states.set(id,j.state==='open'?'open':j.state_reason==='completed'?'completed':'closed')}catch{failed=true}}));
-    let changed=false;for(const n of notes())if(states.has(n.receipt)&&(n.issueState||'open')!==states.get(n.receipt)){n.issueState=states.get(n.receipt);store(n);changed=true}if(d.open&&view==='list'&&!busy){if(changed&&!q('#fb-rows').contains(document.activeElement))renderNotes();if(manual)msg(failed?'部分状态未更新，已保留上次状态。':'状态已更新。')}
+    if(!failed&&states.size===ids.length)lastSync=Date.now();for(const {n,row,meta} of rows.values())if(states.has(n.receipt)&&(n.issueState||'open')!==states.get(n.receipt)){n.issueState=states.get(n.receipt);store(n);row.classList.toggle('is-done',n.issueState==='completed');meta.textContent=status(n)+' · '+new Date(n.time).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'});if(view==='edit'&&editing===n){editor.classList.toggle('is-done',n.issueState==='completed');saved.textContent=status(n)}}if(manual&&d.open&&view==='list'&&!busy)msg(failed?'部分状态未更新，已保留上次状态。':'状态已更新。')
   }catch(e){if(manual&&d.open&&view==='list')msg(e.message||'状态未更新。')}finally{syncing=false;buttons()}}
   command('refresh').onclick=()=>syncStatus(true);
   command('send').onclick=()=>sendNotes(selected);
