@@ -1,0 +1,7 @@
+(()=>{
+ const q=s=>document.querySelector(s),w=q('.letter-widget'),panel=q('[data-panel=prompt]'),tab=q('[data-tab=prompt]');
+ for(const s of ['.assistant-btn','.plugins-btn','.page-assistant','.page-plugins'])q(s)?.remove();
+ const shortcut=document.createElement('button');shortcut.type='button';shortcut.className='bar-icon';shortcut.title='提示词';shortcut.setAttribute('aria-label','提示词');shortcut.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>';q('.cover-tools-panel').append(shortcut);
+ const home=panel.parentNode,anchor=panel.nextSibling;tab.remove();const dialog=document.createElement('dialog');dialog.className='config-modal trial-prompts';dialog.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-height:none;max-width:none;margin:0';dialog.innerHTML='<header class="modal-title">提示词</header><footer class="modal-actions"><button class="btn-s">取消</button><button class="btn-p">保存</button></footer>';w.append(dialog);
+ const returnPanel=()=>{panel.style.display='none';home.insertBefore(panel,anchor);dialog.close()};shortcut.onclick=()=>{q('.settings-btn').click();q('.config-overlay').classList.add('hidden');dialog.insertBefore(panel,dialog.lastChild);panel.style.display='block';dialog.showModal()};dialog.querySelector('.btn-s').onclick=returnPanel;dialog.oncancel=e=>{e.preventDefault();returnPanel()};dialog.querySelector('.btn-p').onclick=()=>{returnPanel();q('.config-save').click()};
+})();
