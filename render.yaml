@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: when-you-reply-music
+    runtime: node
+    plan: free
+    buildCommand: npm install --prefix music --omit=dev --no-audit
+    startCommand: node music/start.mjs
+    healthCheckPath: /music/
