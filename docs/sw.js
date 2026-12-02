@@ -1,5 +1,5 @@
 const prefix = 'letter-shell:' + self.registration.scope + ':';
-const cacheName = prefix + '8e7b02ff47a039';
+const cacheName = prefix + '4dd21554de143f';
 const files = ['./index.html','./manifest.webmanifest','./mobile.webmanifest','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-1024.png'];
 const urls = new Set(files.map(path => new URL(path,self.registration.scope).href));
 self.addEventListener('install', event => event.waitUntil((async () => {
