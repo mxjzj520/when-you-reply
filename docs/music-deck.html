@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>正在播放 · 当你回信</title>
 <!-- 音乐搜索、播放地址、封面与歌词来自 GD 音乐台（music.gdstudio.xyz），仅限个人学习参考。播放器与搜索界面依据项目的两份 UI 原稿适配。 -->
 <style>
-:root{color-scheme:light;--paper:#fff;--fade:#f3f4f6;--ink:#1f2024;--muted:#696d76;--line:#e7e8ec;--surface:#f4f5f7;--accent:#bd3041;--pad:16px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+:root{color-scheme:light;--paper:#fff;--fade:#f3f4f6;--ink:#1f2024;--muted:#696d76;--line:#e7e8ec;--surface:#f4f5f7;--accent:#bd3041;--pad:16px;--music-width:100vw;--music-height:100dvh;font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 :root.night{color-scheme:dark;--paper:#25262a;--fade:#1c1d20;--ink:#edeef0;--muted:#aeb0b7;--line:#404146;--surface:#313239;--accent:#f88e9a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:var(--fade);color:var(--ink);scrollbar-width:none}
@@ -18,7 +18,7 @@ main{min-height:100%;background:linear-gradient(180deg,var(--paper),var(--fade))
 .player-wrap{width:min(100%,460px);margin:auto;min-height:100dvh;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left))}
 .play-header{display:grid;grid-template-columns:96px minmax(0,1fr) 96px;align-items:center;color:var(--muted)}
 .play-header #back{justify-self:start}.play-header #more{justify-self:end}.play-header h2{margin:0;text-align:center;font-size:17px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stage{--vinyl:min(76vw,330px,46dvh);flex:1;display:grid;justify-items:center;align-content:center;padding:calc(var(--vinyl)*.20) 0 20px}
+.stage{--vinyl:min(calc(var(--music-width)*.76),330px,calc(var(--music-height)*.46));flex:1;display:grid;justify-items:center;align-content:center;padding:calc(var(--vinyl)*.20) 0 20px}
 .record{position:relative;width:var(--vinyl);aspect-ratio:1;isolation:isolate;box-sizing:content-box;padding:calc(var(--vinyl)*.045);border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
 .disc{position:absolute;inset:calc(var(--vinyl)*.045);border-radius:50%;background:radial-gradient(circle at 30% 25%,#ffffff17,transparent 45%),repeating-radial-gradient(circle,#121212 0 2px,#1b1b1b 2px 3px);box-shadow:0 10px 30px #0004;animation:rotate 22s linear infinite paused}
 .label{position:absolute;inset:18%;border:4px solid #0a0a0a;border-radius:50%;overflow:hidden;background:linear-gradient(149deg,#dfe3e8 9%,#a1a9b1 47%,#d8dbdf 73%,#a4a9ae)}
@@ -57,7 +57,27 @@ main{min-height:100%;background:linear-gradient(180deg,var(--paper),var(--fade))
 #editor,.listrow,.tools{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);min-height:42px}.tools b{margin-right:auto}.tools button{font-size:12px}.listrow .item{display:grid;justify-items:start;min-width:0;flex:1;text-align:left;min-height:53px;align-content:center}.item b,.item small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.item small,.listrow small,.empty{color:var(--muted)}.thumb{width:36px;height:36px;flex:none;object-fit:cover;border-radius:4px;background:var(--surface)}#editor input{border:0;background:none;flex:1;min-width:0}
 @media(min-height:740px){.stage{padding-bottom:62px}}
 @media(max-width:340px){.player-wrap{--pad:12px}.play-header{grid-template-columns:88px minmax(0,1fr) 88px}.track-info h1{font-size:20px}.play-controls #toggle{width:60px;height:60px}}
-@media(max-height:520px){.stage{--vinyl:min(60vw,38dvh,230px);padding-top:calc(var(--vinyl)*.20);padding-bottom:12px}.progress input{height:32px}.times{min-height:24px}.play-controls #toggle{width:44px;height:44px}}
+@media(max-height:520px){.stage{--vinyl:min(calc(var(--music-width)*.60),calc(var(--music-height)*.38),230px);padding-top:calc(var(--vinyl)*.20);padding-bottom:12px}.progress input{height:32px}.times{min-height:24px}.play-controls #toggle{width:44px;height:44px}}
+@media(min-width:701px){
+  :root{
+    --music-width:390px;
+    --music-height:min(100dvh,844px);
+    --music-top:calc((100dvh - var(--music-height))/2);
+  }
+  main{
+    min-height:100dvh;
+    display:grid;
+    place-items:center;
+    background:linear-gradient(180deg,var(--paper) var(--music-top),var(--fade) calc(var(--music-top) + var(--music-height)));
+  }
+  .player-wrap{width:var(--music-width);min-height:var(--music-height)}
+  #panel{width:var(--music-width);height:var(--music-height);margin:auto}
+  #mini{
+    inset-inline:0;
+    bottom:calc(var(--music-top) + 10px);
+    width:calc(var(--music-width) - 2 * var(--pad));
+  }
+}
 @media(prefers-reduced-motion:reduce){.disc{animation:none}.arm{transition:none}}
 </style>
 <main>
