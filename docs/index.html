@@ -1187,6 +1187,13 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
 <header><h2 id="fb-title">投信箱</h2><button type="button" data-cmd="close" aria-label="关闭" title="关闭"><span class="fb-desktop">×</span><svg class="fb-phone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="fb-phone" data-cmd="more" aria-label="更多" aria-expanded="false" aria-controls="fb-tools"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>
 <section data-view="list"><div class="fb-tools" id="fb-tools"><button data-cmd="new">＋ 新便签</button><button data-cmd="refresh" hidden>刷新状态</button><button data-cmd="connection">连接</button><button class="fb-phone" data-cmd="history">历史</button><button class="fb-phone" data-cmd="appearance" aria-haspopup="dialog">外观</button></div><nav aria-label="信箱分类" style="display:flex;align-items:center;gap:8px"><button aria-current="page" style="font-weight:600">问题反馈</button><button data-cmd="open-design">UI 设计</button></nav><div id="fb-rows"></div><footer id="fb-batch" hidden><button data-cmd="new-mobile" aria-label="新增反馈" title="新增反馈"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M4 20l5-1L21 7a2 2 0 0 0-4-4L5 15z"/></svg></button><button data-cmd="send">寄出所选</button></footer></section>
 <style>
+@media(max-width:700px),(max-height:550px) and (pointer:coarse){
+  #feedback-box[open]{top:var(--mail-top,0px);bottom:auto;height:var(--mail-height,100dvh);overflow:clip}
+  #feedback-box>header{flex:0 0 auto}
+  #feedback-box #fb-rows,#feedback-box #fb-text{overscroll-behavior:contain}
+  #feedback-box [data-view=edit]{min-height:0;overflow:hidden}
+  #feedback-box [data-view=edit] #fb-text{min-height:0;overflow:auto}
+}
 #feedback-box [data-view=edit] footer [data-cmd=attach]{display:grid;place-items:center;min-width:40px;min-height:40px;margin:0;padding:0}
 #feedback-box [data-view=edit] footer [data-cmd=attach][hidden]{display:none}
 #feedback-box #fb-attachments{display:grid;gap:5px;max-height:22vh;overflow:auto}#fb-attachments:not(:empty){padding:3px 0 6px}
@@ -1216,6 +1223,20 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
   const store=n=>localStorage.setItem(prefix+n.id,JSON.stringify(n));
   function notes(){return Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>JSON.parse(localStorage.getItem(k))).filter(n=>n.receipt||n.pending||n.text.trim()||n.files?.length).sort((a,b)=>b.time-a.time)}
   const mobileLayout=matchMedia('(max-width:700px),(max-height:550px) and (pointer:coarse)');
+  let mailFrame=0;
+  function fitMail(){
+    mailFrame=0;
+    const viewport=window.visualViewport;
+    if(!d.open||!mobileLayout.matches||!viewport||Math.abs(viewport.scale-1)>.01){
+      d.style.removeProperty('--mail-top');d.style.removeProperty('--mail-height');return;
+    }
+    d.style.setProperty('--mail-top',viewport.offsetTop+'px');
+    d.style.setProperty('--mail-height',viewport.height+'px');
+  }
+  function queueMailFit(){if(!mailFrame)mailFrame=requestAnimationFrame(fitMail)}
+  for(const event of ['resize','scroll'])window.visualViewport?.addEventListener(event,()=>{if(d.open)queueMailFit()});
+  mobileLayout.addEventListener('change',queueMailFit);d.addEventListener('close',queueMailFit);
+
   let postedCount=0,inHistory=false;const archived=n=>!!n.receipt&&['completed','closed'].includes(n.issueState);
   function title(){q('#fb-title').textContent={list:mobileLayout.matches?(inHistory?'历史反馈':'问题反馈（'+postedCount+'）'):'投信箱',edit:mobileLayout.matches?'反馈':'便签',connect:'信箱连接'}[view]}
   const appearance=document.querySelector('#fb-appearance'), pick=s=>appearance.querySelector(s),mask=pick('#fb-opacity'),size=pick('#fb-size'),hex=pick('#fb-hex'),apply=pick('#fb-style-save');
@@ -1265,13 +1286,13 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
   command('history').onclick=()=>{inHistory=true;list()};command('follow').onclick=()=>{if(!archived(editing))return;const source=editing;inHistory=false;edit({id:crypto.randomUUID(),time:Date.now(),text:source.text,parentReceipt:source.receipt})};
   function list(){show('list');editing=null;renderNotes()}
   command('open-design').onclick=async()=>{try{if(!window.installDesignStudio)throw Error('工作区尚未载入，请重新打开页面');const launch=window.installDesignStudio({mail:d,openAppearance:()=>command('appearance').click(),refreshStyle:()=>paintStyle(readStyle()),handoff:async({title,note,files})=>{const n={id:crypto.randomUUID(),time:Date.now(),text:'UI 设计 · '+(title||'未命名设计')+(note?'\n\n'+note:''),files:[]};try{for(const file of files){if(file.size>25*1024*1024)throw Error('每份附件最多 25 MB');const id=crypto.randomUUID();await attachmentStore(id,'put',file);n.files.push({id,name:file.name,size:file.size})}store(n)}catch(e){for(const f of n.files)await attachmentStore(f.id,'delete').catch(()=>{});throw e}edit(n)}});command('open-design').onclick=launch;await launch()}catch(e){msg(e.message)}};
-  function edit(n){show('edit');editing=n;const t=q('#fb-text');t.value=n.text;drawFiles(n);t.readOnly=!!n.receipt||!!n.pending;t.classList.toggle('is-done',n.issueState==='completed');command('follow').hidden=!archived(n);command('send-one').hidden=t.readOnly;q('#fb-saved').textContent=t.readOnly?status(n):'仅保存在本机';buttons();if(t.readOnly)command('close').focus();else t.focus()}
+  function edit(n){show('edit');editing=n;const t=q('#fb-text');t.value=n.text;drawFiles(n);t.readOnly=!!n.receipt||!!n.pending;t.classList.toggle('is-done',n.issueState==='completed');command('follow').hidden=!archived(n);command('send-one').hidden=t.readOnly;q('#fb-saved').textContent=t.readOnly?status(n):'仅保存在本机';buttons();if(t.readOnly)command('close').focus();else t.focus({preventScroll:true})}
   const editor=q('#fb-text'),saved=q('#fb-saved'),sendOne=command('send-one');
   function save(){clearTimeout(saveTimer);if(!dirty||view!=='edit'||!editing||editing.receipt||editing.pending)return true;editing.text=editor.value;try{if(editing.text.trim()||editing.files?.length)store(editing);else{localStorage.removeItem(prefix+editing.id);selected.delete(editing.id)}dirty=false;saved.textContent='已存本机';return true}catch{msg('本机保存失败，请先复制正文。');return false}}
   function scheduleSave(){if(!editing||editor.readOnly)return;if(!dirty)saved.textContent='编辑中';dirty=true;sendOne.disabled=busy||!(editor.value.trim()||editing.files?.length);clearTimeout(saveTimer);saveTimer=setTimeout(save,240)}
   window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
   function leave(){if(busy||!save())return;q('#fb-key').value='';d.close()}
-  document.querySelector('.feedback-open').onclick=()=>{inHistory=false;selected.clear();d.style.setProperty('--mail-cover',getComputedStyle(document.querySelector('.bg-display-cover')).backgroundImage);d.showModal();try{paintStyle(readStyle());list();syncStatus(false)}catch{msg('无法读取本机草稿。');command('send').disabled=true}};
+  document.querySelector('.feedback-open').onclick=()=>{inHistory=false;selected.clear();d.style.setProperty('--mail-cover',getComputedStyle(document.querySelector('.bg-display-cover')).backgroundImage);d.showModal();fitMail();try{paintStyle(readStyle());list();syncStatus(false)}catch{msg('无法读取本机草稿。');command('send').disabled=true}};
   editor.oninput=scheduleSave;editor.onblur=save;command('close').onclick=()=>{if(busy)return;if(mobileLayout.matches&&view==='edit'){if(save())list()}else if(mobileLayout.matches&&inHistory){inHistory=false;list()}else leave()};d.addEventListener('cancel',e=>{e.preventDefault();leave()});
   command('new').onclick=()=>edit({id:crypto.randomUUID(),time:Date.now(),text:''});
   command('new-mobile').onclick=command('new').onclick;

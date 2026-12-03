@@ -183,6 +183,38 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     else{let j;try{j=await res.json()}catch{throw Error('接口未返回预期的对话数据，请检查地址')}accept(j,false)}if(reason==='length'||reason==='max_tokens')throw Error('模型达到输出长度上限，当前稿未被覆盖。可将本次修改拆小。');if(reason==='content_filter')throw Error('回复被服务端过滤，当前稿未被覆盖');return out}
 
   a('generate').onclick=guard(async()=>{if(run){run.abort();return}if(!cfg.url||!cfg.model){settings();return}const text=ws.draft.trim(),chosen=ws.files.filter(x=>x.ai);if(!text&&!chosen.length)return;const controller=run=new AbortController(),w=ws;const m={role:'user',text,files:chosen.map(x=>x.id),fileNames:chosen.map(x=>x.name),label:[text,...chosen.map(x=>x.name)].filter(Boolean).join('\n')};const history=w.messages.filter(x=>!x.failed&&x.state!=='waiting'),currentHTML=w.html,config={...cfg};liveText='';m.state='waiting';w.messages.push(m);chosen.forEach(x=>x.ai=false);w.draft='';f('draft').value='';render();a('sendMail').disabled=true;let expired='',phase='等待接口响应',timeout;const arm=()=>{clearTimeout(timeout);timeout=setTimeout(()=>{expired=phase;controller.abort()},180000)};try{await save();const messages=[{role:'system',content:(config.system||baseSystem)+'\n'+(config.style||'')+'\n'+noteFormat}];for(const prev of history)messages.push({role:prev.role,content:prev.role==='assistant'&&prev.version?(prev.label||'已生成设计稿'):await content(prev)});if(currentHTML)messages.push({role:'user',content:'当前正在编辑的完整界面稿：\n'+currentHTML});messages.push({role:'user',content:await content(m)});arm();const res=await request(config,'chat/completions',{method:'POST',body:JSON.stringify({model:config.model,messages,stream:true}),signal:controller.signal});phase='等待回复数据';arm();const raw=await answer(res,()=>{phase='等待后续回复';arm()},live);clearTimeout(timeout);if(typeof raw!=='string'||!raw.trim())throw Error('接口没有返回文字');const {html,label}=designReply(raw);const n=html?setVersion(html):0;m.state='sent';w.messages.push({role:'assistant',text:raw,label:label||(n?'第 '+n+' 稿':raw),version:n});await save()}catch(e){m.state='failed';m.failed=expired?expired+'超时：连续 3 分钟没有收到新数据。当前稿已保留，未自动重试。':controller.signal.aborted?'回复已停止':(e.message||'未收到回复');await save()}finally{clearTimeout(timeout);run=null;sendIcon(false);a('sendMail').disabled=false;if(tab==='对话')render()}});
-  a('sendMail').onclick=guard(async()=>{if(run||shipping)return;await save();const pack=document.createElement('dialog');pack.className='sheet handoff';pack.setAttribute('aria-label','交稿');pack.append(node('h3','交稿'));const desc=node('textarea');desc.placeholder='给实现者的设计说明';desc.value=ws.note||'';desc.oninput=()=>{ws.note=desc.value;save()};pack.append(desc);const picked=[];for(const x of ws.files){const l=node('label'),c=node('input');c.type='checkbox';c.checked=true;c.style.width='auto';l.style.display='block';l.append(c,' '+x.name);pack.append(l);picked.push([x,c])}if(ws.html)pack.append(node('small','附当前稿 HTML'));const err=node('output');pack.append(err,button('取消',()=>pack.close()),button('到信箱确认',async e=>{if(shipping)return;shipping=true;e.currentTarget.disabled=true;try{const files=[];if(ws.html)files.push(new File([ws.html],'界面设计.html',{type:'text/html'}));for(const [x,c] of picked)if(c.checked){const blob=await op('files','get',x.id);if(!blob)throw Error('附件已丢失：'+x.name);files.push(blob)}if(!files.length&&!desc.value.trim())throw Error('请选择文件或填写说明');await handoff({title:ws.name,note:desc.value,files});pack.close();dialog.close()}catch(e){errorHint(err,e.message)}finally{shipping=false;pack.querySelector('button:last-child').disabled=false}}));dialog.append(pack);pack.onclose=()=>pack.remove();pack.showModal()});
+  dialog.querySelector('style').append(`
+    #wyr-design .handoff[open]{display:flex;flex-direction:column;overflow:hidden;background:var(--paper);color:var(--ink);padding:18px 22px;max-height:82dvh}
+    #wyr-design .handoff::before{display:none}
+    #wyr-design .handoff h3{font-weight:600;line-height:1.5;font-size:1.08em;margin:0;letter-spacing:.03em}
+    #wyr-design .handoff .pack-body{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:none}
+    #wyr-design .handoff .pack-label{display:block;color:var(--muted);font-size:.9em;margin:18px 0 4px;min-height:0;padding:0}
+    #wyr-design .handoff textarea{display:block;width:100%;min-height:6em;resize:vertical;background:transparent;padding:6px 0;border:0;line-height:1.7}
+    #wyr-design .handoff .pack-file{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;min-height:44px;border-bottom:1px solid var(--line);font:inherit;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+    #wyr-design .handoff .pack-file input{appearance:none;flex:none;width:17px;height:17px;margin:0;padding:0;border:1px solid var(--muted);border-radius:4px;background:transparent;display:grid;place-items:center;color:var(--ink)}
+    #wyr-design .handoff input:checked::after{content:'';width:7px;height:4px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:translateY(-1px) rotate(-45deg)}
+    #wyr-design .handoff footer{position:static;flex:none;display:flex;justify-content:space-between;align-items:center;margin:10px 0 0;padding:5px 0 0;border-top:1px solid var(--line);background:transparent}
+    #wyr-design .handoff footer button{min-height:44px;font:inherit}#wyr-design .handoff footer button:last-child{background:var(--wash);padding-inline:16px;border-radius:24px}
+    @media(max-width:700px){#wyr-design .handoff[open]{width:100%;max-width:none;max-height:85dvh;margin:auto 0 0;padding:20px max(22px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}}
+  `);
+  a('sendMail').onclick=guard(async()=>{
+    if(run||shipping)return;
+    await save();
+    const pack=node('dialog',null,'sheet handoff');pack.setAttribute('aria-label','交稿');
+    const content=node('div',null,'pack-body'), desc=node('textarea'), label=node('label','设计说明','pack-label');
+    desc.id='wyr-handoff-note';label.htmlFor=desc.id;desc.value=ws.note||'';
+    desc.oninput=()=>{ws.note=desc.value;save()};content.append(label,desc);
+    if(ws.html)content.append(node('p','当前稿 · 界面设计.html'));
+    const picked=[];
+    if(ws.files.length)content.append(node('p','随稿附件','pack-label'));
+    for(const file of ws.files){
+      const row=node('label',null,'pack-file'),check=node('input');check.type='checkbox';check.checked=true;
+      row.append(node('span',file.name),check);content.append(row);picked.push([file,check]);
+    }
+    const err=node('output'),actions=node('footer'),cancel=button('取消',()=>pack.close());
+    const confirm=button('到信箱确认',async e=>{if(shipping)return;shipping=true;e.currentTarget.disabled=true;try{const files=[];if(ws.html)files.push(new File([ws.html],'界面设计.html',{type:'text/html'}));for(const [x,c] of picked)if(c.checked){const blob=await op('files','get',x.id);if(!blob)throw Error('附件已丢失：'+x.name);files.push(blob)}if(!files.length&&!desc.value.trim())throw Error('请选择文件或填写说明');await handoff({title:ws.name,note:desc.value,files});pack.close();dialog.close()}catch(e){errorHint(err,e.message)}finally{shipping=false;confirm.disabled=false}});
+    actions.append(cancel,confirm);pack.append(node('h3','交稿'),content,err,actions);dialog.append(pack);
+    pack.onclose=()=>pack.remove();pack.showModal();
+  });
   return guard(async()=>{refreshStyle();dialog.showModal();const c=await op('config','get','settings');cfg=c?.cfg||{};profiles=c?.profiles||[];for(const profile of [cfg,...profiles])if([previousDefault,priorSystem,layoutDefault].includes(profile.system))profile.system=baseSystem;await enter()});
 };
