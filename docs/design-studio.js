@@ -92,8 +92,9 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   function queueFit(){if(!viewportTick)viewportTick=requestAnimationFrame(fitComposer)}
   dialog.addEventListener('focusin',queueFit);dialog.addEventListener('focusout',queueFit);for(const event of ['scroll','resize'])window.visualViewport?.addEventListener(event,queueFit);
   const $=s=>dialog.querySelector(s),a=n=>$('[data-a="'+n+'"]'),f=n=>$('[data-f="'+n+'"]'),body=$('.body'),sheet=$('.sheet'),nav=$('nav'),foot=$('.foot'),status=t=>{dialog.querySelector(':scope>output').textContent=t||''};
+  dialog.querySelector('style').append(`#wyr-design .work-row{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}#wyr-design .work-row .row{flex:1;min-width:0;border:0}#wyr-design .work-row .icon-action,#wyr-design .delete-confirm .icon-action{flex:none;width:44px;height:44px}#wyr-design .work-row time{flex:none;white-space:nowrap}#wyr-design .delete-confirm{margin:auto;border-radius:12px;padding:16px 18px 10px}#wyr-design .delete-confirm::before{display:none}#wyr-design .delete-confirm p{margin:0;overflow-wrap:anywhere}#wyr-design .delete-confirm footer{display:flex;justify-content:flex-end;gap:6px;border:0;margin:6px 0 0;padding:0}#wyr-design .delete-confirm output{display:block;color:var(--muted)}`);
   const id=()=>crypto.randomUUID(),node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e},button=(text,fn)=>{const b=node('button',text);b.onclick=guard(fn);return b};
-  const glyph={info:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>',restore:'<path d="M3 12h12a6 6 0 0 0 0-12" transform="translate(0 5)"/><path d="m8 12-5 5 5 5"/>',close:'<path d="m18 6-12 12M6 6l12 12"/>'};
+  const glyph={info:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>',restore:'<path d="M3 12h12a6 6 0 0 0 0-12" transform="translate(0 5)"/><path d="m8 12-5 5 5 5"/>',close:'<path d="m18 6-12 12M6 6l12 12"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>'};
   function iconAction(label,shape,action){const b=button('',action);b.className='icon-action';b.title=label;b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+glyph[shape]+'</svg>';return b}
   function errorDetails(text){const box=node('dialog',null,'sheet error-detail');box.setAttribute('aria-label','错误详情');const footer=node('footer');footer.append(iconAction('关闭详情','close',()=>box.close()));box.append(node('h3','错误详情'),node('p',text,'details-msg'),footer);dialog.append(box);box.onclose=()=>box.remove();box.showModal()}
   function errorHint(out,text){out.replaceChildren(iconAction('查看错误详情','info',()=>errorDetails(text)))}
@@ -123,7 +124,57 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   let writes=Promise.resolve();function save(){if(!ws)return writes;ws.time=Date.now();const data=structuredClone(ws);writes=writes.catch(()=>{}).then(()=>op('work','put',data,data.id));writes.then(()=>dbError='',()=>{dbError='本机保存失败，请检查可用空间';status(dbError)});return writes}
   function clean(){reading(false);tools.querySelectorAll("[data-view-tool]").forEach(b=>b.remove());urls.forEach(URL.revokeObjectURL);urls=[];epoch++;body.replaceChildren();nav.replaceChildren();$('.pending').replaceChildren();status(dbError)}
   function localUrl(blob){const u=URL.createObjectURL(blob);urls.push(u);return u}
-  async function enter(){await writes;ws=null;clean();header.after(nav);const stamp=epoch;dialog.querySelector('header b').hidden=false;f('name').hidden=true;a('new').hidden=false;a('sendMail').hidden=true;foot.hidden=true;nav.append(button('问题反馈',()=>dialog.close()),button('UI 设计',()=>{}));nav.lastChild.setAttribute('aria-current','true');const all=(await op('work','getAll')).sort((x,y)=>y.time-x.time);if(stamp!==epoch)return;if(!all.length)body.append(node('p','还没有设计','empty'));for(const w of all){const b=button('',()=>open(w));b.className='row';const title=node('span',w.name||'未命名设计');b.append(title,node('time',new Date(w.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})));body.append(b);const cover=w.files.find(x=>x.type.startsWith('image/'));if(cover){const blob=await op('files','get',cover.id);if(epoch!==stamp)return;if(blob){const img=node('img');img.alt='';img.src=localUrl(blob);b.prepend(img)}}}}
+  async function deleteWork(id){
+    await writes;
+    const d=await db();
+    return new Promise((resolve,reject)=>{
+      const tx=d.transaction(['work','files','config'],'readwrite');
+      const work=tx.objectStore('work'), files=tx.objectStore('files'), config=tx.objectStore('config');
+      const galleryKey='gallery:'+id;
+      const project=work.get(id), gallery=config.get(galleryKey);
+      project.onsuccess=()=>{
+        const record=project.result;
+        for(const file of record?.files||[])if(file.id)files.delete(file.id);
+        for(const message of record?.messages||[])for(const fileId of message.files||[])if(fileId)files.delete(fileId);
+        work.delete(id);
+      };
+      gallery.onsuccess=()=>{
+        for(const entry of gallery.result||[])if(entry.key)files.delete(entry.key);
+        config.delete(galleryKey);
+      };
+      tx.oncomplete=resolve;
+      tx.onabort=()=>reject(tx.error||Error('未能删除设计，请重试。'));
+    });
+  }
+  function confirmDelete(project){
+    const confirm=node('dialog',null,'sheet delete-confirm');
+    const title=node('h3','删除设计');
+    const detail=node('p','「'+(project.name||'未命名设计')+'」的本机对话、素材与预览收藏也会删除。');
+    const feedback=node('output');
+    feedback.setAttribute('role','status');
+    const actions=node('footer');
+    let deleting=false;
+    const cancel=iconAction('取消','close',()=>confirm.close());
+    cancel.autofocus=true;
+    const remove=iconAction('确认删除设计','trash',async()=>{
+      if(deleting)return;
+      deleting=true;cancel.disabled=remove.disabled=true;
+      try{await deleteWork(project.id)}catch{
+        feedback.textContent='未能删除设计，请重试。';
+        deleting=false;cancel.disabled=remove.disabled=false;remove.focus();return;
+      }
+      confirm.close();
+      await enter();
+      (body.querySelector('.work-row>button')||a('new')).focus();
+    });
+    confirm.setAttribute('aria-label','删除设计');
+    confirm.addEventListener('cancel',event=>{if(deleting)event.preventDefault()});
+    confirm.addEventListener('close',()=>confirm.remove(),{once:true});
+    actions.append(cancel,remove);
+    confirm.append(title,detail,feedback,actions);
+    dialog.append(confirm);confirm.showModal();
+  }
+  async function enter(){await writes;ws=null;clean();header.after(nav);const stamp=epoch;dialog.querySelector('header b').hidden=false;f('name').hidden=true;a('new').hidden=false;a('sendMail').hidden=true;foot.hidden=true;nav.append(button('问题反馈',()=>dialog.close()),button('UI 设计',()=>{}));nav.lastChild.setAttribute('aria-current','true');const all=(await op('work','getAll')).sort((x,y)=>y.time-x.time);if(stamp!==epoch)return;if(!all.length)body.append(node('p','还没有设计','empty'));for(const w of all){const b=button('',()=>open(w));b.className='row';const title=node('span',w.name||'未命名设计');b.append(title,node('time',new Date(w.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})));const row=node('div',null,'work-row');row.append(b,iconAction('删除设计：'+(w.name||'未命名设计'),'trash',()=>confirmDelete(w)));body.append(row);const cover=w.files.find(x=>x.type.startsWith('image/'));if(cover){const blob=await op('files','get',cover.id);if(epoch!==stamp)return;if(blob){const img=node('img');img.alt='';img.src=localUrl(blob);b.prepend(img)}}}}
   function open(w){ws=w;for(const m of w.messages)if(m.state==='waiting'){m.state='failed';m.failed='上次回复已中断';save()}tab='对话';render();f('name').value=w.name;f('draft').value=w.draft||''}
   function sendIcon(stopping){const b=a('generate'),label=stopping?'停止':'发送';b.setAttribute('aria-label',label);b.title=label;b.innerHTML='<svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(stopping?'<rect x="6" y="6" width="12" height="12" rx="1"/>':'<path d="m6 11 6-6 6 6M12 5v15"/>')+'</svg>'}
   const md=window.markdownit({html:false,breaks:true}).disable('image');
