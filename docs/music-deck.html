@@ -108,8 +108,10 @@ main[data-album-style="cover"] .arm,main[data-album-style="cover"] .label::after
 #back:focus-visible{outline:0;color:var(--ink);background:var(--surface)}
 #back:focus:not(:focus-visible){outline:0}
 main.custom-look{background:linear-gradient(var(--music-veil),var(--music-veil)),var(--music-image,none) center/cover,var(--music-base,var(--paper))}
-#lookSheet{width:min(344px,calc(100% - 32px));max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:10px 18px 8px;border:0;border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 12px 42px #15182019;font:inherit}
-#lookSheet::backdrop{background:#191b2433}
+#lookSheet{--look-wash:#f7f8fa;--look-focus:#eef1f5;position:fixed;inset:var(--look-center,50%) 0 auto;margin:0 auto;transform:translateY(-50%);width:min(346px,calc(100% - 28px));max-width:none;max-height:calc(var(--look-height,100dvh) - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:hidden;padding:0;border:0;border-radius:20px;background:var(--paper);color:var(--ink);box-shadow:0 12px 42px #15182020;font:inherit}
+#lookSheet[open]{display:flex;flex-direction:column}
+.night #lookSheet{--look-wash:#2e2f34;--look-focus:#393a40}
+#lookSheet::backdrop{background:#31384835}
 html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){background:var(--paper)}
 #accountPage{position:fixed;inset:0;z-index:3;width:var(--music-width);height:var(--music-height);margin:auto;background:var(--paper);overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 max(var(--pad),env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left))}
 #accountPage .search-header{gap:4px;min-height:52px}
@@ -140,25 +142,29 @@ html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){backgr
 .account-tail{display:block;margin:7px auto 0;color:var(--muted)}
 @media(hover:hover){.account-row:hover,#accountBack:hover,#accountSignOut:hover{background:var(--surface)}}
 #lookSheet header,#lookSheet footer,.look-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
-#lookSheet header h2{margin:0;font-size:14px;font-weight:620}
-#lookSheet header button,#lookSheet footer button{margin-right:-8px}
+#lookSheet header,#lookSheet footer{flex:none;padding-inline:18px}
+#lookSheet header{min-height:54px;padding-top:3px}
+#lookSheet header h2{margin:0;font-size:15px;font-weight:620}
+#lookSheet header button{margin-right:-8px}
 #lookSheet button svg{width:18px;height:18px}
-.look-fields{border-block:1px solid var(--line);padding-block:4px}
-.look-row>span:first-child{flex:none}
-.look-album-options{display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--surface)}
+.look-fields{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:2px 18px 6px;scroll-padding-block:6px}
+.look-group+.look-group{margin-top:4px;padding-top:4px;border-top:1px solid color-mix(in srgb,var(--line) 65%,var(--paper))}
+.look-row+.look-row{margin-top:4px}
+.look-row>label,.look-row>span:first-child{flex:none}
+.look-album-options{display:flex;gap:2px;padding-inline:3px;border-radius:12px;background:var(--look-wash)}
 .look-album-options label{position:relative;display:grid;place-items:center;min-height:44px;cursor:pointer}
 .look-album-options input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.look-album-options span{display:grid;place-items:center;min-width:54px;min-height:32px;padding-inline:7px;border-radius:7px;color:var(--muted);white-space:nowrap;font-size:12px}
+.look-album-options span{display:grid;place-items:center;min-width:52px;min-height:32px;padding-inline:8px;border-radius:9px;color:var(--muted);white-space:nowrap;font-size:12px}
 .look-album-options :checked+span{background:var(--paper);color:var(--ink);font-weight:600}
-.look-album-options :focus-visible+span{background:color-mix(in srgb,var(--ink) 9%,var(--paper))}
-.look-value{display:flex;align-items:center;gap:8px;min-width:0}
-.look-swatch{display:grid;place-items:center;padding:0;border-radius:9px}
-.look-swatch::before,.look-preset::before{content:'';width:18px;height:18px;border-radius:50%;background:var(--swatch,var(--paper));box-shadow:0 1px 4px #181c242e}
-#lookSheet .look-swatch[aria-expanded=true],#lookSheet .look-preset[aria-pressed=true]{background:var(--surface)}
-.look-palette{margin:2px 0 8px;padding:10px 12px 4px;border-radius:12px;background:color-mix(in srgb,var(--paper) 50%,var(--surface))}
+.look-album-options :focus-visible+span{background:var(--look-focus)}
+.look-value{display:flex;align-items:center;gap:6px;min-width:0}
+.look-swatch{display:grid;place-items:center;padding:0;border-radius:10px}
+.look-swatch::before,.look-preset::before{content:'';width:20px;height:20px;border-radius:50%;background:var(--swatch,var(--paper));box-shadow:0 1px 4px #181c242e,inset 0 0 0 1px #181c2410}
+#lookSheet .look-swatch[aria-expanded=true],#lookSheet .look-preset[aria-pressed=true]{background:var(--look-focus)}
+.look-palette{margin:3px 0 8px;padding:9px 10px 2px;border-radius:12px;background:var(--look-wash)}
 #lookSheet .look-plane{display:block;position:relative;width:100%;height:108px;min-width:0;padding:0;border-radius:7px;touch-action:none;user-select:none;cursor:crosshair;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),hsl(var(--hue,0) 100% 50%)}
 .look-plane::after{content:'';position:absolute;pointer-events:none;left:clamp(7px,var(--saturation),100% - 7px);top:clamp(7px,var(--shade),100% - 7px);width:13px;height:13px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:var(--picked);box-shadow:0 1px 4px #0007}
-#lookSheet .look-plane:focus-visible,#lookSheet #lookHue:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--paper) 70%,var(--ink))}
+#lookSheet .look-plane:focus-visible,#lookSheet #lookHue:focus-visible,#lookSheet #lookMask:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--paper) 75%,var(--ink))}
 #lookSheet #lookHue{display:block;width:100%;height:32px;background:transparent;touch-action:none}
 #lookSheet #lookHue::-webkit-slider-runnable-track{height:7px;border-radius:8px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
 #lookSheet #lookHue::-moz-range-track{height:7px;border-radius:8px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
@@ -168,10 +174,10 @@ html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){backgr
 .look-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
 .look-preset{display:grid;place-items:center;min-width:0;min-height:40px;padding:0}
 .look-preset::before{width:16px;height:16px}
-#lookSheet :is(button,input):focus{outline:none;box-shadow:none}
-#lookSheet :is(button,input[type=range]):focus-visible{background:var(--surface)}
-#lookSheet input[type=text]{appearance:none;width:94px;min-height:44px;border:0;border-radius:6px;background:transparent;padding:4px 6px;text-align:right;font-variant-numeric:tabular-nums}
-#lookSheet input[type=text]:focus{background:var(--surface)}
+#lookSheet :is(button,input):focus{outline:none}
+#lookSheet button:not(.look-plane):focus-visible{background:var(--look-focus)}
+#lookSheet input[type=text]{appearance:none;-webkit-appearance:none;width:106px;min-height:44px;border:0;border-radius:10px;background:var(--look-wash);padding:0 10px;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.04em;caret-color:var(--ink);user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#lookSheet input[type=text]:focus,#lookSheet input[type=text][aria-invalid=true]{background:var(--look-focus)}
 @media(pointer:coarse){#lookSheet input[type=text]{font-size:16px}}
 #lookSheet input::placeholder{color:var(--muted);opacity:1}
 #lookSheet input[type=range]{appearance:none;width:min(94px,28vw);height:36px;background:transparent;margin:0;cursor:pointer}
@@ -181,10 +187,13 @@ html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){backgr
 #lookSheet input[type=range]::-moz-range-progress{height:3px;background:var(--muted)}
 #lookSheet input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--ink)}
 #lookMaskValue{width:4ch;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
-#lookPick{margin-right:-8px}
-#lookStatus{margin:6px 0 0;color:var(--muted);overflow-wrap:anywhere}
+#lookPick{color:var(--muted);background:var(--look-wash)}
+#lookSheet footer{min-height:56px;gap:4px;border-top:1px solid color-mix(in srgb,var(--line) 65%,var(--paper));padding-block:4px}
+#lookReset{margin-left:-8px;color:var(--muted)}
+#lookSave{margin-left:auto;background:var(--look-wash);border-radius:12px}
+#lookStatus{min-width:0;margin:0;color:var(--muted);font-size:12px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #lookStatus:empty{display:none}
-@media(hover:hover){#lookSheet button:not(.look-plane):hover{background:var(--surface)}}
+@media(hover:hover){#lookSheet button:not(.look-plane):hover{background:var(--look-focus)}}
 #queued .listrow .library-track{grid-template-columns:36px minmax(0,1fr);align-items:center;gap:10px;justify-items:stretch;padding:0 6px 0 0}
 .library-track-text{display:grid;min-width:0}
 #queued .library-tabs{border:0;justify-content:space-between;gap:0;margin-block:8px 13px}
@@ -237,30 +246,35 @@ html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){backgr
   </div>
 </main>
 <dialog id="lookSheet" aria-labelledby="lookTitle">
-  <header><h2 id="lookTitle">播放器外观</h2><button id="lookClose" type="button" aria-label="关闭外观"></button></header>
+  <header><h2 id="lookTitle">播放器外观</h2><button id="lookClose" type="button" aria-label="关闭外观" autofocus></button></header>
   <div class="look-fields">
-    <div class="look-row">
-      <span id="lookAlbumLabel">专辑样式</span>
-      <div class="look-album-options" role="radiogroup" aria-labelledby="lookAlbumLabel">
-        <label><input type="radio" name="albumStyle" value="vinyl" checked><span>唱片</span></label>
-        <label><input type="radio" name="albumStyle" value="cover"><span>方形封面</span></label>
+    <div class="look-group">
+      <div class="look-row">
+        <span id="lookAlbumLabel">专辑样式</span>
+        <div class="look-album-options" role="radiogroup" aria-labelledby="lookAlbumLabel">
+          <label><input type="radio" name="albumStyle" value="vinyl" checked><span>唱片</span></label>
+          <label><input type="radio" name="albumStyle" value="cover"><span>方形封面</span></label>
+        </div>
       </div>
+      <div class="look-row"><span>背景图片</span><button id="lookPick" type="button" aria-label="选择背景图片"></button></div>
     </div>
-    <div class="look-row"><span>背景图片</span><button id="lookPick" type="button" aria-label="选择背景图片"></button></div>
-    <div class="look-row"><label for="lookColor">底色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择底色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="底色色号"></span></div>
-    <div class="look-row"><label for="lookIconColor">图标色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择图标色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookIconColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="图标色号"></span></div>
-    <div class="look-row"><label for="lookTextColor">文字色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择文字色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookTextColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="文字色号"></span></div>
-    <div class="look-row"><label for="lookVeilColor">遮罩色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择遮罩色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookVeilColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="遮罩色号"></span></div>
-    <div class="look-row"><label for="lookMask">遮罩浓度</label><span class="look-value"><input id="lookMask" type="range" value="65" min="0" max="100"><output id="lookMaskValue" for="lookMask">65%</output></span></div>
-  </div>
+    <div class="look-group">
+      <div class="look-row"><label for="lookColor">底色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择底色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookColor" type="text" inputmode="text" enterkeyhint="done" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="底色色号"></span></div>
+      <div class="look-row"><label for="lookIconColor">图标色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择图标色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookIconColor" type="text" inputmode="text" enterkeyhint="done" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="图标色号"></span></div>
+      <div class="look-row"><label for="lookTextColor">文字色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择文字色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookTextColor" type="text" inputmode="text" enterkeyhint="done" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="文字色号"></span></div>
+      <div class="look-row"><label for="lookVeilColor">遮罩色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择遮罩色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookVeilColor" type="text" inputmode="text" enterkeyhint="done" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="遮罩色号"></span></div>
+    </div>
+    <div class="look-group">
+      <div class="look-row"><label for="lookMask">遮罩浓度</label><span class="look-value"><input id="lookMask" type="range" value="65" min="0" max="100"><output id="lookMaskValue" for="lookMask">65%</output></span></div>
+    </div>
     <div id="lookPalette" class="look-palette" role="group" aria-label="调色盘" hidden>
       <button id="lookPlane" class="look-plane" type="button" aria-label="饱和度与明度，用方向键调节"></button>
       <input id="lookHue" type="range" min="0" max="359" value="0" aria-label="色相">
       <div id="lookPresets" class="look-presets" aria-label="常用颜色" role="group"></div>
     </div>
+  </div>
   <input id="lookFile" type="file" accept="image/*" hidden>
-  <p id="lookStatus" role="status"></p>
-  <footer><button id="lookReset" type="button" aria-label="恢复默认外观"></button><button id="lookSave" type="button" aria-label="保存外观"></button></footer>
+  <footer><button id="lookReset" type="button" aria-label="恢复默认外观"></button><p id="lookStatus" role="status"></p><button id="lookSave" type="button" aria-label="保存外观"></button></footer>
 </dialog>
 <section id="panel" hidden aria-label="音乐搜索与资料库">
   <header class="search-header">
@@ -741,7 +755,7 @@ const lookKey='wyr.music.look.v1', backgroundKey='music-background';
 let musicLook={}, lookFile, lookObject='';
 try{musicLook=JSON.parse(localStorage.getItem(lookKey)||'{}')||{}}catch{}
 function normalizeLookColor(value) {
-  const hex = typeof value === 'string' ? value.trim().replace(/^#/, '') : '';
+  const hex = typeof value === 'string' ? value.normalize('NFKC').trim().replace(/^#/, '') : '';
   if (/^[0-9a-f]{6}$/i.test(hex)) return '#' + hex.toUpperCase();
   if (/^[0-9a-f]{3}$/i.test(hex)) return '#' + Array.from(hex, digit => digit.repeat(2)).join('').toUpperCase();
   return '';
@@ -1106,6 +1120,39 @@ function matchingSong(candidate, original) {
 }
 
 const lookSheet = $('#lookSheet');
+const lookFields = $('.look-fields');
+const lookStatus = $('#lookStatus');
+const lookFrame = window.frameElement;
+const lookViewport = lookFrame ? parent.visualViewport : window.visualViewport;
+let lookLayoutFrame = 0;
+function fitLookSheet() {
+  if (!lookSheet.open || lookLayoutFrame) return;
+  lookLayoutFrame = requestAnimationFrame(() => {
+    lookLayoutFrame = 0;
+    if (!lookSheet.open) return;
+    if (lookViewport && Math.abs(lookViewport.scale - 1) < .01) {
+      const offset = lookViewport.offsetTop - (lookFrame?.getBoundingClientRect().top || 0);
+      const top = Math.max(0, offset);
+      const bottom = Math.min(innerHeight, offset + lookViewport.height);
+      if (bottom > top) {
+        lookSheet.style.setProperty('--look-center', (top + bottom) / 2 + 'px');
+        lookSheet.style.setProperty('--look-height', bottom - top + 'px');
+      }
+    } else {
+      lookSheet.style.removeProperty('--look-center');
+      lookSheet.style.removeProperty('--look-height');
+    }
+    const input = document.activeElement;
+    if (!input.matches('#lookSheet input[type=text]')) return;
+    const field = input.getBoundingClientRect();
+    const area = lookFields.getBoundingClientRect();
+    if (field.bottom > area.bottom - 6) lookFields.scrollTop += field.bottom - area.bottom + 6;
+    else if (field.top < area.top + 6) lookFields.scrollTop += field.top - area.top - 6;
+  });
+}
+lookViewport?.addEventListener('resize', fitLookSheet);
+lookViewport?.addEventListener('scroll', fitLookSheet);
+window.addEventListener('resize', fitLookSheet);
 const lookMask = $('#lookMask');
 const refreshMask = () => {
   const percent = lookMask.value + '%';
@@ -1115,6 +1162,10 @@ const refreshMask = () => {
 lookMask.oninput = refreshMask;
 function refreshSwatch(input) {
   const color = normalizeLookColor(input.value);
+  if ((color || !input.value.trim()) && input.hasAttribute('aria-invalid')) {
+    input.removeAttribute('aria-invalid');
+    lookStatus.textContent = '';
+  }
   const fallback = themeLook()[lookColors[input.id]];
   input.previousElementSibling.style.setProperty('--swatch', color || fallback);
 }
@@ -1181,6 +1232,13 @@ function closePalette(restoreFocus = false) {
 for (const id of Object.keys(lookColors)) {
   const input = $('#'+id);
   const trigger = input.previousElementSibling;
+  input.onfocus = fitLookSheet;
+  input.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      input.blur();
+    }
+  };
   input.oninput = () => {
     refreshSwatch(input);
     if (paletteInput === input) {
@@ -1247,6 +1305,7 @@ $('#musicLook').onclick = () => {
   const defaults = themeLook();
   for (const [id,key] of Object.entries(lookColors)) {
     const input = $('#'+id);
+    input.removeAttribute('aria-invalid');
     input.placeholder = defaults[key];
     input.value = musicLook[key] || '';
     refreshSwatch(input);
@@ -1257,6 +1316,8 @@ $('#musicLook').onclick = () => {
   refreshMask();
   $('#lookStatus').textContent = '';
   lookSheet.showModal();
+  lookFields.scrollTop = 0;
+  fitLookSheet();
 };
 $('#lookClose').onclick=()=>lookSheet.close();
 $('#lookPick').onclick=()=>$('#lookFile').click();
@@ -1276,8 +1337,10 @@ async function saveLook(reset){
       const value = input.value.trim();
       const color = normalizeLookColor(value);
       if (value && !color) {
-        $('#lookStatus').textContent = input.getAttribute('aria-label') + '请输入三位或六位色号，例如 FFF 或 FFFFFF';
-        input.focus();
+        lookStatus.textContent = input.getAttribute('aria-label') + '需为三位或六位，如 FFF';
+        input.setAttribute('aria-invalid', 'true');
+        input.focus({preventScroll:true});
+        fitLookSheet();
         return;
       }
       if (color) nextLook[key] = color;
