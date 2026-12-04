@@ -1,5 +1,5 @@
 const prefix = 'letter-shell:' + self.registration.scope + ':';
-const cacheName = prefix + '35d97f925f6ed2';
+const cacheName = prefix + 'wyr-music-account-20261204';
 const files = ['./index.html','./music-deck.html','./design-studio.js','./vendor/markdown-it/markdown-it.min.js','./manifest.webmanifest','./mobile.webmanifest','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-1024.png'];
 const urls = new Set(files.map(path => new URL(path,self.registration.scope).href));
 self.addEventListener('install', event => event.waitUntil((async () => {

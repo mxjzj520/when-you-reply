@@ -94,7 +94,14 @@ main{min-height:100%;background:linear-gradient(180deg,var(--paper),var(--fade))
 #back:focus:not(:focus-visible){outline:0}
 main.custom-look{background:linear-gradient(var(--music-veil),var(--music-veil)),var(--music-image,none) center/cover,var(--music-base,var(--paper))}
 #lookSheet{width:min(320px,calc(100% - 36px));padding:18px 20px;border:0;border-radius:14px;background:var(--paper);color:var(--ink);font:inherit}
-#lookSheet::backdrop{background:#17192630}
+#lookSheet::backdrop,#neteaseSheet::backdrop{background:#17192630}
+#neteaseSheet{width:min(320px,calc(100% - 36px));padding:15px 20px;border:0;border-radius:14px;background:var(--paper);color:var(--ink);font:inherit}
+#neteaseSheet header{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+#neteaseForm{margin:0;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:8px;background:none}
+#neteaseForm label,#neteaseStatus,#neteaseOpen{grid-column:1/-1}
+#neteaseOrigin{width:100%;min-width:0;padding:9px 10px;background:var(--surface);border:0;border-radius:6px}
+#neteaseStatus{color:var(--muted);margin:0}#neteaseStatus:empty{display:none}
+#neteaseOpen{color:inherit;padding:10px 0;text-underline-offset:4px;justify-self:start}
 #lookSheet header,#lookSheet label,#lookSheet footer{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
 #lookSheet header b{font-size:14px}#lookSheet footer{justify-content:flex-end}#lookSheet input[type=text]{width:92px;background:var(--surface);border:0;padding:6px 8px;border-radius:5px}#lookSheet input[type=range]{width:105px;accent-color:var(--muted)}
 #lookSheet p{margin:0;color:var(--muted)}#lookSheet p:empty{display:none}
@@ -172,6 +179,16 @@ main.custom-look{background:linear-gradient(var(--music-veil),var(--music-veil))
   <div id="mini" hidden><span class="mini-record"><img hidden alt=""></span><button id="miniName" aria-label="返回播放页"></button><button id="miniPlay" aria-label="播放"></button><button id="miniQueue" aria-label="打开音乐资料库"></button></div>
 </section>
 <div id="track" hidden><span id="now"></span><div class="lines"><span></span><span></span><span></span></div></div><audio preload="none"></audio>
+<dialog id="neteaseSheet" aria-label="网易云账号">
+  <header><b>网易云账号</b><button id="neteaseClose" type="button" aria-label="关闭"></button></header>
+  <form id="neteaseForm" novalidate>
+    <a id="neteaseOpen" target="_blank" rel="noopener noreferrer" hidden>打开网易云账号</a>
+    <label for="neteaseOrigin">自建服务地址</label>
+    <input id="neteaseOrigin" type="url" placeholder="https://" autocomplete="off" spellcheck="false">
+    <button type="submit" id="neteaseSave" aria-label="保存服务地址"></button>
+    <p id="neteaseStatus" role="status"></p>
+  </form>
+</dialog>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), form=$('form'), results=$('#results'), audio=$('audio'), msg=$('#msg'), slots=[...document.querySelectorAll('.lines span')];
@@ -234,7 +251,7 @@ function panel(mode) {
   if (library) showLibrary();
   $('#close').focus({preventScroll:true});
 }
-$('#back').onclick=()=>{if(parent!==window)parent.dispatchEvent(new Event('wyr-music-back'));else history.back()};$('#more').onclick=()=>panel('search');$('#close').onclick=()=>panel(panelMode==='queue'&&libraryReturn||false);$('#queue').onclick=()=>openLibrary(currentList||'recent');document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#lookSheet').open){if(!$('#panel').hidden)$('#close').click();else if(!$('#lyricsPage').hidden)showLyrics(false);else $('#back').click()}});
+$('#back').onclick=()=>{if(parent!==window)parent.dispatchEvent(new Event('wyr-music-back'));else history.back()};$('#more').onclick=()=>panel('search');$('#close').onclick=()=>panel(panelMode==='queue'&&libraryReturn||false);$('#queue').onclick=()=>openLibrary(currentList||'recent');document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#lookSheet').open&&!$('#neteaseSheet').open){if(!$('#panel').hidden)$('#close').click();else if(!$('#lyricsPage').hidden)showLyrics(false);else $('#back').click()}});
 let currentList='', playbackMode='cycle';
 try{const saved=localStorage.getItem('wyr.music.mode');if(['cycle','order','one'].includes(saved))playbackMode=saved}catch{}
 function libraryKeys(tab){
@@ -351,6 +368,8 @@ function showLibrary(){
   box.append(heading);
   const action=(row,label,glyph,onClick)=>{const target=button(row,label,onClick);icon(target,glyph);return target};
   if(view==='lists'){
+    const account=button(heading,'网易云账号',openNeteaseSheet);
+    account.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/></svg>';
     action(heading,'新建歌单','plus',()=>editor('',name=>{const id=crypto.randomUUID();lists.push({id,name,keys:[]});view=id}));
     for(const item of lists){
       const row=el('div','listrow');
@@ -553,6 +572,44 @@ function setLookImage(file){
   lookObject=file?URL.createObjectURL(file):'';
   paintLook();
 }
+const neteaseSheet=$('#neteaseSheet');
+const neteaseSetting='wyr.music.account-origin';
+const neteaseDefaultOrigin='https://when-you-reply-music.vercel.app';
+function parseNeteaseOrigin(value){
+  if(!value)return '';
+  const url=new URL(value);
+  if(url.protocol!=='https:'||url.href!==url.origin+'/')throw Error('Invalid HTTPS origin');
+  return url.origin;
+}
+function updateNeteaseLink(origin){
+  const link=$('#neteaseOpen');
+  link.hidden=false;
+  link.href=new URL('/music/',origin||neteaseDefaultOrigin).href;
+}
+function openNeteaseSheet(){
+  let origin='';
+  try{origin=parseNeteaseOrigin(localStorage.getItem(neteaseSetting))}catch{}
+  $('#neteaseOrigin').value=origin||neteaseDefaultOrigin;
+  $('#neteaseStatus').textContent='';
+  updateNeteaseLink(origin);
+  neteaseSheet.showModal();
+}
+$('#neteaseClose').onclick=()=>neteaseSheet.close();
+$('#neteaseClose').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+$('#neteaseSave').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>';
+$('#neteaseForm').onsubmit=event=>{
+  event.preventDefault();
+  const status=$('#neteaseStatus');
+  let origin;
+  try{origin=parseNeteaseOrigin($('#neteaseOrigin').value.trim())}
+  catch{status.textContent='请输入 HTTPS 服务域名。';return}
+  try{
+    if(origin)localStorage.setItem(neteaseSetting,origin);
+    else localStorage.removeItem(neteaseSetting);
+  }catch{status.textContent='服务地址未能保存。';return}
+  updateNeteaseLink(origin);
+  status.textContent='';
+};
 const lookSheet=$('#lookSheet');
 $('#musicLook').onclick=()=>{
   lookFile=undefined;
