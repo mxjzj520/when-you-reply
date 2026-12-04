@@ -9,6 +9,8 @@
     }
   },
   "rewrites": [
+    {"source": "/music/", "destination": "/api/account"},
+    {"source": "/music", "destination": "/api/account"},
     {"source": "/music/:route*", "destination": "/api/account?__wyr_route=:route*"}
   ]
 }
