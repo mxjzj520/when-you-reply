@@ -22,6 +22,7 @@ function fixture() {
       return count === 1 ? {state:'scanned'} : {state:'authorized', cookie:accountCookie(key)};
     },
     library:async cookie => library(cookie.slice('MUSIC_U='.length, -2500)),
+    search:async (q, cookie) => [{name:q, entitled:cookie === accountCookie('private-qr-1')}],
     likedTracks:async rows => rows.map(id => ({id})),
     tracks:async (id, offset) => [{id:id + offset}],
   }, {secret, origin, now:() => time, ...options});
@@ -87,7 +88,9 @@ test('fresh Vercel instances resume the QR and authorize a private, paginated li
   await a.send('/music/logout');
   assert.equal((await a.send('/music/library')).status, 401);
   assert.deepEqual((await b.send('/music/library')).json, library('private-qr-2'));
-  advance(3600000);
+  advance(24 * 60 * 60 * 1000);
+  assert.deepEqual((await b.send('/music/resume')).json, {state:'authorized'});
+  advance(29 * 24 * 60 * 60 * 1000);
   assert.deepEqual((await b.send('/music/resume')).json, {state:'none'});
 });
 
@@ -100,4 +103,41 @@ test('expired, altered or differently encrypted QR sessions cannot be restored',
   assert.deepEqual((await client.send('/music/resume', {options:{secret:'42'.repeat(32)}})).json, {state:'none'});
   advance(120000);
   assert.equal((await client.send('/music/status')).status, 401);
+});
+
+
+test('original site restores an isolated persistent session without third-party cookies', async () => {
+  const {browser, advance} = fixture();
+  const siteOrigin = 'https://original.example';
+  const send = (route, token, more = {}) => browser().send('/music/'+route, {
+    method:more.method || 'POST',
+    headers:{origin:more.origin || siteOrigin, ...(token ? {authorization:'Bearer '+token} : {})},
+    options:{siteOrigin},
+  });
+  const cors = await send('begin', '', {method:'OPTIONS'});
+  assert.equal(cors.status,204);
+  assert.equal(cors.fields.get('Access-Control-Allow-Origin'),siteOrigin);
+  assert.match(cors.fields.get('Access-Control-Allow-Headers'),/Authorization/);
+  const foreign = await send('begin','',{method:'OPTIONS',origin:'https://foreign.example'});
+  assert.equal(foreign.status,403);
+  assert.equal(foreign.fields.has('Access-Control-Allow-Origin'),false);
+  const begin = await send('begin');
+  assert.equal(begin.status,200);
+  assert.equal(begin.fields.get('Access-Control-Expose-Headers'),'X-WYR-Session');
+  assert.equal(begin.fields.has('Set-Cookie'),false);
+  const qrToken = begin.fields.get('X-WYR-Session');
+  assert.equal((await send('library',qrToken)).status,401);
+  assert.equal((await send('status',qrToken)).json.state,'scanned');
+  const auth = await send('status',qrToken);
+  assert.equal(auth.json.state,'authorized');
+  const token = auth.fields.get('X-WYR-Session');
+  assert.match(token,/^[\w-]+$/);
+  assert.doesNotMatch(token,/private-qr-|MUSIC_U/);
+  advance(5 * 24 * 60 * 60 * 1000);
+  assert.deepEqual((await send('library',token)).json,library('private-qr-1'));
+  assert.deepEqual((await send('search?q=Test',token)).json,[{name:'Test',entitled:true}]);
+  assert.equal((await send('search?q=Test')).status,401);
+  assert.equal((await send('library',token,{origin:'https://foreign.example'})).status,403);
+  advance(25 * 24 * 60 * 60 * 1000);
+  assert.equal((await send('resume',token)).status,401);
 });

@@ -5,7 +5,24 @@ import {readFile} from 'node:fs/promises';
 import {sealedSessions} from './sealed-session.mjs';
 
 const uiFiles=new Map([['/music/',['player.html','text/html']],['/music/player.mjs',['player.mjs','text/javascript']],['/music/qr-client.mjs',['qr-client.mjs','text/javascript']],['/music/qr-session.mjs',['qr-session.mjs','text/javascript']]]);
-function songs(rows){return (rows||[]).map(s=>({id:s.id,name:String(s.name),artist:(s.ar||s.artists||[]).map(a=>a.name).join(' / ')})).filter(s=>Number.isSafeInteger(s.id)&&s.id>0)}
+const persistentSessionMs = 30 * 24 * 60 * 60 * 1000;
+class ExpiredMusicSession extends Error {}
+
+function musicImage(value) {
+  try {
+    const url = new URL(value);
+    if (!['https:', 'http:'].includes(url.protocol) || !url.hostname.endsWith('.music.126.net') || url.port || url.username || url.password) return '';
+    url.protocol = 'https:';
+    return url.href;
+  } catch { return ''; }
+}
+
+function songs(rows) {
+  return (rows || []).filter(s => Number.isSafeInteger(s?.id) && s.id > 0).map(s => ({
+    id:s.id, name:String(s.name), artist:(s.ar || s.artists || []).map(a => a.name).join(' / '),
+    artists:(s.ar || s.artists || []).map(a => a.name), cover:musicImage(s.al?.picUrl || s.album?.picUrl),
+  }));
+}
 
 // HTTPS upstreams must be configured by the service owner.
 export function neteaseProvider(origin, request=fetch, {allowHttps=false}={}) {
@@ -26,14 +43,19 @@ export function neteaseProvider(origin, request=fetch, {allowHttps=false}={}) {
   }
   async function get(path, params={}, cookie) {
     const r=await upstream(path,params,cookie);
-    if(!r.ok) throw Error('Upstream unavailable');
-    const data=await r.json(); if(data.code!==200) throw Error('Upstream rejected request'); return data;
+    if (cookie && [301, 401].includes(r.status)) throw new ExpiredMusicSession();
+    if (!r.ok) throw Error('Upstream unavailable');
+    const data = await r.json();
+    if (cookie && [301, 401].includes(data.code)) throw new ExpiredMusicSession();
+    if (data.code !== 200) throw Error('Upstream rejected request');
+    return data;
   }
   async function qr(key){const {qrurl,qrimg}=(await get('/login/qr/create',{key,qrimg:'true'})).data;const url=new URL(qrurl);if(url.origin!=='https://music.163.com'||url.username||url.password)throw Error('Unexpected QR origin');if(typeof qrimg!=='string'||qrimg.length>250000||!/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(qrimg))throw Error('No QR image');return {qrUrl:url.href,qrImage:qrimg};}
   return {
     async begin(){const key=(await get('/login/qr/key')).data?.unikey;if(typeof key!=='string'||!key||key.length>512)throw Error('No key');return {key,...await qr(key)};},
     qr,
     async search(keywords,cookie){return songs((await get('/cloudsearch',{keywords,type:1,limit:30},cookie)).result?.songs)},
+    async lyrics(id,cookie){return {lyric:String((await get('/lyric',{id},cookie)).lrc?.lyric || '')}},
     async tracks(id,offset,cookie){return songs((await get('/playlist/track/all',{id,limit:50,offset},cookie)).songs)},
     async likedTracks(ids,cookie){
       if(!ids.length)return [];
@@ -43,7 +65,7 @@ export function neteaseProvider(origin, request=fetch, {allowHttps=false}={}) {
     },
     async play(id,cookie){const entry=(await get('/song/url/v1',{id,level:'standard'},cookie)).data?.[0];if(!entry?.url||entry.freeTrialInfo)return {url:null};const u=new URL(entry.url);if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port||!u.hostname.endsWith('.music.126.net'))return {url:null};u.protocol='https:';return {url:u.href}},
     async check(key){const r=await upstream('/login/qr/check',{key});if(!r.ok)throw Error('Check failed');const j=await r.json();const state=({800:'expired',801:'waiting',802:'scanned',803:'authorized'})[j.code];if(!state)throw Error('Unknown status');if(state!=='authorized')return {state};if(typeof j.cookie!=='string'||!j.cookie||/[\r\n]/.test(j.cookie))throw Error('Missing credential');return {state,cookie:j.cookie};},
-    async library(cookie){const p=(await get('/user/account',{},cookie)).profile;if(!Number.isSafeInteger(p?.userId)||p.userId<=0)throw Error('No profile');const uid=p.userId;const liked=(await get('/likelist',{uid},cookie)).ids;if(!Array.isArray(liked)||!liked.every(id=>Number.isSafeInteger(id)&&id>0))throw Error('Invalid liked list');const playlists=[];let offset=0;for(;;){const page=await get('/user/playlist',{uid,offset,limit:100},cookie);if(!Array.isArray(page.playlist))throw Error('Invalid playlists');for(const item of page.playlist)playlists.push({id:item.id,name:String(item.name),group:item.userId===uid?'created':'saved'});if(!page.more)break;if(!page.playlist.length||offset>=10000)throw Error('Incomplete playlists');offset+=page.playlist.length;}return {profile:{id:uid,nickname:String(p.nickname)},liked,playlists};}
+    async library(cookie){const p=(await get('/user/account',{},cookie)).profile;if(p===null)throw new ExpiredMusicSession();if(!Number.isSafeInteger(p?.userId)||p.userId<=0)throw Error('No profile');const uid=p.userId;const liked=(await get('/likelist',{uid},cookie)).ids;if(!Array.isArray(liked)||!liked.every(id=>Number.isSafeInteger(id)&&id>0))throw Error('Invalid liked list');const playlists=[];let offset=0;for(;;){const page=await get('/user/playlist',{uid,offset,limit:100},cookie);if(!Array.isArray(page.playlist))throw Error('Invalid playlists');for(const item of page.playlist)playlists.push({id:item.id,name:String(item.name),group:item.userId===uid?'created':'saved'});if(!page.more)break;if(!page.playlist.length||offset>=10000)throw Error('Incomplete playlists');offset+=page.playlist.length;}return {profile:{id:uid,nickname:String(p.nickname),...(p.avatarUrl?{avatar:musicImage(p.avatarUrl)}:{})},liked,playlists};}
   };
 }
 
@@ -62,7 +84,7 @@ function handleMusic(provider, store, origin, now) {
   return async (req, res, url, send) => {
     if (await serveAsset(req, res, url, send)) return;
     if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['x-wyr-music'] !== '1') return send(403, {});
-    const current = store.read(req.headers.cookie);
+    const current = store.read(req.headers.cookie, req.headers.authorization);
     const {session} = current ?? {};
     const write = next => store.write(res, current, next);
     const path = url.pathname;
@@ -75,7 +97,7 @@ function handleMusic(provider, store, origin, now) {
         return send(200, {qrUrl, qrImage, expiresAt});
       }
       if (path === '/music/resume') {
-        if (!session) return send(200, {state:'none'});
+        if (!session) return current.invalid ? send(401, {}) : send(200, {state:'none'});
         if (session.cookie) return send(200, {state:'authorized'});
         const qr = session.qrUrl ? session : await provider.qr(session.key);
         if (!store.active(current)) return send(200, {state:'none'});
@@ -85,15 +107,17 @@ function handleMusic(provider, store, origin, now) {
         write();
         return send(200, {});
       }
+      if (store.requireSession && !session?.cookie && !['/music/status','/music/resume','/music/begin','/music/logout'].includes(path)) return send(401, {});
       if (path === '/music/search') {
         const q = url.searchParams.get('q')?.trim();
         if (!q || q.length > 100) return send(400, {});
         return send(200, await provider.search(q, session?.cookie));
       }
-      if (path === '/music/play' || path === '/music/tracks') {
+      if (path === '/music/play' || path === '/music/tracks' || path === '/music/lyrics') {
         const id = Number(url.searchParams.get('id')), offset = Number(url.searchParams.get('offset'));
         if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(offset) || offset < 0) return send(400, {});
         if (path === '/music/play') return send(200, await provider.play(id, session?.cookie));
+        if (path === '/music/lyrics') return send(200, await provider.lyrics(id, session?.cookie));
         if (!session?.cookie) return send(401, {});
         const tracks = await provider.tracks(id, offset, session.cookie);
         return store.active(current) ? send(200, tracks) : send(401, {});
@@ -104,7 +128,7 @@ function handleMusic(provider, store, origin, now) {
         session.check ??= Promise.resolve().then(() => provider.check(session.key)).finally(() => { delete session.check; });
         const {state, cookie} = await session.check;
         if (!store.active(current)) return send(401, {});
-        if (state === 'authorized') write({cookie, until:now() + 3600000});
+        if (state === 'authorized') write({cookie, until:now() + (store.loginDuration || 3600000)});
         if (state === 'expired' || state === 'denied') write();
         return send(200, {state});
       }
@@ -128,7 +152,11 @@ function handleMusic(provider, store, origin, now) {
         return send(200, {tracks, nextOffset:offset + 50 < liked.length ? offset + 50 : null});
       }
       return send(404, {});
-    } catch {
+    } catch (error) {
+      if (error instanceof ExpiredMusicSession) {
+        write();
+        return send(401, {error:'music_session_expired'});
+      }
       return send(502, {error:'music_unavailable'});
     }
   };
@@ -140,15 +168,29 @@ function handleMusic(provider, store, origin, now) {
   }
 }
 
-export function cloudMusicHandler(provider, {origin, secret, now = Date.now}) {
+export function cloudMusicHandler(provider, {origin, secret, siteOrigin, now = Date.now}) {
   if (!origin?.startsWith('https://') || new URL(origin).origin !== origin) throw Error('Expected a public HTTPS origin');
   const codec = sealedSessions(secret, origin, now);
+  const pack = session => ({until:session.until, ...(session.key ? {key:session.key} : {cookie:session.cookie})});
   const store = {
+    loginDuration:persistentSessionMs,
     read: header => ({session:codec.read(header)}),
-    write: (res, current, next) => codec.write(res, next && {until:next.until, ...(next.key ? {key:next.key} : {cookie:next.cookie})}),
+    write: (res, current, next) => codec.write(res, next && pack(next)),
     active: current => current.session.until > now(),
   };
   const handle = handleMusic(provider, store, origin, now);
+  const siteCodec = siteOrigin && sealedSessions(secret, origin + ':site:' + siteOrigin, now);
+  const siteHandle = siteCodec && handleMusic(provider, {
+    loginDuration:persistentSessionMs,
+    requireSession:true,
+    read(header, authorization) {
+      const token = /^Bearer ([\w-]{40,3900})$/.exec(authorization ?? '')?.[1];
+      const session = siteCodec.open(token);
+      return {session, invalid:!!authorization && !session};
+    },
+    write:(res, current, next) => res.setHeader('X-WYR-Session', next ? siteCodec.seal(pack(next)) : ''),
+    active:store.active,
+  }, siteOrigin, now);
   return async (req, res) => {
     const send = (status, body) => sendJson(res, status, body);
     if (req.headers.host !== new URL(origin).host) return send(403, {});
@@ -163,6 +205,16 @@ export function cloudMusicHandler(provider, {origin, secret, now = Date.now}) {
       return res.end();
     }
     if (!url.pathname.startsWith('/music/')) return send(404, {});
+    if (siteHandle && req.headers.origin === siteOrigin && (req.method === 'OPTIONS' || req.method === 'POST')) {
+      res.setHeader('Access-Control-Allow-Origin', siteOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Expose-Headers', 'X-WYR-Session');
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, {'Access-Control-Allow-Methods':'POST', 'Access-Control-Allow-Headers':'Authorization, X-WYR-Music', 'Cache-Control':'no-store'});
+        return res.end();
+      }
+      return siteHandle(req, res, url, send);
+    }
     return handle(req, res, url, send);
   };
 }

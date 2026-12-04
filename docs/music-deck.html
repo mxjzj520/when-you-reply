@@ -36,7 +36,7 @@ main{min-height:100%;background:linear-gradient(180deg,var(--paper),var(--fade))
 .progress input::-moz-range-track{height:3px;background:var(--line)}.progress input::-moz-range-progress{height:3px;background:var(--ink)}.progress input::-moz-range-thumb{width:12px;height:12px;background:var(--ink);border:0;border-radius:50%}
 .times{display:flex;justify-content:space-between;align-items:center;margin-top:-8px;color:var(--muted);font-size:12px;min-height:32px;font-variant-numeric:tabular-nums}.times #length{text-align:right}
 .play-controls{display:flex;align-items:center;justify-content:space-between;margin:8px -6px 6px}.play-controls #toggle{width:68px;height:68px}
-#repeat,#queue{color:var(--muted)}#repeat[aria-pressed=true]{color:var(--accent)}#toggle svg{width:34px;height:34px}#toggle[aria-label="暂停"] path{stroke-width:4.8}#toggle[aria-label="播放"] path,#prev path,#next path{fill:currentColor}
+#repeat,#musicAccount{color:var(--muted)}#repeat[aria-pressed=true]{color:var(--ink)}#toggle svg{width:34px;height:34px}#toggle[aria-label="暂停"] path{stroke-width:4.8}#toggle[aria-label="播放"] path,#prev path,#next path{fill:currentColor}
 .play-tools{display:flex;justify-content:space-between;align-items:center;color:var(--muted);margin-inline:-6px}.play-tools svg{width:19px;height:19px}
 #panel{position:fixed;inset:0;z-index:2;background:var(--paper);overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 max(var(--pad),env(safe-area-inset-right)) calc(78px + env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left))}
 #panel>*{max-width:728px;margin-inline:auto}
@@ -94,14 +94,19 @@ main{min-height:100%;background:linear-gradient(180deg,var(--paper),var(--fade))
 #back:focus:not(:focus-visible){outline:0}
 main.custom-look{background:linear-gradient(var(--music-veil),var(--music-veil)),var(--music-image,none) center/cover,var(--music-base,var(--paper))}
 #lookSheet{width:min(320px,calc(100% - 36px));padding:18px 20px;border:0;border-radius:14px;background:var(--paper);color:var(--ink);font:inherit}
-#lookSheet::backdrop,#neteaseSheet::backdrop{background:#17192630}
-#neteaseSheet{width:min(320px,calc(100% - 36px));padding:15px 20px;border:0;border-radius:14px;background:var(--paper);color:var(--ink);font:inherit}
-#neteaseSheet header{display:flex;align-items:center;justify-content:space-between;min-height:44px}
-#neteaseForm{margin:0;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:8px;background:none}
-#neteaseForm label,#neteaseStatus,#neteaseOpen{grid-column:1/-1}
-#neteaseOrigin{width:100%;min-width:0;padding:9px 10px;background:var(--surface);border:0;border-radius:6px}
-#neteaseStatus{color:var(--muted);margin:0}#neteaseStatus:empty{display:none}
-#neteaseOpen{color:inherit;padding:10px 0;text-underline-offset:4px;justify-self:start}
+#lookSheet::backdrop{background:#17192630}
+#accountPage{position:fixed;inset:0;z-index:3;width:var(--music-width);height:var(--music-height);margin:auto;background:var(--paper);overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 max(var(--pad),env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left))}
+#accountPage .search-header{position:sticky;top:0;z-index:1;background:var(--paper);gap:8px;justify-content:flex-start}
+#accountPage .search-header span{font-size:13px;font-weight:650}
+#accountBody .empty:empty{display:none}
+.account-profile{display:flex;align-items:center;gap:10px;min-height:64px;border-bottom:1px solid var(--line)}
+.account-profile b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-avatar{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;background:var(--surface);overflow:hidden}
+.account-avatar img{width:100%;height:100%;object-fit:cover}
+.account-group{margin:22px 0 3px;color:var(--muted);font-size:12px;font-weight:500}
+.account-qr{display:block;width:min(220px,100%);height:auto;aspect-ratio:1;margin:14px auto;background:#fff}
+.account-save{display:table;margin:0 auto;padding:12px;color:var(--ink);text-underline-offset:4px}
+.account-list-head{justify-content:flex-start;gap:8px}
 #lookSheet header,#lookSheet label,#lookSheet footer{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
 #lookSheet header b{font-size:14px}#lookSheet footer{justify-content:flex-end}#lookSheet input[type=text]{width:92px;background:var(--surface);border:0;padding:6px 8px;border-radius:5px}#lookSheet input[type=range]{width:105px;accent-color:var(--muted)}
 #lookSheet p{margin:0;color:var(--muted)}#lookSheet p:empty{display:none}
@@ -146,7 +151,7 @@ main.custom-look{background:linear-gradient(var(--music-veil),var(--music-veil))
       <div class="times"><span id="elapsed">00:00</span><span id="length">00:00</span></div>
     </div>
     <nav class="play-controls" aria-label="播放控制">
-      <button id="repeat" aria-label="单曲循环" aria-pressed="false"></button><button id="prev" aria-label="上一首"></button><button id="toggle" aria-label="播放"></button><button id="next" aria-label="下一首"></button><button id="queue" aria-label="播放列表"></button>
+      <button id="repeat" aria-label="单曲循环" aria-pressed="false"></button><button id="prev" aria-label="上一首"></button><button id="toggle" aria-label="播放"></button><button id="next" aria-label="下一首"></button><button id="musicAccount" aria-label="网易云账号"></button>
     </nav>
     <nav class="play-tools" aria-label="音乐入口">
       <button data-library="local" data-icon="note" aria-label="本地音乐"></button><button data-library="recent" data-icon="clock" aria-label="最近播放"></button><button data-library="liked" data-icon="heart" aria-label="喜欢的音乐"></button><button data-library="lists" data-icon="list" aria-label="我的歌单"></button><button id="musicLook" aria-label="播放器外观"></button>
@@ -179,16 +184,10 @@ main.custom-look{background:linear-gradient(var(--music-veil),var(--music-veil))
   <div id="mini" hidden><span class="mini-record"><img hidden alt=""></span><button id="miniName" aria-label="返回播放页"></button><button id="miniPlay" aria-label="播放"></button><button id="miniQueue" aria-label="打开音乐资料库"></button></div>
 </section>
 <div id="track" hidden><span id="now"></span><div class="lines"><span></span><span></span><span></span></div></div><audio preload="none"></audio>
-<dialog id="neteaseSheet" aria-label="网易云账号">
-  <header><b>网易云账号</b><button id="neteaseClose" type="button" aria-label="关闭"></button></header>
-  <form id="neteaseForm" novalidate>
-    <a id="neteaseOpen" target="_blank" rel="noopener noreferrer" hidden>打开网易云账号</a>
-    <label for="neteaseOrigin">自建服务地址</label>
-    <input id="neteaseOrigin" type="url" placeholder="https://" autocomplete="off" spellcheck="false">
-    <button type="submit" id="neteaseSave" aria-label="保存服务地址"></button>
-    <p id="neteaseStatus" role="status"></p>
-  </form>
-</dialog>
+<section id="accountPage" hidden aria-label="网易云账号">
+  <header class="search-header"><button id="accountBack" type="button" aria-label="返回播放器"></button><span>网易云账号</span></header>
+  <div id="accountBody"></div>
+</section>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), form=$('form'), results=$('#results'), audio=$('audio'), msg=$('#msg'), slots=[...document.querySelectorAll('.lines span')];
@@ -200,22 +199,67 @@ async function query(types,source,params){const now=Date.now();hits=hits.filter(
 }
 function parseLrc(text){const rows=[];for(const line of String(text||'').split(/\r?\n/)){const pattern=/\[(\d+):(\d{2})(?:[.:](\d{1,3}))?\]/g,words=line.replace(pattern,'').trim();if(!words)continue;for(const m of line.matchAll(pattern))rows.push({t:Number(m[1])*60+Number(m[2])+Number('0.'+(m[3]||'0')),words})}return rows.sort((a,b)=>a.t-b.t)}
 function sync(){let i=-1;while(i+1<lines.length&&lines[i+1].t<=audio.currentTime)i++;if(i===activeLine)return;activeLine=i;updateLyricsPage();slots.forEach((el,n)=>el.textContent=lines[i+n-1]?.words||'')}
-const sources={netease:'网易云',joox:'JOOX',bilibili:'哔哩哔哩'},rank=s=>Object.keys(sources).indexOf(s.source);
+const sources={cloud:'网易云账号',netease:'网易云',joox:'JOOX',bilibili:'哔哩哔哩'},rank=s=>Object.keys(sources).indexOf(s.source);
 const norm=s=>String(s||'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
 function identity(s){const artists=[s.artist].flat().map(norm).filter(Boolean).sort();return JSON.stringify([norm(s.name),artists,artists.length?'':s.source+':'+s.id])}
 let searchDone=Promise.resolve(),attempt=0;
 audio.ontimeupdate=sync;audio.onseeked=sync;
 audio.addEventListener('pause',sync);
-function selectGroup(group, fromList){if(fromList!==undefined)currentList=fromList;if(loaded===identity(group[0])&&audio.getAttribute('src')&&!audio.error){audio.currentTime=0;sync();if(!$('#panel').hidden)panel(false);audio.play().catch(()=>{});return}if(group[0].source==='local')return playLocal(group);loaded='';remember(group);const token=++selection,settled=searchDone,tried=new Set();let waiting=false;
+function selectGroup(group, fromList){if(fromList!==undefined)currentList=fromList;if(loaded===identity(group[0])&&audio.getAttribute('src')&&!audio.error){audio.currentTime=0;sync();if(!$('#panel').hidden)panel(false);audio.play().catch(()=>{});return}if(group[0].source==='local')return playLocal(group);loaded='';remember(group);const token=++selection,settled=searchDone,tried=new Set();let waiting=false, fallbackIndex=0, checkedAccount=false;
+  const fallbackSources = Object.keys(sources).filter(source => source !== 'cloud');
   async function next(){if(token!==selection)return;const turn=++attempt;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();lines=[];lyricsPending=true;activeLine=-2;sync();$('#track').hidden=true;
-    const song=[...group].sort((a,b)=>rank(a)-rank(b)).find(s=>!tried.has(s.source));
-    if(!song){if(!waiting){waiting=true;await settled;if(token===selection&&turn===attempt)return next()}else {msg.textContent='这首歌目前没有可播放的来源';lyricsPending=false;updateLyricsPage()}return}
+    if (siteSession && !checkedAccount && !group.some(song => song.source === 'cloud')) {
+      checkedAccount = true;
+      const known = group.find(song => song.source === 'netease' && /^\d+$/.test(String(song.id)));
+      if (known) group.push({...known, source:'cloud', id:String(known.id), lyric_id:String(known.id)});
+      else {
+        try {
+          const rows = await accountData('search',{q:group[0].name});
+          if (token !== selection || turn !== attempt) return;
+          const match = Array.isArray(rows) && rows.map(cloudSong).find(song => matchingSong(song,group[0]));
+          if (match) group.push(match);
+        } catch {}
+      }
+      if (token !== selection || turn !== attempt) return;
+    }
+    const original = group.find(s => s.source === 'cloud');
+    const song = [...group].sort((a,b)=>rank(a)-rank(b)).find(s=>!tried.has(s.source) && (s.source !== 'cloud' || siteSession));
+    if (!song) {
+      if (!waiting) {
+        waiting = true;
+        await settled;
+        if (token === selection && turn === attempt) return next();
+        return;
+      }
+      if (original && fallbackIndex < fallbackSources.length) {
+        const source = fallbackSources[fallbackIndex++];
+        if (!tried.has(source) && blockedUntil <= Date.now()) {
+          try {
+            const rows = await query('search',source,{name:original.name,count:'12',pages:'1'});
+            if (token !== selection || turn !== attempt) return;
+            const match = Array.isArray(rows) && rows.find(row => row.source === source && matchingSong(row,original));
+            if (match) group.push(match);
+            else tried.add(source);
+          } catch { tried.add(source); }
+        }
+        if (token === selection && turn === attempt) return next();
+        return;
+      }
+      msg.textContent = '这首歌目前没有可播放的来源';
+      lyricsPending = false;
+      updateLyricsPage();
+      return;
+    }
     tried.add(song.source);msg.textContent='正在连接'+sources[song.source]+'…';
-    try{const linkKey=song.source+':'+song.id,hit=links.get(linkKey),warm=hit&&hit.until>Date.now();const {url}=warm?hit:await query('url',song.source,{id:song.id,br:'128'});if(token!==selection||turn!==attempt)return;if(!url||new URL(url).protocol!=='https:')throw Error('没有播放地址');
-      const current=()=>token===selection&&turn===attempt;audio.onerror=()=>{if(current()&&audio.error){links.delete(linkKey);if(warm)tried.delete(song.source);next()}};links.set(linkKey,{url,until:Date.now()+180000});audio.src=url;reflectSong(song,turn,group,settled);$('#now').textContent=song.name+' · '+sources[song.source];$('#track').hidden=false;msg.textContent='';audio.play().catch(e=>{if(current()&&e.name==='NotAllowedError')msg.textContent='点播放键开始试听'});
-      if(song.lyric_id){try{const l=await query('lyric',song.source,{id:song.lyric_id});if(!current())return;lines=parseLrc(l?.lyric);activeLine=-2;sync()}catch{if(current())msg.textContent='此来源的歌词未能加载'}}
+    try{const linkKey=song.source+':'+song.id,hit=links.get(linkKey),warm=hit&&hit.until>Date.now();const {url}=song.source==='cloud'?await accountData('play',{id:song.id}):warm?hit:await query('url',song.source,{id:song.id,br:'128'});if(token!==selection||turn!==attempt)return;if(!url||new URL(url).protocol!=='https:')throw Error('没有播放地址');
+      const current=()=>token===selection&&turn===attempt;
+      const retry=()=>{if(!current())return;links.delete(linkKey);if(warm)tried.delete(song.source);void next()};
+      audio.onerror=retry;
+      if(song.source!=='cloud')links.set(linkKey,{url,until:Date.now()+180000});
+      audio.src=url;reflectSong(song,turn,group,settled);$('#now').textContent=song.name+' · '+sources[song.source];$('#track').hidden=false;msg.textContent='';audio.play().catch(e=>{if(!current())return;if(e.name==='NotAllowedError')msg.textContent='点播放键开始播放';else if(e.name!=='AbortError')retry()});
+      if(song.lyric_id){try{const l=await (song.source==='cloud'?accountData('lyrics',{id:song.lyric_id}):query('lyric',song.source,{id:song.lyric_id}));if(!current())return;lines=parseLrc(l?.lyric);activeLine=-2;sync()}catch{if(current())msg.textContent='此来源的歌词未能加载'}}
       if(current()){lyricsPending=false;updateLyricsPage()}
-    }catch(e){if(token!==selection||turn!==attempt)return;if(blockedUntil>Date.now()||e.message.includes('频繁')){msg.textContent=e.message;lyricsPending=false;updateLyricsPage();return}return next()}
+    }catch(e){if(token!==selection||turn!==attempt)return;if(!original&&(blockedUntil>Date.now()||e.message.includes('频繁'))){msg.textContent=e.message;lyricsPending=false;updateLyricsPage();return}return next()}
   }return next();
 }
 form.onsubmit=async e=>{e.preventDefault();const name=$('form input').value.trim();if(!name)return;searchHistory=[name,...searchHistory.filter(word=>word!==name)].slice(0,10);saveSearchHistory();$('#discover').hidden=true;searchField.blur();const token=++revision,groups=new Map(),failed=[];let succeeded=0;const status=text=>{if(token===revision)msg.textContent=text};results.replaceChildren();form.querySelector('button').disabled=true;status('搜索中…');
@@ -229,10 +273,27 @@ form.onsubmit=async e=>{e.preventDefault();const name=$('form input').value.trim
       row.replaceChildren(el('span', '', song.name), el('small', '', artist));
     }
   }
-  searchDone=Promise.all(Object.keys(sources).map(async source=>{try{const rows=await query('search',source,{name,count:'8',pages:'1'});if(!Array.isArray(rows))throw Error('响应异常');if(token!==revision)return;succeeded++;for(const s of rows.filter(s=>s?.id&&s.name&&s.source===source).slice(0,8)){const key=identity(s),group=groups.get(key)||[];if(!group.some(x=>x.source===source))group.push(s);group.sort((a,b)=>rank(a)-rank(b));groups.set(key,group)}render();if(groups.size&&initialSelection===selection)status('')}catch(e){failed.push(sources[source]+'：'+e.message)}}));await searchDone;if(token!==revision)return;form.querySelector('button').disabled=false;if(initialSelection!==selection)return;if(!groups.size){status(succeeded?'可用音源没有找到歌曲'+(failed.length?'；其他来源暂不可用':''):(blockedUntil>Date.now()?'接口限流，请五分钟后再试':'三个来源均未返回结果。'+(failed[0]||'')+'。它们共用 GD 音乐台入口。'))}else status('');
+  if (siteSession) {
+    searchDone = accountData('search',{q:name}).then(rows => {
+      if (token !== revision || !Array.isArray(rows)) return;
+      for (const row of rows) {
+        const song = cloudSong(row), key = identity(song);
+        if (!groups.has(key)) groups.set(key,[song]);
+      }
+    }).catch(()=>{});
+    await searchDone;
+    if (token !== revision) return;
+    if (groups.size) {
+      render();
+      form.querySelector('button').disabled = false;
+      status('');
+      return;
+    }
+  }
+  searchDone=Promise.all(Object.keys(sources).filter(source=>source!=='cloud').map(async source=>{try{const rows=await query('search',source,{name,count:'8',pages:'1'});if(!Array.isArray(rows))throw Error('响应异常');if(token!==revision)return;succeeded++;for(const s of rows.filter(s=>s?.id&&s.name&&s.source===source).slice(0,8)){const key=identity(s),group=groups.get(key)||[];if(!group.some(x=>x.source===source))group.push(s);group.sort((a,b)=>rank(a)-rank(b));groups.set(key,group)}render();if(groups.size&&initialSelection===selection)status('')}catch(e){failed.push(sources[source]+'：'+e.message)}}));await searchDone;if(token!==revision)return;form.querySelector('button').disabled=false;if(initialSelection!==selection)return;if(!groups.size){status(succeeded?'可用音源没有找到歌曲'+(failed.length?'；其他来源暂不可用':''):(blockedUntil>Date.now()?'接口限流，请五分钟后再试':'三个来源均未返回结果。'+(failed[0]||'')+'。它们共用 GD 音乐台入口。'))}else status('');
 };
-const icons={sliders:'M4 7h8m4 0h4M4 17h3m4 0h9M12 5v4M7 15v4',cross:'m6 6 12 12M18 6 6 18',image:'M3 5h18v14H3zM4 16l5-5 4 4 3-3 4 4M16 8h.1',restore:'M4 10a8 8 0 1 1 1 7M4 5v5h5',check:'m5 12 4 4L19 6',sequence:'M4 6h16M4 12h16M4 18h10m3-3 3 3-3 3',repeatOne:'M3 8h16l-3-3m5 11H5l3 3m3-8 2-1v4',minus:'M5 12h14',plus:'M5 12h14m-7-7v14',edit:'m5 16-1 4 4-1L19 8l-3-3z',list:'M3 6h18M3 12h18M3 18h10m8-4v8m-4-4h8',person:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0z',trash:'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 10v7m4-7v7',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7v5l3 2',note:'M9 17V6l11-2v11 M9 17c0 4-7 5-7 1s7-5 7-1 M20 15c0 4-7 5-7 1s7-5 7-1',back:'M5 9l7 7 7-7',more:'M4 12h.1m7.9 0h.1m7.9 0h.1',heart:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z',repeat:'M3 8h16l-3-3m5 11H5l3 3',prev:'M5 5v14m14-14L8 12l11 7z',next:'M19 5v14M5 5l11 7-11 7z',play:'M7 4l13 8-13 8z',pause:'M8 5v14m8-14v14',queue:'M3 6h18M3 12h14M3 18h9',submit:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0'};
-function icon(el,key){el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[key]+'"'+(key==='more'?' style="stroke-width:3.2"':'')+'/></svg>';el.title=el.getAttribute('aria-label')||''}for(const [id,key] of Object.entries({back:'back',close:'back',more:'more',heart:'heart',repeat:'repeat',prev:'prev',next:'next',toggle:'play',queue:'queue'}))icon($('#'+id),key);
+const icons={account:'M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM5.5 19v-1.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V19',signout:'M10 5H5v14h5m0-7h10m-4-4 4 4-4 4',loop:'M19 6H8a4 4 0 0 0-4 4m12-7 3 3-3 3M5 18h11a4 4 0 0 0 4-4m-12 1-3 3 3 3',loopOne:'M19 6H8a4 4 0 0 0-4 4m12-7 3 3-3 3M5 18h11a4 4 0 0 0 4-4m-12 1-3 3 3 3m3-7 2-1v4',sliders:'M4 7h8m4 0h4M4 17h3m4 0h9M12 5v4M7 15v4',cross:'m6 6 12 12M18 6 6 18',image:'M3 5h18v14H3zM4 16l5-5 4 4 3-3 4 4M16 8h.1',restore:'M4 10a8 8 0 1 1 1 7M4 5v5h5',check:'m5 12 4 4L19 6',sequence:'M4 6h16M4 12h16M4 18h10m3-3 3 3-3 3',minus:'M5 12h14',plus:'M5 12h14m-7-7v14',edit:'m5 16-1 4 4-1L19 8l-3-3z',list:'M3 6h18M3 12h18M3 18h10m8-4v8m-4-4h8',person:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0z',trash:'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 10v7m4-7v7',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7v5l3 2',note:'M9 17V6l11-2v11 M9 17c0 4-7 5-7 1s7-5 7-1 M20 15c0 4-7 5-7 1s7-5 7-1',back:'M5 9l7 7 7-7',more:'M4 12h.1m7.9 0h.1m7.9 0h.1',heart:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z',repeat:'M3 8h16l-3-3m5 11H5l3 3',prev:'M5 5v14m14-14L8 12l11 7z',next:'M19 5v14M5 5l11 7-11 7z',play:'M7 4l13 8-13 8z',pause:'M8 5v14m8-14v14',queue:'M3 6h18M3 12h14M3 18h9',submit:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0'};
+function icon(el,key){el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[key]+'"'+(key==='more'?' style="stroke-width:3.2"':'')+'/></svg>';el.title=el.getAttribute('aria-label')||''}for(const [id,key] of Object.entries({back:'back',close:'back',more:'more',heart:'heart',repeat:'repeat',prev:'prev',next:'next',toggle:'play',musicAccount:'account'}))icon($('#'+id),key);
 let playlist=[],index=-1,fav=[];try{fav=JSON.parse(localStorage.getItem('wyr.music.likes')||'[]')}catch{};function remember(group){index=playlist.findIndex(g=>identity(g[0])===identity(group[0]));if(index<0){index=playlist.length;playlist.push(group)}else playlist[index]=group}
 function reflectSong(song,turn,group=[],settled){loaded=identity(playlist[index][0]);document.body.dataset.track=loaded;$('#title').textContent=song.name;$('#playingName').textContent=song.name;$('#artist').textContent=[song.artist].flat().filter(Boolean).join(' / ');$('#heart').disabled=false;$('#heart').setAttribute('aria-pressed',String(fav.includes(loaded)));const img=$('.label img');img.hidden=true;img.removeAttribute('src');if(song.source!=='local')artwork(song,group,settled,turn,img);updateLyricsPage();recent=[loaded,...recent.filter(k=>k!==loaded)].slice(0,120);saveLibrary();if(!$('#panel').hidden)panel(false)}
 function panel(mode) {
@@ -251,7 +312,7 @@ function panel(mode) {
   if (library) showLibrary();
   $('#close').focus({preventScroll:true});
 }
-$('#back').onclick=()=>{if(parent!==window)parent.dispatchEvent(new Event('wyr-music-back'));else history.back()};$('#more').onclick=()=>panel('search');$('#close').onclick=()=>panel(panelMode==='queue'&&libraryReturn||false);$('#queue').onclick=()=>openLibrary(currentList||'recent');document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#lookSheet').open&&!$('#neteaseSheet').open){if(!$('#panel').hidden)$('#close').click();else if(!$('#lyricsPage').hidden)showLyrics(false);else $('#back').click()}});
+$('#back').onclick=()=>{if(parent!==window)parent.dispatchEvent(new Event('wyr-music-back'));else history.back()};$('#more').onclick=()=>panel('search');$('#close').onclick=()=>panel(panelMode==='queue'&&libraryReturn||false);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#lookSheet').open){if(!$('#accountPage').hidden)closeAccount();else if(!$('#panel').hidden)$('#close').click();else if(!$('#lyricsPage').hidden)showLyrics(false);else $('#back').click()}});
 let currentList='', playbackMode='cycle';
 try{const saved=localStorage.getItem('wyr.music.mode');if(['cycle','order','one'].includes(saved))playbackMode=saved}catch{}
 function libraryKeys(tab){
@@ -264,7 +325,7 @@ function libraryKeys(tab){
 }
 function repaintMode(){
   const mode=$('#repeat');
-  const [label,glyph]=({cycle:['列表循环','repeat'],order:['顺序播放','sequence'],one:['单曲循环','repeatOne']})[playbackMode];
+  const [label,glyph]=({cycle:['列表循环','loop'],order:['顺序播放','sequence'],one:['单曲循环','loopOne']})[playbackMode];
   audio.loop=playbackMode==='one';
   mode.setAttribute('aria-label',label);
   mode.setAttribute('aria-pressed',String(audio.loop));
@@ -273,7 +334,7 @@ function repaintMode(){
 function skip(direction,automatic=false){
   if(!loaded){if(!automatic)panel('search');return}
   const current=playlist.find(([song])=>identity(song)===loaded);
-  const tracks=tracksFor(libraryKeys(currentList));
+  const tracks=currentList==='cloud'?cloudQueue:tracksFor(libraryKeys(currentList));
   const position=tracks.findIndex(([song])=>identity(song)===loaded);
   if(position<0||tracks.length<2){if(current&&(!automatic||playbackMode!=='order'))selectGroup(current);return}
   const next=position+direction;
@@ -290,7 +351,7 @@ $('#repeat').onclick=()=>{
 repaintMode();
 $('#heart').onclick=e=>{const id=identity(playlist[index][0]);fav=fav.includes(id)?fav.filter(k=>k!==id):[...fav,id];try{localStorage.setItem('wyr.music.likes',JSON.stringify(fav))}catch{}e.currentTarget.setAttribute('aria-pressed',String(fav.includes(id)))};
 $('#toggle').onclick=()=>{if(!audio.getAttribute('src'))panel('search');else if(!audio.paused)audio.pause();else audio.play().catch(()=>panel('search'))};function paintPlay(){const on=!audio.paused&&!audio.ended;document.body.classList.toggle('playing',on);$('#toggle').setAttribute('aria-label',on?'暂停':'播放');icon($('#toggle'),on?'pause':'play')}for(const ev of ['playing','pause','emptied','ended'])audio.addEventListener(ev,paintPlay);audio.addEventListener('ended',()=>{if(!audio.loop)skip(1,true)});const clock=t=>Number.isFinite(t)?String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0'):'00:00';function progress(){const d=audio.duration;$('#seek').disabled=!(d>0&&isFinite(d));$('#seek').value=d>0?audio.currentTime/d*1000:0;$('#seek').style.setProperty('--played',($('#seek').value/10)+'%');$('#elapsed').textContent=clock(audio.currentTime);$('#length').textContent=clock(d)}for(const ev of ['timeupdate','durationchange','emptied'])audio.addEventListener(ev,progress);$('#seek').oninput=e=>{if(isFinite(audio.duration))audio.currentTime=audio.duration*e.target.value/1000};
-new MutationObserver(()=>{if(msg.textContent&&$('#lyricsPage').hidden&&$('#panel').hidden&&!audio.getAttribute('src'))panel('search')}).observe(msg,{childList:true,subtree:true});
+new MutationObserver(()=>{if(msg.textContent&&$('#lyricsPage').hidden&&$('#panel').hidden&&$('#accountPage').hidden&&!audio.getAttribute('src'))panel('search')}).observe(msg,{childList:true,subtree:true});
 const links=new Map(),artMap=new Map();let loaded='',recent=[],lists=[],objectURL='',view='recent',dbPromise;
 try{const v=JSON.parse(localStorage.getItem('wyr.library.v1')||'{}');playlist=(v.tracks||[]).filter(g=>Array.isArray(g)&&g[0]?.id);recent=v.recent||[];lists=v.lists||[];for(const [k,u] of v.art||[])if(typeof u==='string'&&u.startsWith('https:'))artMap.set(k,u)}catch{}
 function saveLibrary(){try{localStorage.setItem('wyr.library.v1',JSON.stringify({tracks:playlist,recent,lists,art:[...artMap].slice(-200)}));return true}catch{statusText('设备空间不足，歌单未能保存');return false}}
@@ -368,8 +429,6 @@ function showLibrary(){
   box.append(heading);
   const action=(row,label,glyph,onClick)=>{const target=button(row,label,onClick);icon(target,glyph);return target};
   if(view==='lists'){
-    const account=button(heading,'网易云账号',openNeteaseSheet);
-    account.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/></svg>';
     action(heading,'新建歌单','plus',()=>editor('',name=>{const id=crypto.randomUUID();lists.push({id,name,keys:[]});view=id}));
     for(const item of lists){
       const row=el('div','listrow');
@@ -572,44 +631,254 @@ function setLookImage(file){
   lookObject=file?URL.createObjectURL(file):'';
   paintLook();
 }
-const neteaseSheet=$('#neteaseSheet');
-const neteaseSetting='wyr.music.account-origin';
-const neteaseDefaultOrigin='https://when-you-reply-music.vercel.app';
-function parseNeteaseOrigin(value){
-  if(!value)return '';
-  const url=new URL(value);
-  if(url.protocol!=='https:'||url.href!==url.origin+'/')throw Error('Invalid HTTPS origin');
-  return url.origin;
+async function runQrSession(api, {signal, onState, now = Date.now, interval = 2000, wait = delay}) {
+  const emit = (state, data = {}) => { signal.throwIfAborted(); onState({state, ...data}); };
+  try {
+    emit('starting');
+    const {expiresAt, qrUrl, qrImage} = await api.begin(signal);
+    signal.throwIfAborted();
+    const url = new URL(qrUrl);
+    if (url.origin !== 'https://music.163.com' || url.username || url.password || !Number.isFinite(expiresAt)) throw Error('invalid challenge');
+    if (now() >= expiresAt) return emit('expired');
+    emit('waiting', {qrUrl, qrImage});
+    let scanned = false;
+    while (now() < expiresAt) {
+      await wait(Math.min(interval, expiresAt - now()), signal);
+      signal.throwIfAborted();
+      if (now() >= expiresAt) break;
+      const status = await api.status(signal);
+      signal.throwIfAborted();
+      if (now() >= expiresAt || status === 'expired') break;
+      if (status === 'authorized') {
+        emit('loading-library');
+        const library = await api.library(signal);
+        return emit('ready', {library});
+      }
+      if (status === 'denied') return emit('denied');
+      if (status === 'scanned' && !scanned) { scanned = true; emit('awaiting-confirmation'); }
+      else if (status !== 'waiting' && status !== 'scanned') throw Error('invalid status');
+    }
+    emit('expired');
+  } catch (err) {
+    if (!signal.aborted) emit('unavailable');
+  }
 }
-function updateNeteaseLink(origin){
-  const link=$('#neteaseOpen');
-  link.hidden=false;
-  link.href=new URL('/music/',origin||neteaseDefaultOrigin).href;
+
+function delay(ms, signal) {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const abort = () => { clearTimeout(timer); reject(signal.reason); };
+    const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve(); }, ms);
+    signal.addEventListener('abort', abort, {once:true});
+  });
 }
-function openNeteaseSheet(){
-  let origin='';
-  try{origin=parseNeteaseOrigin(localStorage.getItem(neteaseSetting))}catch{}
-  $('#neteaseOrigin').value=origin||neteaseDefaultOrigin;
-  $('#neteaseStatus').textContent='';
-  updateNeteaseLink(origin);
-  neteaseSheet.showModal();
+
+const siteMusicEndpoint = 'https://when-you-reply-music.vercel.app';
+const siteSessionKey = 'wyr.music.netease-session.v1';
+const siteMusicEnabled = location.origin === 'https://mxjzj520.github.io';
+const accountPage = $('#accountPage'), accountBody = $('#accountBody');
+let siteSession = '', accountJob, cloudQueue = [];
+try { if (siteMusicEnabled) siteSession = localStorage.getItem(siteSessionKey) || ''; } catch {}
+function saveSiteSession(token) {
+  siteSession = token;
+  try {
+    if (token) localStorage.setItem(siteSessionKey, token);
+    else localStorage.removeItem(siteSessionKey);
+  } catch {}
+  if (!token) cloudQueue = [];
 }
-$('#neteaseClose').onclick=()=>neteaseSheet.close();
-$('#neteaseClose').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
-$('#neteaseSave').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>';
-$('#neteaseForm').onsubmit=event=>{
-  event.preventDefault();
-  const status=$('#neteaseStatus');
-  let origin;
-  try{origin=parseNeteaseOrigin($('#neteaseOrigin').value.trim())}
-  catch{status.textContent='请输入 HTTPS 服务域名。';return}
-  try{
-    if(origin)localStorage.setItem(neteaseSetting,origin);
-    else localStorage.removeItem(neteaseSetting);
-  }catch{status.textContent='服务地址未能保存。';return}
-  updateNeteaseLink(origin);
-  status.textContent='';
+async function musicAccountRequest(action, params = {}, token = siteSession, signal) {
+  const url = new URL('/music/' + action, siteMusicEndpoint);
+  url.search = new URLSearchParams(params);
+  const headers = {'X-WYR-Music':'1'};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const timeout = AbortSignal.timeout(action === 'library' ? 45000 : 18000);
+  const response = await fetch(url, {method:'POST', headers, credentials:'omit', cache:'no-store', redirect:'error', signal:signal ? AbortSignal.any([signal, timeout]) : timeout});
+  if (response.status === 401) {
+    if (token && token === siteSession) saveSiteSession('');
+    throw Object.assign(Error('登录已失效'), {expired:true});
+  }
+  if (!response.ok) throw Error('连接暂时不可用');
+  return {data:await response.json(), token:response.headers.get('X-WYR-Session') || ''};
+}
+const accountData = async (action, params, signal) => (await musicAccountRequest(action, params, siteSession, signal)).data;
+function accountStatus(text) {
+  const line = el('p','empty',text);
+  line.setAttribute('role','status');
+  accountBody.replaceChildren(line);
+}
+function accountRow(label, action, note = '') {
+  const row = el('div','listrow');
+  const entry = button(row,label,action);
+  entry.className = 'item';
+  entry.replaceChildren(el('b','',label));
+  if (note) entry.append(el('small','',note));
+  accountBody.append(row);
+}
+function accountJobStart() {
+  accountJob?.abort();
+  accountJob = new AbortController();
+  return accountJob.signal;
+}
+function closeAccount() {
+  accountJob?.abort();
+  accountPage.hidden = true;
+  $('main').inert = false;
+  $('#musicAccount').focus({preventScroll:true});
+}
+function showAccountLogin(message = '') {
+  accountStatus(message);
+  accountRow('扫码登录', startAccountLogin);
+}
+async function startAccountLogin() {
+  const signal = accountJobStart();
+  let pending = '';
+  await runQrSession({
+    async begin() {
+      const result = await musicAccountRequest('begin',{},'',signal);
+      pending = result.token;
+      if (!pending) throw Error('No QR session');
+      return result.data;
+    },
+    async status() {
+      const result = await musicAccountRequest('status',{},pending,signal);
+      signal.throwIfAborted();
+      if (result.data.state === 'authorized' && result.token) saveSiteSession(result.token);
+      return result.data.state;
+    },
+    library: () => accountData('library',{},signal),
+  }, {signal,onState({state,qrImage,library}) {
+    if (state === 'ready') return showCloudLibrary(library);
+    if (state === 'waiting') {
+      if (typeof qrImage !== 'string' || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(qrImage)) throw Error('No QR image');
+      accountStatus('用网易云音乐 App 扫码');
+      const image = el('img','account-qr');
+      image.alt = '网易云登录二维码';
+      image.src = qrImage;
+      const save = el('a','account-save','保存二维码');
+      save.href = qrImage;
+      save.download = '网易云登录.png';
+      accountBody.append(image,save);
+      accountRow('取消', () => { accountJob?.abort(); showAccountLogin(); });
+    } else if (state === 'starting') accountStatus('正在获取二维码…');
+    else if (state === 'awaiting-confirmation') {
+      accountStatus('请在网易云音乐 App 中确认');
+      accountRow('取消', () => { accountJob?.abort(); showAccountLogin(); });
+    }
+    else if (state === 'loading-library') accountStatus('正在读取歌单…');
+    else if (siteSession) showCloudError('歌单暂时无法读取');
+    else showAccountLogin(state === 'expired' ? '二维码已过期' : state === 'denied' ? '已取消授权' : '暂时无法登录');
+  }});
+}
+function showCloudError(text) {
+  accountStatus(text);
+  accountRow('重试', loadCloudLibrary);
+  accountRow('退出登录', signOutMusic);
+}
+function signOutMusic() {
+  accountJob?.abort();
+  saveSiteSession('');
+  showAccountLogin();
+}
+function showCloudLibrary(library) {
+  accountBody.replaceChildren();
+  const profile = el('div','account-profile');
+  const avatar = el('span','account-avatar');
+  icon(avatar,'account');
+  if (library.profile.avatar) {
+    const photo = el('img');
+    photo.alt = '';
+    photo.referrerPolicy = 'no-referrer';
+    photo.onload = () => avatar.replaceChildren(photo);
+    photo.src = library.profile.avatar;
+  }
+  profile.append(avatar,el('b','',library.profile.nickname));
+  icon(button(profile,'退出登录',signOutMusic),'signout');
+  accountBody.append(profile);
+  accountRow('喜欢的音乐', () => openCloudTracks('喜欢的音乐', 'liked', {}, library), library.liked.length+' 首');
+  for (const [kind,label] of [['created','创建的歌单'],['saved','收藏的歌单']]) {
+    const entries = library.playlists.filter(item => item.group === kind);
+    if (!entries.length) continue;
+    accountBody.append(el('h2','account-group',label));
+    for (const item of entries) accountRow(item.name, () => openCloudTracks(item.name, 'tracks', {id:item.id}, library));
+  }
+}
+async function loadCloudLibrary() {
+  if (!siteSession) return showAccountLogin();
+  const signal = accountJobStart();
+  accountStatus('正在读取歌单…');
+  try {
+    const data = await accountData('library',{},signal);
+    if (!signal.aborted) showCloudLibrary(data);
+  } catch (error) {
+    if (signal.aborted) return;
+    if (error.expired) showAccountLogin('登录已失效');
+    else showCloudError('歌单暂时无法读取');
+  }
+}
+function openCloudTracks(name, action, params, library) {
+  const signal = accountJobStart(), rows = [];
+  accountBody.replaceChildren();
+  const heading = el('div','tools account-list-head');
+  icon(button(heading,'返回云歌单',()=>{ accountJob?.abort(); showCloudLibrary(library); }),'back');
+  heading.append(el('b','',name));
+  accountBody.append(heading);
+  async function page(offset) {
+    const status = el('p','empty','正在读取…');
+    status.setAttribute('role','status');
+    accountBody.append(status);
+    try {
+      const data = await accountData(action,{...params,offset},signal);
+      if (signal.aborted) return;
+      status.remove();
+      const songs = action === 'liked' ? data.tracks : data;
+      for (const item of songs) {
+        const group = [cloudSong(item)];
+        rows.push(group);
+        accountRow(item.name, () => { cloudQueue = rows.slice(); closeAccount(); selectGroup(group,'cloud'); }, item.artist);
+      }
+      const next = action === 'liked' ? data.nextOffset : songs.length === 50 ? offset + 50 : null;
+      if (next !== null) {
+        let more;
+        more = button(accountBody,'更多',()=>{more.remove(); void page(next)});
+      } else if (!rows.length) accountBody.append(el('p','empty','暂无歌曲'));
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error.expired) return showAccountLogin('登录已失效');
+      status.textContent = '曲目暂时无法读取';
+      const retry = button(accountBody,'重试',()=>{status.remove();retry.remove();void page(offset)});
+    }
+  }
+  void page(0);
+}
+$('#musicAccount').onclick = () => {
+  accountPage.hidden = false;
+  accountPage.scrollTop = 0;
+  $('main').inert = true;
+  $('#accountBack').focus({preventScroll:true});
+  if (siteMusicEnabled) void loadCloudLibrary();
+  else {
+    accountBody.replaceChildren();
+    const link = el('a','account-save','在正式网站打开网易云账号');
+    link.href = 'https://mxjzj520.github.io/when-you-reply/';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    accountBody.append(link);
+  }
 };
+$('#accountBack').onclick = closeAccount;
+icon($('#accountBack'),'back');
+
+function cloudSong(item) {
+  return {source:'cloud', id:String(item.id), name:item.name, artist:item.artists?.length ? item.artists : [item.artist], cover:item.cover, lyric_id:String(item.id)};
+}
+function matchingSong(candidate, original) {
+  if (!candidate?.id || norm(candidate.name) !== norm(original.name)) return false;
+  if (candidate.source === 'netease' && String(candidate.id) === String(original.id)) return true;
+  const artistKey = song => [song.artist].flat().flatMap(value => String(value||'').split(/\s+\/\s+/)).map(norm).filter(Boolean).sort().join('|');
+  return !!artistKey(original) && artistKey(candidate) === artistKey(original);
+}
+
 const lookSheet=$('#lookSheet');
 $('#musicLook').onclick=()=>{
   lookFile=undefined;
