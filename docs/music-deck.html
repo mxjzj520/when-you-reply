@@ -88,6 +88,10 @@ main{min-height:100%;background:linear-gradient(180deg,var(--paper),var(--fade))
 .record:active:not(:disabled){opacity:1}
 .record:focus-visible,#lyricsBack:focus-visible{outline:none}
 .record:focus-visible .disc{filter:brightness(1.22)}
+main[data-album-style="cover"] .record{width:calc(var(--vinyl)*1.09);padding:0;border-radius:16px;overflow:hidden}
+main[data-album-style="cover"] .disc{inset:0;border-radius:inherit;background:none;box-shadow:none;animation:none}
+main[data-album-style="cover"] .label{inset:0;border:0;border-radius:inherit;background:none}
+main[data-album-style="cover"] .arm,main[data-album-style="cover"] .label::after{display:none}
 #lyricsBack:focus-visible{background:color-mix(in srgb,var(--music-icon,var(--ink)) 12%,transparent)}
 @media(forced-colors:active){.record:focus-visible,#lyricsBack:focus-visible{outline:2px solid Highlight}}
 #lyricsPage{position:relative;display:grid;place-items:center;width:100%;height:calc(var(--vinyl)*1.09);min-height:0;color:var(--ink)}
@@ -139,6 +143,12 @@ html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){backgr
 #lookSheet button svg{width:18px;height:18px}
 .look-fields{border-block:1px solid var(--line);padding-block:4px}
 .look-row>span:first-child{flex:none}
+.look-album-options{display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--surface)}
+.look-album-options label{position:relative;display:grid;place-items:center;min-height:44px;cursor:pointer}
+.look-album-options input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.look-album-options span{display:grid;place-items:center;min-width:54px;min-height:32px;padding-inline:7px;border-radius:7px;color:var(--muted);white-space:nowrap;font-size:12px}
+.look-album-options :checked+span{background:var(--paper);color:var(--ink);font-weight:600}
+.look-album-options :focus-visible+span{outline:1px solid var(--muted);outline-offset:-2px}
 .look-value{display:flex;align-items:center;gap:8px;min-width:0}
 .look-swatch{width:13px;height:13px;border-radius:50%;flex:none;background:var(--swatch);box-shadow:inset 0 0 0 1px #80808040}
 #lookSheet input[type=text]{width:83px;min-height:36px;border:0;border-radius:5px;background:transparent;padding:4px 0;text-align:right;font-variant-numeric:tabular-nums}
@@ -208,6 +218,13 @@ html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){backgr
 <dialog id="lookSheet" aria-labelledby="lookTitle">
   <header><h2 id="lookTitle">播放器外观</h2><button id="lookClose" type="button" aria-label="关闭外观"></button></header>
   <div class="look-fields">
+    <div class="look-row">
+      <span id="lookAlbumLabel">专辑样式</span>
+      <div class="look-album-options" role="radiogroup" aria-labelledby="lookAlbumLabel">
+        <label><input type="radio" name="albumStyle" value="vinyl" checked><span>唱片</span></label>
+        <label><input type="radio" name="albumStyle" value="cover"><span>方形封面</span></label>
+      </div>
+    </div>
     <div class="look-row"><span>背景图片</span><button id="lookPick" type="button" aria-label="选择背景图片"></button></div>
     <label class="look-row"><span>底色</span><span class="look-value"><span class="look-swatch" aria-hidden="true"></span><input id="lookColor" type="text" maxlength="7" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="底色色号"></span></label>
     <label class="look-row"><span>图标色</span><span class="look-value"><span class="look-swatch" aria-hidden="true"></span><input id="lookIconColor" type="text" maxlength="7" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="图标色号"></span></label>
@@ -704,6 +721,7 @@ function themeLook() {
 }
 function paintLook() {
   const page = $('main'), defaults = themeLook();
+  page.dataset.albumStyle = musicLook.albumStyle === 'cover' ? 'cover' : 'vinyl';
   const color = isColor(musicLook.color) ? musicLook.color : '';
   const iconColor = isColor(musicLook.iconColor) ? musicLook.iconColor : '';
   const veilColor = isColor(musicLook.veilColor) ? musicLook.veilColor : defaults.veilColor;
@@ -1077,6 +1095,8 @@ $('#musicLook').onclick = () => {
     input.value = musicLook[key] || '';
     refreshSwatch(input);
   }
+  const albumStyle = musicLook.albumStyle === 'cover' ? 'cover' : 'vinyl';
+  $('input[name="albumStyle"][value="'+albumStyle+'"]').checked = true;
   lookMask.value = musicLook.mask ?? 65;
   refreshMask();
   $('#lookStatus').textContent = '';
@@ -1094,6 +1114,7 @@ $('#lookFile').onchange=e=>{
 async function saveLook(reset){
   const nextLook = {mask:reset ? 65 : Number(lookMask.value)};
   if (!reset) {
+    if ($('input[name="albumStyle"][value="cover"]').checked) nextLook.albumStyle = 'cover';
     for (const [id,key] of Object.entries(lookColors)) {
       const input = $('#'+id);
       const value = input.value.trim();
