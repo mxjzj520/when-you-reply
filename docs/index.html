@@ -75,6 +75,11 @@ html,body{margin:0;height:100%}body{height:100dvh}
 #custom-1787662108853 .letter-input{width:100%;flex:1;background:transparent;border:none;outline:none;resize:none;font-family:var(--font-user,var(--font));font-size:var(--fsize);line-height:2;color:var(--text);padding:0;-webkit-user-select:text;user-select:text}
 #custom-1787662108853 .letter-input::placeholder{color:var(--text);opacity:.2}
 #custom-1787662108853 .letter-response{flex:1;overflow-y:auto;font-family:var(--font-char,var(--font));font-size:var(--fsize);line-height:1.8;color:var(--text);white-space:pre-wrap;word-break:break-word}
+#custom-1787662108853 .letter-table-scroll{max-width:100%;overflow-x:auto;white-space:normal;margin:.6em 0;overscroll-behavior-x:contain}
+#custom-1787662108853 .letter-table-scroll table{width:max-content;min-width:100%;border-collapse:collapse;font:inherit;line-height:1.55;text-align:start}
+#custom-1787662108853 .letter-table-scroll :is(th,td){min-width:5em;max-width:19em;padding:.55em .8em;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid color-mix(in srgb,currentColor 13%,transparent)}
+#custom-1787662108853 .letter-table-scroll th{font-weight:600;background:color-mix(in srgb,currentColor 5%,transparent)}
+#custom-1787662108853 .letter-table-scroll:focus-visible{outline:1px solid currentColor;outline-offset:-1px}
 #custom-1787662108853 .letter-response:empty::before{content:"尚无回信";color:var(--text);opacity:.2}
 #custom-1787662108853 .letter-response.loading::before{content:"当你回信……";color:var(--text);opacity:.4;animation:pu_custom-1787662108853 1.6s ease-in-out infinite}
 @keyframes pu_custom-1787662108853{0%,100%{opacity:.2}50%{opacity:.6}}
@@ -740,8 +745,36 @@ function buildStyPreviewHtml(ti,hl,st,tm,ln){
     +'<div>\u666e\u901a\u6587\u5b57</div>';
 }
 
+var letterMarkdown;
+function extractLetterTables(text) {
+  const tables = [];
+  if (!text.includes('|') || typeof window.markdownit !== 'function') return {text, tables};
+  letterMarkdown ||= window.markdownit({html:false}).disable('image');
+  const env = {};
+  const tokens = letterMarkdown.parse(text, env);
+  const lines = text.split('\n');
+  let previous = 0;
+  const result = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type !== 'table_open' || token.level !== 0) continue;
+    let end = i + 1;
+    while (end < tokens.length && tokens[end].type !== 'table_close') end++;
+    if (previous < token.map[0]) result.push(lines.slice(previous, token.map[0]).join('\n'));
+    result.push('\u0003' + tables.length + '\u0004');
+    const table = letterMarkdown.renderer.render(tokens.slice(i, end + 1), letterMarkdown.options, env);
+    tables.push('<div class="letter-table-scroll" tabindex="0" role="region" aria-label="表格">' + table + '</div>');
+    previous = token.map[1];
+    i = end;
+  }
+  if (!tables.length) return {text, tables};
+  if (previous < lines.length) result.push(lines.slice(previous).join('\n'));
+  return {text:result.join('\n'), tables};
+}
 function renderTextToHtml(text,mode){
   if(!text)return{html:'',fontUrls:[]};
+  const extracted = extractLetterTables(text.replace(/\r\n?/g, '\n'));
+  text = extracted.text;
   var getCSS=mode==='char'?getCharStyleCSS:getUserStyleCSS;
   var atRe=/@(\d+)/;
   text=text.replace(/(^|\n)(-{3,})(?:@(\d+))?\s*(?=\n|$)/gm,function(m,pre,dashes,si){
@@ -787,7 +820,8 @@ function renderTextToHtml(text,mode){
   esc=esc.replace(/~F(\d+)~/g,function(m,i){var ph='~F'+i+'~';var url=fontMap[ph]||'';var ff=getRenderFontFamily(url);if(!ff)return '<span class="jnl-font" data-font-idx="'+i+'">';return '<span class="jnl-font" data-font-idx="'+i+'" style="font-family:'+ff+' !important;">'});
   esc=esc.replace(/~FE~/g,'</span>');
   esc=esc.replace(/\n/g,'<br>');
-  return{html:esc.replace(/\u0001(\d+)\u0002/g,(_,n)=>codes[n]||''),fontUrls:fontUrls}}
+  esc=esc.replace(/\u0001(\d+)\u0002/g,(_,n)=>codes[n]||'');
+  return{html:esc.replace(/\u0003(\d+)\u0004/g,(marker,n)=>extracted.tables[n]||marker),fontUrls:fontUrls}}
 
 function renderAndApplyFonts(el,text,mode){
   if(!el)return;if(!text){el.innerHTML='';return}
