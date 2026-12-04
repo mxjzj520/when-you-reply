@@ -30,6 +30,8 @@ main{min-height:100%;background:linear-gradient(180deg,var(--paper),var(--fade))
 .track-row{display:flex;align-items:center;gap:8px;margin-top:4px}
 .track-info{min-width:0;flex:1}.track-info h1{font-size:22px;line-height:1.3;font-weight:600;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.track-info p{color:var(--muted);margin:4px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.track-info p:empty{display:none}
 #heart{color:var(--muted)}#heart[aria-pressed=true]{color:var(--accent)}#heart[aria-pressed=true] path{fill:currentColor}
+#playStatus{margin:5px 0 0;color:var(--muted);font-size:12px}
+#playStatus:empty{display:none}
 .progress{margin-top:8px}.progress input{display:block;width:100%;height:44px;margin:0;appearance:none;background:transparent}
 .progress input::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--ink) var(--played,0%),var(--line) var(--played,0%))}
 .progress input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;margin-top:-4.5px;background:var(--ink);box-shadow:0 1px 4px #0003}
@@ -163,6 +165,7 @@ html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){backgr
     <div class="track-row">
       <div class="track-info"><h1 id="title">未播放</h1><p id="artist"></p></div><button id="heart" aria-label="喜欢" aria-pressed="false" disabled></button>
     </div>
+    <p id="playStatus" role="status"></p>
     <div class="progress">
       <input id="seek" type="range" min="0" max="1000" value="0" aria-label="播放进度" disabled>
       <div class="times"><span id="elapsed">00:00</span><span id="length">00:00</span></div>
@@ -226,7 +229,7 @@ function identity(s){const artists=[s.artist].flat().map(norm).filter(Boolean).s
 let searchDone=Promise.resolve(),attempt=0;
 audio.ontimeupdate=sync;audio.onseeked=sync;
 audio.addEventListener('pause',sync);
-function selectGroup(group, fromList){if(fromList!==undefined)currentList=fromList;if(loaded===identity(group[0])&&audio.getAttribute('src')&&!audio.error){audio.currentTime=0;sync();if(!$('#panel').hidden)panel(false);audio.play().catch(()=>{});return}if(group[0].source==='local')return playLocal(group);loaded='';remember(group);const token=++selection,settled=searchDone,tried=new Set();let waiting=false, fallbackIndex=0, checkedAccount=false;
+function selectGroup(group, fromList){if(fromList!==undefined)currentList=fromList;const playingCloudList=currentList==='cloud';const playStatus=$('#playStatus');playStatus.textContent='';const playbackNotice=playingCloudList?playStatus:msg;if(loaded===identity(group[0])&&audio.getAttribute('src')&&!audio.error){audio.currentTime=0;sync();if(!$('#panel').hidden)panel(false);audio.play().catch(()=>{});return}if(group[0].source==='local')return playLocal(group);loaded='';remember(group);const token=++selection,settled=searchDone,tried=new Set();let waiting=false, fallbackIndex=0, checkedAccount=false;
   const fallbackSources = Object.keys(sources).filter(source => source !== 'cloud');
   async function next(){if(token!==selection)return;const turn=++attempt;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();lines=[];lyricsPending=true;activeLine=-2;sync();$('#track').hidden=true;
     if (siteSession && !checkedAccount && !group.some(song => song.source === 'cloud')) {
@@ -266,21 +269,21 @@ function selectGroup(group, fromList){if(fromList!==undefined)currentList=fromLi
         if (token === selection && turn === attempt) return next();
         return;
       }
-      msg.textContent = '这首歌目前没有可播放的来源';
+      playbackNotice.textContent = '这首歌目前没有可播放的来源';
       lyricsPending = false;
       updateLyricsPage();
       return;
     }
-    tried.add(song.source);msg.textContent='正在连接'+sources[song.source]+'…';
+    tried.add(song.source);playbackNotice.textContent='正在连接'+sources[song.source]+'…';
     try{const linkKey=song.source+':'+song.id,hit=links.get(linkKey),warm=hit&&hit.until>Date.now();const {url}=song.source==='cloud'?await accountData('play',{id:song.id}):warm?hit:await query('url',song.source,{id:song.id,br:'128'});if(token!==selection||turn!==attempt)return;if(!url||new URL(url).protocol!=='https:')throw Error('没有播放地址');
       const current=()=>token===selection&&turn===attempt;
       const retry=()=>{if(!current())return;links.delete(linkKey);if(warm)tried.delete(song.source);void next()};
       audio.onerror=retry;
       if(song.source!=='cloud')links.set(linkKey,{url,until:Date.now()+180000});
-      audio.src=url;reflectSong(song,turn,group,settled);$('#now').textContent=song.name+' · '+sources[song.source];$('#track').hidden=false;msg.textContent='';audio.play().catch(e=>{if(!current())return;if(e.name==='NotAllowedError')msg.textContent='点播放键开始播放';else if(e.name!=='AbortError')retry()});
-      if(song.lyric_id){try{const l=await (song.source==='cloud'?accountData('lyrics',{id:song.lyric_id}):query('lyric',song.source,{id:song.lyric_id}));if(!current())return;lines=parseLrc(l?.lyric);activeLine=-2;sync()}catch{if(current())msg.textContent='此来源的歌词未能加载'}}
+      audio.src=url;reflectSong(song,turn,group,settled);$('#now').textContent=song.name+' · '+sources[song.source];$('#track').hidden=false;playbackNotice.textContent='';audio.play().catch(e=>{if(!current())return;if(e.name==='NotAllowedError')playbackNotice.textContent='点播放键开始播放';else if(e.name!=='AbortError')retry()});
+      if(song.lyric_id){try{const l=await (song.source==='cloud'?accountData('lyrics',{id:song.lyric_id}):query('lyric',song.source,{id:song.lyric_id}));if(!current())return;lines=parseLrc(l?.lyric);activeLine=-2;sync()}catch{if(current())playbackNotice.textContent='此来源的歌词未能加载'}}
       if(current()){lyricsPending=false;updateLyricsPage()}
-    }catch(e){if(token!==selection||turn!==attempt)return;if(!original&&(blockedUntil>Date.now()||e.message.includes('频繁'))){msg.textContent=e.message;lyricsPending=false;updateLyricsPage();return}return next()}
+    }catch(e){if(token!==selection||turn!==attempt)return;if(!original&&(blockedUntil>Date.now()||e.message.includes('频繁'))){playbackNotice.textContent=e.message;lyricsPending=false;updateLyricsPage();return}return next()}
   }return next();
 }
 form.onsubmit=async e=>{e.preventDefault();const name=$('form input').value.trim();if(!name)return;searchHistory=[name,...searchHistory.filter(word=>word!==name)].slice(0,10);saveSearchHistory();$('#discover').hidden=true;searchField.blur();const token=++revision,groups=new Map(),failed=[];let succeeded=0;const status=text=>{if(token===revision)msg.textContent=text};results.replaceChildren();form.querySelector('button').disabled=true;status('搜索中…');
@@ -372,7 +375,8 @@ $('#repeat').onclick=()=>{
 repaintMode();
 $('#heart').onclick=e=>{const id=identity(playlist[index][0]);fav=fav.includes(id)?fav.filter(k=>k!==id):[...fav,id];try{localStorage.setItem('wyr.music.likes',JSON.stringify(fav))}catch{}e.currentTarget.setAttribute('aria-pressed',String(fav.includes(id)))};
 $('#toggle').onclick=()=>{if(!audio.getAttribute('src'))panel('search');else if(!audio.paused)audio.pause();else audio.play().catch(()=>panel('search'))};function paintPlay(){const on=!audio.paused&&!audio.ended;document.body.classList.toggle('playing',on);$('#toggle').setAttribute('aria-label',on?'暂停':'播放');icon($('#toggle'),on?'pause':'play')}for(const ev of ['playing','pause','emptied','ended'])audio.addEventListener(ev,paintPlay);audio.addEventListener('ended',()=>{if(!audio.loop)skip(1,true)});const clock=t=>Number.isFinite(t)?String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0'):'00:00';function progress(){const d=audio.duration;$('#seek').disabled=!(d>0&&isFinite(d));$('#seek').value=d>0?audio.currentTime/d*1000:0;$('#seek').style.setProperty('--played',($('#seek').value/10)+'%');$('#elapsed').textContent=clock(audio.currentTime);$('#length').textContent=clock(d)}for(const ev of ['timeupdate','durationchange','emptied'])audio.addEventListener(ev,progress);$('#seek').oninput=e=>{if(isFinite(audio.duration))audio.currentTime=audio.duration*e.target.value/1000};
-new MutationObserver(()=>{if(msg.textContent&&$('#lyricsPage').hidden&&$('#panel').hidden&&$('#accountPage').hidden&&!audio.getAttribute('src'))panel('search')}).observe(msg,{childList:true,subtree:true});
+audio.addEventListener('playing',()=>{ $('#playStatus').textContent=''; });
+new MutationObserver(()=>{if(currentList!=='cloud'&&msg.textContent&&$('#lyricsPage').hidden&&$('#panel').hidden&&$('#accountPage').hidden&&!audio.getAttribute('src'))panel('search')}).observe(msg,{childList:true,subtree:true});
 const links=new Map(),artMap=new Map();let loaded='',recent=[],lists=[],objectURL='',view='recent',dbPromise;
 try{const v=JSON.parse(localStorage.getItem('wyr.library.v1')||'{}');playlist=(v.tracks||[]).filter(g=>Array.isArray(g)&&g[0]?.id);recent=v.recent||[];lists=v.lists||[];for(const [k,u] of v.art||[])if(typeof u==='string'&&u.startsWith('https:'))artMap.set(k,u)}catch{}
 function saveLibrary(){try{localStorage.setItem('wyr.library.v1',JSON.stringify({tracks:playlist,recent,lists,art:[...artMap].slice(-200)}));return true}catch{statusText('设备空间不足，歌单未能保存');return false}}
@@ -699,14 +703,19 @@ const siteSessionKey = 'wyr.music.netease-session.v1';
 const siteMusicEnabled = location.origin === 'https://mxjzj520.github.io';
 const accountPage = $('#accountPage'), accountBody = $('#accountBody');
 let siteSession = '', accountJob, cloudQueue = [];
+const cloudListCache = new Map();
+const cloudListMaxAge = 120000;
 try { if (siteMusicEnabled) siteSession = localStorage.getItem(siteSessionKey) || ''; } catch {}
 function saveSiteSession(token) {
+  if (token !== siteSession) {
+    cloudListCache.clear();
+    cloudQueue = [];
+  }
   siteSession = token;
   try {
     if (token) localStorage.setItem(siteSessionKey, token);
     else localStorage.removeItem(siteSessionKey);
   } catch {}
-  if (!token) cloudQueue = [];
 }
 async function musicAccountRequest(action, params = {}, token = siteSession, signal) {
   const url = new URL('/music/' + action, siteMusicEndpoint);
@@ -723,6 +732,21 @@ async function musicAccountRequest(action, params = {}, token = siteSession, sig
   return {data:await response.json(), token:response.headers.get('X-WYR-Session') || ''};
 }
 const accountData = async (action, params, signal) => (await musicAccountRequest(action, params, siteSession, signal)).data;
+async function readCloudList(action, params, signal) {
+  signal.throwIfAborted();
+  const key = new URLSearchParams(params).toString();
+  const cacheKey = action + '?' + key;
+  const saved = cloudListCache.get(cacheKey);
+  if (saved?.until > Date.now()) return saved.data;
+  cloudListCache.delete(cacheKey);
+  const session = siteSession;
+  const {data} = await musicAccountRequest(action,params,session,signal);
+  signal.throwIfAborted();
+  if (!session || session !== siteSession) throw Object.assign(Error('登录已失效'), {expired:true});
+  if (cloudListCache.size >= 64) cloudListCache.delete(cloudListCache.keys().next().value);
+  cloudListCache.set(cacheKey,{data,until:Date.now()+cloudListMaxAge});
+  return data;
+}
 const accountBack = $('#accountBack'), accountTitle = $('#accountTitle'), accountSignOut = $('#accountSignOut');
 function accountHeader(title = '网易云账号', goBack = closeAccount, signedIn = false) {
   accountTitle.textContent = title;
@@ -821,7 +845,7 @@ async function startAccountLogin() {
       if (result.data.state === 'authorized' && result.token) saveSiteSession(result.token);
       return result.data.state;
     },
-    library: () => accountData('library',{},signal),
+    library: () => readCloudList('library',{},signal),
   }, {signal,onState({state,qrImage,library}) {
     if (state === 'ready') return showCloudLibrary(library);
     if (state === 'waiting') showAccountQr(qrImage);
@@ -878,9 +902,11 @@ function showCloudLibrary(library) {
 async function loadCloudLibrary() {
   if (!siteSession) return showAccountLogin();
   const signal = accountJobStart();
+  const cached = cloudListCache.get('library?');
+  if (cached?.until > Date.now()) return showCloudLibrary(cached.data);
   accountStatus('正在读取歌单…');
   try {
-    const data = await accountData('library',{},signal);
+    const data = await readCloudList('library',{},signal);
     if (!signal.aborted) showCloudLibrary(data);
   } catch (error) {
     if (signal.aborted) return;
@@ -907,7 +933,7 @@ function openCloudTracks(name, action, params, library) {
     status.setAttribute('role','status');
     list.append(status);
     try {
-      const data = await accountData(action,{...params,offset},signal);
+      const data = await readCloudList(action,{...params,offset},signal);
       if (signal.aborted) return;
       status.remove();
       const songs = action === 'liked' ? data.tracks : data;
