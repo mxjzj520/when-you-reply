@@ -95,26 +95,43 @@ main{min-height:100%;background:linear-gradient(180deg,var(--paper),var(--fade))
 main.custom-look{background:linear-gradient(var(--music-veil),var(--music-veil)),var(--music-image,none) center/cover,var(--music-base,var(--paper))}
 #lookSheet{width:min(320px,calc(100% - 36px));padding:18px 20px;border:0;border-radius:14px;background:var(--paper);color:var(--ink);font:inherit}
 #lookSheet::backdrop{background:#17192630}
+html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){background:var(--paper)}
 #accountPage{position:fixed;inset:0;z-index:3;width:var(--music-width);height:var(--music-height);margin:auto;background:var(--paper);overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 max(var(--pad),env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left))}
-#accountPage .search-header{position:sticky;top:0;z-index:1;background:var(--paper);gap:8px;justify-content:flex-start}
-#accountPage .search-header span{font-size:13px;font-weight:650}
-#accountBody .empty:empty{display:none}
-.account-profile{display:flex;align-items:center;gap:10px;min-height:64px;border-bottom:1px solid var(--line)}
-.account-profile b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.account-avatar{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;background:var(--surface);overflow:hidden}
-.account-avatar img{width:100%;height:100%;object-fit:cover}
-.account-group{margin:22px 0 3px;color:var(--muted);font-size:12px;font-weight:500}
-.account-qr{display:block;width:min(220px,100%);height:auto;aspect-ratio:1;margin:14px auto;background:#fff}
-.account-save{display:table;margin:0 auto;padding:12px;color:var(--ink);text-underline-offset:4px}
-.account-list-head{justify-content:flex-start;gap:8px}
+#accountPage .search-header{gap:4px;min-height:52px}
+#accountBack{margin-left:-11px;color:var(--ink);border-radius:50%}
+#accountBack:focus-visible{outline:none;background:var(--surface)}
+#accountBack svg{width:19px;transform:rotate(90deg)}
+#accountTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;font-size:15px;font-weight:600}
+#accountSignOut{margin-right:-8px;color:var(--muted)}
+#accountSignOut svg{width:18px}
+.account-state:empty{display:none}
+.account-profile{margin-top:4px}
+.account-profile b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-avatar{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:50%;background:var(--surface);color:var(--muted);overflow:hidden}
+.account-avatar img,.account-art img{width:100%;height:100%;object-fit:cover}
+.account-group{margin-top:16px}
+.account-group .library-head{margin:0}
+.account-row{width:100%;padding:0;text-align:left;border-radius:0}
+.account-row>svg{margin-inline:10px;color:var(--muted);stroke-width:1.5}
+.account-art{position:relative;overflow:hidden}
+.account-art img{position:absolute;inset:0;display:block}
+.account-art img.pending{visibility:hidden}
+.account-action{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 6px;color:var(--ink);text-decoration:none;cursor:pointer}
+.account-action svg{width:17px;height:17px}
+.account-qr-frame{width:fit-content;margin:14px auto 4px;padding:10px;background:#fff}
+.account-qr{display:block;width:min(190px,calc(100vw - 84px));aspect-ratio:1;object-fit:contain}
+.account-actions{display:flex;align-items:center;gap:8px}
+.account-qr-frame+.account-actions{justify-content:center}
+.account-tail{display:block;margin:7px auto 0;color:var(--muted)}
+@media(hover:hover){.account-row:hover,#accountBack:hover,#accountSignOut:hover{background:var(--surface)}}
 #lookSheet header,#lookSheet label,#lookSheet footer{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
 #lookSheet header b{font-size:14px}#lookSheet footer{justify-content:flex-end}#lookSheet input[type=text]{width:92px;background:var(--surface);border:0;padding:6px 8px;border-radius:5px}#lookSheet input[type=range]{width:105px;accent-color:var(--muted)}
 #lookSheet p{margin:0;color:var(--muted)}#lookSheet p:empty{display:none}
 #queued .library-tabs{border:0;justify-content:space-between;gap:0;margin-block:8px 13px}
 #queued .library-tabs button{padding:0 7px;color:var(--muted);white-space:nowrap}
 #queued .library-tabs [aria-current=true]{color:var(--ink);box-shadow:inset 0 -1px var(--ink);border-radius:0;font-weight:650}
-#queued .library-head{border:0;min-height:46px}#queued .library-head b{font-size:15px}#queued .listrow .act>svg,#queued .library-head svg{width:17px;height:17px}
-#queued .listrow [aria-current=true]{color:var(--accent)}#queued .listrow .thumb{border-radius:8px}#queued .listrow small{font-size:11px}#queued span.thumb{display:grid;place-items:center;color:var(--muted)}#queued span.thumb svg{width:15px}
+:is(#queued,#accountBody) .library-head{border:0;min-height:46px}:is(#queued,#accountBody) .library-head b{font-size:15px}:is(#queued,#accountBody) .listrow .act>svg,:is(#queued,#accountBody) .library-head svg{width:17px;height:17px}
+:is(#queued,#accountBody) .listrow [aria-current=true]{color:var(--accent)}:is(#queued,#accountBody) .listrow .thumb{border-radius:8px}:is(#queued,#accountBody) .listrow small{font-size:11px}:is(#queued,#accountBody) span.thumb{display:grid;place-items:center;color:var(--muted)}:is(#queued,#accountBody) span.thumb svg{width:15px}
 </style>
 <main>
   <div class="player-wrap">
@@ -185,7 +202,11 @@ main.custom-look{background:linear-gradient(var(--music-veil),var(--music-veil))
 </section>
 <div id="track" hidden><span id="now"></span><div class="lines"><span></span><span></span><span></span></div></div><audio preload="none"></audio>
 <section id="accountPage" hidden aria-label="网易云账号">
-  <header class="search-header"><button id="accountBack" type="button" aria-label="返回播放器"></button><span>网易云账号</span></header>
+  <header class="search-header">
+    <button id="accountBack" type="button" aria-label="返回播放器"></button>
+    <h2 id="accountTitle">网易云账号</h2>
+    <button id="accountSignOut" type="button" aria-label="退出登录" hidden></button>
+  </header>
   <div id="accountBody"></div>
 </section>
 <script>
@@ -292,7 +313,7 @@ form.onsubmit=async e=>{e.preventDefault();const name=$('form input').value.trim
   }
   searchDone=Promise.all(Object.keys(sources).filter(source=>source!=='cloud').map(async source=>{try{const rows=await query('search',source,{name,count:'8',pages:'1'});if(!Array.isArray(rows))throw Error('响应异常');if(token!==revision)return;succeeded++;for(const s of rows.filter(s=>s?.id&&s.name&&s.source===source).slice(0,8)){const key=identity(s),group=groups.get(key)||[];if(!group.some(x=>x.source===source))group.push(s);group.sort((a,b)=>rank(a)-rank(b));groups.set(key,group)}render();if(groups.size&&initialSelection===selection)status('')}catch(e){failed.push(sources[source]+'：'+e.message)}}));await searchDone;if(token!==revision)return;form.querySelector('button').disabled=false;if(initialSelection!==selection)return;if(!groups.size){status(succeeded?'可用音源没有找到歌曲'+(failed.length?'；其他来源暂不可用':''):(blockedUntil>Date.now()?'接口限流，请五分钟后再试':'三个来源均未返回结果。'+(failed[0]||'')+'。它们共用 GD 音乐台入口。'))}else status('');
 };
-const icons={account:'M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM5.5 19v-1.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V19',signout:'M10 5H5v14h5m0-7h10m-4-4 4 4-4 4',loop:'M19 6H8a4 4 0 0 0-4 4m12-7 3 3-3 3M5 18h11a4 4 0 0 0 4-4m-12 1-3 3 3 3',loopOne:'M19 6H8a4 4 0 0 0-4 4m12-7 3 3-3 3M5 18h11a4 4 0 0 0 4-4m-12 1-3 3 3 3m3-7 2-1v4',sliders:'M4 7h8m4 0h4M4 17h3m4 0h9M12 5v4M7 15v4',cross:'m6 6 12 12M18 6 6 18',image:'M3 5h18v14H3zM4 16l5-5 4 4 3-3 4 4M16 8h.1',restore:'M4 10a8 8 0 1 1 1 7M4 5v5h5',check:'m5 12 4 4L19 6',sequence:'M4 6h16M4 12h16M4 18h10m3-3 3 3-3 3',minus:'M5 12h14',plus:'M5 12h14m-7-7v14',edit:'m5 16-1 4 4-1L19 8l-3-3z',list:'M3 6h18M3 12h18M3 18h10m8-4v8m-4-4h8',person:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0z',trash:'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 10v7m4-7v7',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7v5l3 2',note:'M9 17V6l11-2v11 M9 17c0 4-7 5-7 1s7-5 7-1 M20 15c0 4-7 5-7 1s7-5 7-1',back:'M5 9l7 7 7-7',more:'M4 12h.1m7.9 0h.1m7.9 0h.1',heart:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z',repeat:'M3 8h16l-3-3m5 11H5l3 3',prev:'M5 5v14m14-14L8 12l11 7z',next:'M19 5v14M5 5l11 7-11 7z',play:'M7 4l13 8-13 8z',pause:'M8 5v14m8-14v14',queue:'M3 6h18M3 12h14M3 18h9',submit:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0'};
+const icons={scan:'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M8 12h8',download:'M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4',forward:'m10 6 6 6-6 6',account:'M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM5.5 19v-1.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V19',signout:'M10 5H5v14h5m0-7h10m-4-4 4 4-4 4',loop:'M19 6H8a4 4 0 0 0-4 4m12-7 3 3-3 3M5 18h11a4 4 0 0 0 4-4m-12 1-3 3 3 3',loopOne:'M19 6H8a4 4 0 0 0-4 4m12-7 3 3-3 3M5 18h11a4 4 0 0 0 4-4m-12 1-3 3 3 3m3-7 2-1v4',sliders:'M4 7h8m4 0h4M4 17h3m4 0h9M12 5v4M7 15v4',cross:'m6 6 12 12M18 6 6 18',image:'M3 5h18v14H3zM4 16l5-5 4 4 3-3 4 4M16 8h.1',restore:'M4 10a8 8 0 1 1 1 7M4 5v5h5',check:'m5 12 4 4L19 6',sequence:'M4 6h16M4 12h16M4 18h10m3-3 3 3-3 3',minus:'M5 12h14',plus:'M5 12h14m-7-7v14',edit:'m5 16-1 4 4-1L19 8l-3-3z',list:'M3 6h18M3 12h18M3 18h10m8-4v8m-4-4h8',person:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0z',trash:'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 10v7m4-7v7',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7v5l3 2',note:'M9 17V6l11-2v11 M9 17c0 4-7 5-7 1s7-5 7-1 M20 15c0 4-7 5-7 1s7-5 7-1',back:'M5 9l7 7 7-7',more:'M4 12h.1m7.9 0h.1m7.9 0h.1',heart:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z',repeat:'M3 8h16l-3-3m5 11H5l3 3',prev:'M5 5v14m14-14L8 12l11 7z',next:'M19 5v14M5 5l11 7-11 7z',play:'M7 4l13 8-13 8z',pause:'M8 5v14m8-14v14',queue:'M3 6h18M3 12h14M3 18h9',submit:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0'};
 function icon(el,key){el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[key]+'"'+(key==='more'?' style="stroke-width:3.2"':'')+'/></svg>';el.title=el.getAttribute('aria-label')||''}for(const [id,key] of Object.entries({back:'back',close:'back',more:'more',heart:'heart',repeat:'repeat',prev:'prev',next:'next',toggle:'play',musicAccount:'account'}))icon($('#'+id),key);
 let playlist=[],index=-1,fav=[];try{fav=JSON.parse(localStorage.getItem('wyr.music.likes')||'[]')}catch{};function remember(group){index=playlist.findIndex(g=>identity(g[0])===identity(group[0]));if(index<0){index=playlist.length;playlist.push(group)}else playlist[index]=group}
 function reflectSong(song,turn,group=[],settled){loaded=identity(playlist[index][0]);document.body.dataset.track=loaded;$('#title').textContent=song.name;$('#playingName').textContent=song.name;$('#artist').textContent=[song.artist].flat().filter(Boolean).join(' / ');$('#heart').disabled=false;$('#heart').setAttribute('aria-pressed',String(fav.includes(loaded)));const img=$('.label img');img.hidden=true;img.removeAttribute('src');if(song.source!=='local')artwork(song,group,settled,turn,img);updateLyricsPage();recent=[loaded,...recent.filter(k=>k!==loaded)].slice(0,120);saveLibrary();if(!$('#panel').hidden)panel(false)}
@@ -702,18 +723,53 @@ async function musicAccountRequest(action, params = {}, token = siteSession, sig
   return {data:await response.json(), token:response.headers.get('X-WYR-Session') || ''};
 }
 const accountData = async (action, params, signal) => (await musicAccountRequest(action, params, siteSession, signal)).data;
-function accountStatus(text) {
-  const line = el('p','empty',text);
-  line.setAttribute('role','status');
-  accountBody.replaceChildren(line);
+const accountBack = $('#accountBack'), accountTitle = $('#accountTitle'), accountSignOut = $('#accountSignOut');
+function accountHeader(title = '网易云账号', goBack = closeAccount, signedIn = false) {
+  accountTitle.textContent = title;
+  accountBack.setAttribute('aria-label', goBack === closeAccount ? '返回播放器' : '返回云歌单');
+  accountBack.title = accountBack.getAttribute('aria-label');
+  accountBack.onclick = goBack;
+  accountSignOut.hidden = !signedIn;
 }
-function accountRow(label, action, note = '') {
-  const row = el('div','listrow');
-  const entry = button(row,label,action);
-  entry.className = 'item';
-  entry.replaceChildren(el('b','',label));
-  if (note) entry.append(el('small','',note));
-  accountBody.append(row);
+function accountStatus(text) {
+  accountHeader();
+  const view = el('div');
+  const line = el('p','empty account-state',text);
+  line.setAttribute('role','status');
+  view.append(line);
+  accountBody.replaceChildren(view);
+  return view;
+}
+function accountAction(parent, label, action, graphic) {
+  const control = button(parent,label,action);
+  control.className = 'account-action';
+  icon(control,graphic);
+  control.append(el('span','',label));
+  return control;
+}
+function accountRow(parent, label, action, {note, graphic = 'queue', cover, end = 'forward'} = {}) {
+  const entry = button(parent,label,action);
+  entry.className = 'listrow account-row';
+  const art = el('span','thumb account-art');
+  icon(art,graphic);
+  const coverUrl = artworkUrl(cover);
+  if (coverUrl) {
+    const image = el('img');
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    image.className = 'pending';
+    image.onload = () => image.classList.remove('pending');
+    image.onerror = () => image.remove();
+    art.append(image);
+    image.src = coverUrl;
+  }
+  const copy = el('span','item');
+  copy.append(el('b','',label));
+  if (note) copy.append(el('small','',note));
+  icon(entry,end);
+  entry.prepend(art,copy);
 }
 function accountJobStart() {
   accountJob?.abort();
@@ -727,8 +783,27 @@ function closeAccount() {
   $('#musicAccount').focus({preventScroll:true});
 }
 function showAccountLogin(message = '') {
-  accountStatus(message);
-  accountRow('扫码登录', startAccountLogin);
+  const view = accountStatus(message);
+  accountRow(view,'扫码登录',startAccountLogin,{graphic:'scan'});
+}
+function showAccountQr(qrImage) {
+  if (typeof qrImage !== 'string' || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(qrImage)) throw Error('No QR image');
+  const view = accountStatus('用网易云音乐 App 扫一扫');
+  const frame = el('div','account-qr-frame');
+  const image = el('img','account-qr');
+  image.alt = '网易云登录二维码';
+  image.src = qrImage;
+  frame.append(image);
+  view.append(frame);
+  const actions = el('div','account-actions');
+  const save = el('a','account-action','');
+  save.href = qrImage;
+  save.download = '网易云登录.png';
+  icon(save,'download');
+  save.append(el('span','','保存二维码'));
+  actions.append(save);
+  accountAction(actions,'取消',() => { accountJob?.abort(); showAccountLogin(); },'cross');
+  view.append(actions);
 }
 async function startAccountLogin() {
   const signal = accountJobStart();
@@ -749,21 +824,10 @@ async function startAccountLogin() {
     library: () => accountData('library',{},signal),
   }, {signal,onState({state,qrImage,library}) {
     if (state === 'ready') return showCloudLibrary(library);
-    if (state === 'waiting') {
-      if (typeof qrImage !== 'string' || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(qrImage)) throw Error('No QR image');
-      accountStatus('用网易云音乐 App 扫码');
-      const image = el('img','account-qr');
-      image.alt = '网易云登录二维码';
-      image.src = qrImage;
-      const save = el('a','account-save','保存二维码');
-      save.href = qrImage;
-      save.download = '网易云登录.png';
-      accountBody.append(image,save);
-      accountRow('取消', () => { accountJob?.abort(); showAccountLogin(); });
-    } else if (state === 'starting') accountStatus('正在获取二维码…');
+    if (state === 'waiting') showAccountQr(qrImage);
+    else if (state === 'starting') accountStatus('正在获取二维码…');
     else if (state === 'awaiting-confirmation') {
-      accountStatus('请在网易云音乐 App 中确认');
-      accountRow('取消', () => { accountJob?.abort(); showAccountLogin(); });
+      $('.account-state').textContent = '请在网易云音乐 App 中确认';
     }
     else if (state === 'loading-library') accountStatus('正在读取歌单…');
     else if (siteSession) showCloudError('歌单暂时无法读取');
@@ -771,9 +835,11 @@ async function startAccountLogin() {
   }});
 }
 function showCloudError(text) {
-  accountStatus(text);
-  accountRow('重试', loadCloudLibrary);
-  accountRow('退出登录', signOutMusic);
+  const view = accountStatus(text);
+  const actions = el('div','account-actions');
+  accountAction(actions,'重试',loadCloudLibrary,'restore');
+  accountAction(actions,'退出登录',signOutMusic,'signout');
+  view.append(actions);
 }
 function signOutMusic() {
   accountJob?.abort();
@@ -781,8 +847,9 @@ function signOutMusic() {
   showAccountLogin();
 }
 function showCloudLibrary(library) {
+  accountHeader(undefined,closeAccount,true);
   accountBody.replaceChildren();
-  const profile = el('div','account-profile');
+  const profile = el('div','tools account-profile');
   const avatar = el('span','account-avatar');
   icon(avatar,'account');
   if (library.profile.avatar) {
@@ -793,14 +860,19 @@ function showCloudLibrary(library) {
     photo.src = library.profile.avatar;
   }
   profile.append(avatar,el('b','',library.profile.nickname));
-  icon(button(profile,'退出登录',signOutMusic),'signout');
   accountBody.append(profile);
-  accountRow('喜欢的音乐', () => openCloudTracks('喜欢的音乐', 'liked', {}, library), library.liked.length+' 首');
+  accountRow(accountBody,'喜欢的音乐',() => openCloudTracks('喜欢的音乐','liked',{},library),{
+    note:library.liked.length+' 首', graphic:'heart',
+  });
   for (const [kind,label] of [['created','创建的歌单'],['saved','收藏的歌单']]) {
     const entries = library.playlists.filter(item => item.group === kind);
     if (!entries.length) continue;
-    accountBody.append(el('h2','account-group',label));
-    for (const item of entries) accountRow(item.name, () => openCloudTracks(item.name, 'tracks', {id:item.id}, library));
+    const section = el('section','account-group');
+    section.append(el('h3','tools library-head',label));
+    for (const item of entries) {
+      accountRow(section,item.name,() => openCloudTracks(item.name,'tracks',{id:item.id},library));
+    }
+    accountBody.append(section);
   }
 }
 async function loadCloudLibrary() {
@@ -818,35 +890,45 @@ async function loadCloudLibrary() {
 }
 function openCloudTracks(name, action, params, library) {
   const signal = accountJobStart(), rows = [];
-  accountBody.replaceChildren();
-  const heading = el('div','tools account-list-head');
-  icon(button(heading,'返回云歌单',()=>{ accountJob?.abort(); showCloudLibrary(library); }),'back');
-  heading.append(el('b','',name));
-  accountBody.append(heading);
+  const previousScroll = accountPage.scrollTop;
+  const previousFocus = accountBody.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+  accountHeader(name,() => {
+    accountJob?.abort();
+    showCloudLibrary(library);
+    accountPage.scrollTop = previousScroll;
+    [...accountBody.querySelectorAll('.account-row')].find(row => row.getAttribute('aria-label') === previousFocus)?.focus({preventScroll:true});
+  });
+  accountPage.scrollTop = 0;
+  accountBack.focus({preventScroll:true});
+  const list = el('div','account-track-list');
+  accountBody.replaceChildren(list);
   async function page(offset) {
     const status = el('p','empty','正在读取…');
     status.setAttribute('role','status');
-    accountBody.append(status);
+    list.append(status);
     try {
       const data = await accountData(action,{...params,offset},signal);
       if (signal.aborted) return;
       status.remove();
       const songs = action === 'liked' ? data.tracks : data;
       for (const item of songs) {
-        const group = [cloudSong(item)];
+        const track = cloudSong(item), group = [track];
         rows.push(group);
-        accountRow(item.name, () => { cloudQueue = rows.slice(); closeAccount(); selectGroup(group,'cloud'); }, item.artist);
+        accountRow(list,track.name,() => { cloudQueue = rows.slice(); closeAccount(); selectGroup(group,'cloud'); },{
+          note:track.artist.filter(Boolean).join(' / '), graphic:'note', cover:track.cover, end:'play',
+        });
       }
       const next = action === 'liked' ? data.nextOffset : songs.length === 50 ? offset + 50 : null;
       if (next !== null) {
         let more;
-        more = button(accountBody,'更多',()=>{more.remove(); void page(next)});
-      } else if (!rows.length) accountBody.append(el('p','empty','暂无歌曲'));
+        more = button(list,'更多',()=>{more.remove(); void page(next)});
+        more.className = 'account-tail';
+      } else if (!rows.length) list.append(el('p','empty','暂无歌曲'));
     } catch (error) {
       if (signal.aborted) return;
       if (error.expired) return showAccountLogin('登录已失效');
       status.textContent = '曲目暂时无法读取';
-      const retry = button(accountBody,'重试',()=>{status.remove();retry.remove();void page(offset)});
+      const retry = accountAction(list,'重试',()=>{status.remove();retry.remove();void page(offset)},'restore');
     }
   }
   void page(0);
@@ -858,16 +940,19 @@ $('#musicAccount').onclick = () => {
   $('#accountBack').focus({preventScroll:true});
   if (siteMusicEnabled) void loadCloudLibrary();
   else {
-    accountBody.replaceChildren();
-    const link = el('a','account-save','在正式网站打开网易云账号');
+    const view = accountStatus('');
+    const link = el('a','account-action');
+    icon(link,'forward');
+    link.append(el('span','','在正式网站打开网易云账号'));
     link.href = 'https://mxjzj520.github.io/when-you-reply/';
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    accountBody.append(link);
+    view.append(link);
   }
 };
-$('#accountBack').onclick = closeAccount;
-icon($('#accountBack'),'back');
+icon(accountBack,'back');
+icon(accountSignOut,'signout');
+accountSignOut.onclick = signOutMusic;
 
 function cloudSong(item) {
   return {source:'cloud', id:String(item.id), name:item.name, artist:item.artists?.length ? item.artists : [item.artist], cover:item.cover, lyric_id:String(item.id)};
