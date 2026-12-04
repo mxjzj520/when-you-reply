@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cloudMusicHandler} from './local-service.mjs';
+
+const origin = 'https://account.example';
+const secret = '32'.repeat(32);
+const qrImage = 'data:image/png;base64,' + 'A'.repeat(8000);
+const ids = Array.from({length:52}, (_, i) => i+100);
+const qr = key => ({qrUrl:'https://music.163.com/login?codekey=' + key, qrImage});
+const accountCookie = key => 'MUSIC_U=' + key + 'Z'.repeat(2500);
+const library = key => ({profile:{nickname:key}, liked:ids, playlists:[{id:2, group:'created'}, {id:3, group:'saved'}]});
+
+function fixture() {
+  let time = 1000, serial = 0;
+  const checks = new Map();
+  const handler = (options = {}) => cloudMusicHandler({
+    begin:async () => {const key = 'private-qr-' + ++serial; return {key, ...qr(key)};},
+    qr:async key => qr(key),
+    check:async key => {
+      const count = (checks.get(key) ?? 0) + 1;
+      checks.set(key, count);
+      return count === 1 ? {state:'scanned'} : {state:'authorized', cookie:accountCookie(key)};
+    },
+    library:async cookie => library(cookie.slice('MUSIC_U='.length, -2500)),
+    likedTracks:async rows => rows.map(id => ({id})),
+    tracks:async (id, offset) => [{id:id + offset}],
+  }, {secret, origin, now:() => time, ...options});
+  function browser() {
+    let cookie;
+    return {get cookie() {return cookie;}, async send(path, overrides = {}) {
+      const headers = {host:new URL(origin).host, origin, 'x-wyr-music':'1', cookie, ...overrides.headers};
+      const fields = new Map();
+      let status, body;
+      await handler(overrides.options)({url:path, method:overrides.method ?? 'POST', headers}, {
+        setHeader(key, value) {fields.set(key, value);},
+        writeHead(code, values) {status = code; for (const [key, value] of Object.entries(values ?? {})) fields.set(key, value);},
+        end(value) {body = value;},
+      });
+      const setCookie = fields.get('Set-Cookie');
+      if (setCookie) {
+        assert.match(setCookie, /; Path=\/music; Secure; HttpOnly; SameSite=Strict$/);
+        assert.ok(setCookie.length < 4096);
+        assert.doesNotMatch(setCookie, /private-qr-|MUSIC_U=|base64/);
+        cookie = /Max-Age=0;/.test(setCookie) ? undefined : setCookie.split(';')[0];
+      }
+      const json = fields.get('Content-Type') === 'application/json' ? JSON.parse(body) : null;
+      assert.doesNotMatch(String(body), /MUSIC_U=/);
+      return {status, json, body:String(body), fields};
+    }};
+  }
+  return {browser, advance:ms => {time += ms;}};
+}
+
+test('Vercel request routing and same-origin checks', async () => {
+  const client = fixture().browser();
+  const page = await client.send('/api/account?__wyr_route=', {method:'GET'});
+  assert.equal(page.status, 200);
+  assert.match(page.body, /扫码登录/);
+  assert.match(page.fields.get('Content-Security-Policy'), /frame-ancestors 'none'/);
+  for (const asset of ['player.mjs','qr-client.mjs','qr-session.mjs']) {
+    assert.equal((await client.send('/api/account?__wyr_route=' + asset, {method:'GET'})).status, 200);
+  }
+  assert.equal((await client.send('/music/begin', {headers:{origin:'https://foreign.example'}})).status, 403);
+  assert.equal((await client.send('/music/begin', {headers:{'x-wyr-music':''}})).status, 403);
+  assert.equal((await client.send('/music/', {method:'GET', headers:{host:'foreign.example'}})).status, 403);
+});
+
+test('fresh Vercel instances resume the QR and authorize a private, paginated library', async () => {
+  const {browser, advance} = fixture();
+  const a = browser(), b = browser();
+  const {json:claim} = await a.send('/music/begin');
+  assert.ok(claim.qrImage.length > 8000);
+  assert.deepEqual((await a.send('/music/resume')).json, {state:'pending', ...claim});
+  assert.equal((await b.send('/music/library')).status, 401);
+  assert.deepEqual((await a.send('/music/status')).json, {state:'scanned'});
+  assert.equal((await a.send('/music/liked')).status, 401);
+  assert.deepEqual((await a.send('/music/status')).json, {state:'authorized'});
+  assert.deepEqual((await a.send('/music/library')).json, library('private-qr-1'));
+  const {json:first} = await a.send('/music/liked?offset=0');
+  assert.equal(first.tracks.length, 50);
+  assert.deepEqual((await a.send('/api/account?__wyr_route=liked&offset=' + first.nextOffset)).json,
+    {tracks:[{id:150},{id:151}], nextOffset:null});
+  assert.deepEqual((await a.send('/music/tracks?id=2&offset=50')).json, [{id:52}]);
+  await b.send('/music/begin');
+  await b.send('/music/status');
+  await b.send('/music/status');
+  await a.send('/music/logout');
+  assert.equal((await a.send('/music/library')).status, 401);
+  assert.deepEqual((await b.send('/music/library')).json, library('private-qr-2'));
+  advance(3600000);
+  assert.deepEqual((await b.send('/music/resume')).json, {state:'none'});
+});
+
+test('expired, altered or differently encrypted QR sessions cannot be restored', async () => {
+  const {browser, advance} = fixture();
+  const client = browser();
+  await client.send('/music/begin');
+  const cookie = client.cookie.replace(/=(.)/, (_, c) => '=' + (c === 'a' ? 'b' : 'a'));
+  assert.deepEqual((await client.send('/music/resume', {headers:{cookie}})).json, {state:'none'});
+  assert.deepEqual((await client.send('/music/resume', {options:{secret:'42'.repeat(32)}})).json, {state:'none'});
+  advance(120000);
+  assert.equal((await client.send('/music/status')).status, 401);
+});

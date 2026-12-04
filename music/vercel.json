@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "functions": {
+    "api/account.mjs": {
+      "includeFiles": "{player.html,player.mjs,qr-client.mjs,qr-session.mjs}",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    {"source": "/music/:route*", "destination": "/api/account?__wyr_route=:route*"}
+  ]
+}

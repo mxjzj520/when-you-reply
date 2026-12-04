@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {readFile} from 'node:fs/promises';
+import {sealedSessions} from './sealed-session.mjs';
 
 const uiFiles=new Map([['/music/',['player.html','text/html']],['/music/player.mjs',['player.mjs','text/javascript']],['/music/qr-client.mjs',['qr-client.mjs','text/javascript']],['/music/qr-session.mjs',['qr-session.mjs','text/javascript']]]);
 function songs(rows){return (rows||[]).map(s=>({id:s.id,name:String(s.name),artist:(s.ar||s.artists||[]).map(a=>a.name).join(' / ')})).filter(s=>Number.isSafeInteger(s.id)&&s.id>0)}
@@ -28,8 +29,10 @@ export function neteaseProvider(origin, request=fetch, {allowHttps=false}={}) {
     if(!r.ok) throw Error('Upstream unavailable');
     const data=await r.json(); if(data.code!==200) throw Error('Upstream rejected request'); return data;
   }
+  async function qr(key){const {qrurl,qrimg}=(await get('/login/qr/create',{key,qrimg:'true'})).data;const url=new URL(qrurl);if(url.origin!=='https://music.163.com'||url.username||url.password)throw Error('Unexpected QR origin');if(typeof qrimg!=='string'||qrimg.length>250000||!/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(qrimg))throw Error('No QR image');return {qrUrl:url.href,qrImage:qrimg};}
   return {
-    async begin(){const key=(await get('/login/qr/key')).data?.unikey;if(typeof key!=='string'||!key)throw Error('No key');const {qrurl,qrimg}=(await get('/login/qr/create',{key,qrimg:'true'})).data;const url=new URL(qrurl);if(url.origin!=='https://music.163.com'||url.username||url.password)throw Error('Unexpected QR origin');if(typeof qrimg!=='string'||qrimg.length>250000||!/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(qrimg))throw Error('No QR image');return {key,qrUrl:url.href,qrImage:qrimg};},
+    async begin(){const key=(await get('/login/qr/key')).data?.unikey;if(typeof key!=='string'||!key||key.length>512)throw Error('No key');return {key,...await qr(key)};},
+    qr,
     async search(keywords,cookie){return songs((await get('/cloudsearch',{keywords,type:1,limit:30},cookie)).result?.songs)},
     async tracks(id,offset,cookie){return songs((await get('/playlist/track/all',{id,limit:50,offset},cookie)).songs)},
     async likedTracks(ids,cookie){
@@ -44,48 +47,165 @@ export function neteaseProvider(origin, request=fetch, {allowHttps=false}={}) {
   };
 }
 
-export function localService(provider, now=Date.now){
-  const sessions=new Map(), token=()=>randomBytes(32).toString('hex');
-  const sweep=()=>{for(const [k,s] of sessions)if(s.until<=now())sessions.delete(k);};
-  const timer=setInterval(sweep,30000);timer.unref();
-  const server=createServer(async(req,res)=>{
-    const host='127.0.0.1:'+server.address().port;
-    const send=(code,body)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(body));};
-    const publicOrigin=process.env.WYR_PUBLIC_ORIGIN;
-    const origin=publicOrigin||'http://'+host;
-    if(req.headers.host!==host && (!publicOrigin||req.headers.host!==new URL(publicOrigin).host))return send(403,{});
-    const url=new URL(req.url,'http://'+host);
-    if(req.method==='GET'&&url.pathname==='/'){try{const source=await readFile(new URL('../docs/index.html',import.meta.url),'utf8');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(source.replace('<div class="cover-tools-panel hidden">','<div class="cover-tools-panel hidden"><a class="bar-icon" href="/music/" aria-label="网易云音乐" title="网易云音乐" style="color:inherit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13M9 8l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg></a>'))}catch{send(500,{})}return;}
-    if(req.method==='GET'&&uiFiles.has(url.pathname)){const [name,type]=uiFiles.get(url.pathname);try{const source=await readFile(new URL(name,import.meta.url));res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; media-src https://*.music.126.net; frame-ancestors 'none'; base-uri 'none'"});res.end(source)}catch{send(500,{})}return;}
-    if(req.headers.origin!==origin || req.method!=='POST'||req.headers['x-wyr-music']!=='1')return send(403,{});
-    sweep();const id=/(?:^|;\s*)wyr_music=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];let session=sessions.get(id);
-    try{
-      if(req.url==='/music/begin'){if(sessions.size>=50)return send(429,{});const {key,qrUrl,qrImage}=await provider.begin();const sid=token(),expiresAt=now()+120000;if(id)sessions.delete(id);sessions.set(sid,{key,qrUrl,qrImage,until:expiresAt});res.setHeader('Set-Cookie','wyr_music='+sid+'; HttpOnly; SameSite=Strict; Path=/music'+(publicOrigin?'; Secure':''));return send(200,{qrUrl,qrImage,expiresAt});}
-      if(req.url==='/music/resume'){if(!session)return send(200,{state:'none'});if(session.cookie)return send(200,{state:'authorized'});return send(200,{state:'pending',qrUrl:session.qrUrl,qrImage:session.qrImage,expiresAt:session.until});}
-      if(url.pathname==='/music/search'){const q=url.searchParams.get('q')?.trim();return !q||q.length>100?send(400,{}):send(200,await provider.search(q,session?.cookie))}
-      if(url.pathname==='/music/play'||url.pathname==='/music/tracks'){const id=Number(url.searchParams.get('id')),offset=Number(url.searchParams.get('offset'));if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(offset)||offset<0)return send(400,{});return url.pathname==='/music/play'?send(200,await provider.play(id,session?.cookie)):session?.cookie?send(200,await provider.tracks(id,offset,session.cookie)):send(401,{})}
-      if(!session)return send(401,{});
-      if(req.url==='/music/logout'){sessions.delete(id);res.setHeader('Set-Cookie','wyr_music=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/music'+(publicOrigin?'; Secure':''));return send(200,{});}
-      if(req.url==='/music/status'){if(session.cookie)return send(200,{state:'authorized'});session.check??=Promise.resolve().then(()=>provider.check(session.key)).finally(()=>{delete session.check});const result=await session.check;if(sessions.get(id)!==session||session.until<=now())return send(401,{});if(result.state==='authorized'){session.cookie=result.cookie;delete session.key;session.until=now()+3600000;}else if(result.state==='expired'||result.state==='denied')sessions.delete(id);return send(200,{state:result.state});}
-      if(req.url==='/music/library'||url.pathname==='/music/liked'){
-        if(!session.cookie)return send(401,{});
-        const isLiked=url.pathname==='/music/liked';
-        const offset=Number(url.searchParams.get('offset'));
-        if(!Number.isSafeInteger(offset)||offset<0)return send(400,{});
-        session.library??=Promise.resolve().then(()=>provider.library(session.cookie)).catch(error=>{
-          delete session.library;
-          throw error;
-        });
-        const library=await session.library;
-        if(sessions.get(id)!==session||session.until<=now())return send(401,{});
-        if(!isLiked)return send(200,library);
-        const tracks=await provider.likedTracks(library.liked.slice(offset,offset+50),session.cookie);
-        if(sessions.get(id)!==session||session.until<=now())return send(401,{});
-        return send(200,{tracks,nextOffset:offset+50<library.liked.length?offset+50:null});
+function sendJson(res, status, body) {
+  res.writeHead(status, {'Content-Type':'application/json', 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff'});
+  res.end(JSON.stringify(body));
+}
+
+async function serveAsset(req, res, url, send) {
+  if (req.method === 'GET' && uiFiles.has(url.pathname)) {const [name,type]=uiFiles.get(url.pathname);try{const source=await readFile(new URL(name,import.meta.url));res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; media-src https://*.music.126.net; frame-ancestors 'none'; base-uri 'none'"});res.end(source)}catch{send(500,{})}return true;
+  }
+  return false;
+}
+
+function handleMusic(provider, store, origin, now) {
+  return async (req, res, url, send) => {
+    if (await serveAsset(req, res, url, send)) return;
+    if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['x-wyr-music'] !== '1') return send(403, {});
+    const current = store.read(req.headers.cookie);
+    const {session} = current ?? {};
+    const write = next => store.write(res, current, next);
+    const path = url.pathname;
+    try {
+      if (path === '/music/begin') {
+        if (store.full?.()) return send(429, {});
+        const {key, qrUrl, qrImage} = await provider.begin();
+        const expiresAt = now() + 120000;
+        write({key, qrUrl, qrImage, until:expiresAt});
+        return send(200, {qrUrl, qrImage, expiresAt});
       }
-      return send(404,{});
-    }catch{return send(502,{error:'music_unavailable'});}
-  });server.on('close',()=>{clearInterval(timer);sessions.clear();});return server;
+      if (path === '/music/resume') {
+        if (!session) return send(200, {state:'none'});
+        if (session.cookie) return send(200, {state:'authorized'});
+        const qr = session.qrUrl ? session : await provider.qr(session.key);
+        if (!store.active(current)) return send(200, {state:'none'});
+        return send(200, {state:'pending', qrUrl:qr.qrUrl, qrImage:qr.qrImage, expiresAt:session.until});
+      }
+      if (path === '/music/logout') {
+        write();
+        return send(200, {});
+      }
+      if (path === '/music/search') {
+        const q = url.searchParams.get('q')?.trim();
+        if (!q || q.length > 100) return send(400, {});
+        return send(200, await provider.search(q, session?.cookie));
+      }
+      if (path === '/music/play' || path === '/music/tracks') {
+        const id = Number(url.searchParams.get('id')), offset = Number(url.searchParams.get('offset'));
+        if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(offset) || offset < 0) return send(400, {});
+        if (path === '/music/play') return send(200, await provider.play(id, session?.cookie));
+        if (!session?.cookie) return send(401, {});
+        const tracks = await provider.tracks(id, offset, session.cookie);
+        return store.active(current) ? send(200, tracks) : send(401, {});
+      }
+      if (!session) return send(401, {});
+      if (path === '/music/status') {
+        if (session.cookie) return send(200, {state:'authorized'});
+        session.check ??= Promise.resolve().then(() => provider.check(session.key)).finally(() => { delete session.check; });
+        const {state, cookie} = await session.check;
+        if (!store.active(current)) return send(401, {});
+        if (state === 'authorized') write({cookie, until:now() + 3600000});
+        if (state === 'expired' || state === 'denied') write();
+        return send(200, {state});
+      }
+      if (path === '/music/library' || path === '/music/liked') {
+        if (!session.cookie) return send(401, {});
+        const offset = Number(url.searchParams.get('offset'));
+        if (!Number.isSafeInteger(offset) || offset < 0) return send(400, {});
+        const isLiked = path === '/music/liked';
+        if (isLiked && !provider.liked) {
+          session.library ??= readLibrary(session);
+        }
+        if (!isLiked) {
+          session.library ??= readLibrary(session);
+          const library = await session.library;
+          return store.active(current) ? send(200, library) : send(401, {});
+        }
+        const liked = provider.liked ? await provider.liked(session.cookie) : (await session.library).liked;
+        if (!store.active(current)) return send(401, {});
+        const tracks = await provider.likedTracks(liked.slice(offset, offset + 50), session.cookie);
+        if (!store.active(current)) return send(401, {});
+        return send(200, {tracks, nextOffset:offset + 50 < liked.length ? offset + 50 : null});
+      }
+      return send(404, {});
+    } catch {
+      return send(502, {error:'music_unavailable'});
+    }
+  };
+  function readLibrary(session) {
+    return Promise.resolve().then(() => provider.library(session.cookie)).catch(error => {
+      delete session.library;
+      throw error;
+    });
+  }
+}
+
+export function cloudMusicHandler(provider, {origin, secret, now = Date.now}) {
+  if (!origin?.startsWith('https://') || new URL(origin).origin !== origin) throw Error('Expected a public HTTPS origin');
+  const codec = sealedSessions(secret, origin, now);
+  const store = {
+    read: header => ({session:codec.read(header)}),
+    write: (res, current, next) => codec.write(res, next && {until:next.until, ...(next.key ? {key:next.key} : {cookie:next.cookie})}),
+    active: current => current.session.until > now(),
+  };
+  const handle = handleMusic(provider, store, origin, now);
+  return async (req, res) => {
+    const send = (status, body) => sendJson(res, status, body);
+    if (req.headers.host !== new URL(origin).host) return send(403, {});
+    const url = new URL(req.url, origin);
+    if (url.pathname === '/api/account') {
+      const route = url.searchParams.get('__wyr_route') ?? '';
+      if (!/^[a-z.-]*$/.test(route)) return send(404, {});
+      url.pathname = '/music/' + route;
+    }
+    if (url.pathname === '/music') {
+      res.writeHead(308, {Location:'/music/'});
+      return res.end();
+    }
+    if (!url.pathname.startsWith('/music/')) return send(404, {});
+    return handle(req, res, url, send);
+  };
+}
+
+export function localService(provider, now = Date.now) {
+  const sessions = new Map();
+  const sweep = () => { for (const [id, session] of sessions) if (session.until <= now()) sessions.delete(id); };
+  const timer = setInterval(sweep, 30000);
+  timer.unref();
+  const publicOrigin = process.env.WYR_PUBLIC_ORIGIN;
+  const attributes = '; HttpOnly; SameSite=Strict; Path=/music' + (publicOrigin ? '; Secure' : '');
+  const store = {
+    read(header) {
+      sweep();
+      const id = /(?:^|;\s*)wyr_music=([a-f0-9]{64})(?:;|$)/.exec(header ?? '')?.[1];
+      return {id, session:sessions.get(id)};
+    },
+    write(res, current, session) {
+      if (current.id) sessions.delete(current.id);
+      if (!session) {
+        res.setHeader('Set-Cookie', 'wyr_music=; Max-Age=0' + attributes);
+        return;
+      }
+      const id = randomBytes(32).toString('hex');
+      sessions.set(id, session);
+      res.setHeader('Set-Cookie', 'wyr_music=' + id + attributes);
+    },
+    active: ({id, session}) => sessions.get(id) === session && session.until > now(),
+    full: () => sessions.size >= 50,
+  };
+  let handle;
+  const server = createServer(async (req, res) => {
+    const host = '127.0.0.1:' + server.address().port;
+    const origin = publicOrigin || 'http://' + host;
+    const send = (status, body) => sendJson(res, status, body);
+    if (req.headers.host !== host && req.headers.host !== new URL(origin).host) return send(403, {});
+    const url = new URL(req.url, origin);
+    if(req.method==='GET'&&url.pathname==='/'){try{const source=await readFile(new URL('../docs/index.html',import.meta.url),'utf8');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(source.replace('<div class="cover-tools-panel hidden">','<div class="cover-tools-panel hidden"><a class="bar-icon" href="/music/" aria-label="网易云音乐" title="网易云音乐" style="color:inherit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13M9 8l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg></a>'))}catch{send(500,{})}return;}
+    handle ??= handleMusic(provider, store, origin, now);
+    return handle(req, res, url, send);
+  });
+  server.on('close', () => { clearInterval(timer); sessions.clear(); });
+  return server;
 }
 
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
