@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloudMusicHandler} from './local-service.mjs';
+import {cloudMusicHandler, neteaseProvider} from './local-service.mjs';
 
 const origin = 'https://account.example';
 const secret = '32'.repeat(32);
@@ -10,10 +10,10 @@ const qr = key => ({qrUrl:'https://music.163.com/login?codekey=' + key, qrImage}
 const accountCookie = key => 'MUSIC_U=' + key + 'Z'.repeat(2500);
 const library = key => ({profile:{nickname:key}, liked:ids, playlists:[{id:2, group:'created'}, {id:3, group:'saved'}]});
 
-function fixture() {
+function fixture(provider) {
   let time = 1000, serial = 0;
   const checks = new Map();
-  const handler = (options = {}) => cloudMusicHandler({
+  const handler = (options = {}) => cloudMusicHandler(provider ?? {
     begin:async () => {const key = 'private-qr-' + ++serial; return {key, ...qr(key)};},
     qr:async key => qr(key),
     check:async key => {
@@ -140,4 +140,39 @@ test('original site restores an isolated persistent session without third-party 
   assert.equal((await send('library',token,{origin:'https://foreign.example'})).status,403);
   advance(25 * 24 * 60 * 60 * 1000);
   assert.equal((await send('resume',token)).status,401);
+});
+
+test('scan confirmation can persist the upstream credential without cookie attributes', async () => {
+  const login = accountCookie('synthetic') + '; __csrf=fake%2Fcsrf=';
+  const upstreamCookie = login.replace('; ', '; Max-Age=2592000; Expires=Tue, 05 Jan 2027 00:00:00 GMT; Path=/; HttpOnly; ') +
+    '; Path=/; SameSite=Lax; tracking=' + 'X'.repeat(1200);
+  const upstream = neteaseProvider('https://own-api.example', async (url, opts) => {
+    switch (url.pathname) {
+      case '/login/qr/key': return Response.json({code:200, data:{unikey:'synthetic'}});
+      case '/login/qr/create': return Response.json({code:200, data:{qrurl:qr('synthetic').qrUrl, qrimg:'data:image/png;base64,iVBORw0KGgo='}});
+      case '/login/qr/check': return Response.json({code:803, cookie:upstreamCookie});
+    }
+    assert.equal(opts.headers.Cookie, login);
+    switch (url.pathname) {
+      case '/user/account': return Response.json({code:200, profile:{userId:1, nickname:'Example'}});
+      case '/likelist': return Response.json({code:200, ids:[10]});
+      case '/user/playlist': return Response.json({code:200, playlist:[{id:20, name:'Example playlist', userId:1}]});
+      default: throw Error('Unexpected route');
+    }
+  }, {allowHttps:true});
+  const {browser, advance} = fixture(upstream);
+  const siteOrigin = 'https://original.example';
+  const send = (route, token) => browser().send('/music/' + route, {
+    headers:{origin:siteOrigin, ...(token ? {authorization:'Bearer ' + token} : {})}, options:{siteOrigin},
+  });
+  const begin = await send('begin');
+  const confirmed = await send('status', begin.fields.get('X-WYR-Session'));
+  assert.equal(confirmed.status, 200);
+  assert.deepEqual(confirmed.json, {state:'authorized'});
+  const token = confirmed.fields.get('X-WYR-Session');
+  assert.match(token, /^[\w-]{40,3900}$/);
+  advance(2 * 24 * 60 * 60 * 1000);
+  assert.deepEqual((await send('library', token)).json, {
+    profile:{id:1, nickname:'Example'}, liked:[10], playlists:[{id:20, name:'Example playlist', group:'created'}],
+  });
 });

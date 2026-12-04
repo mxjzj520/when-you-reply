@@ -24,6 +24,17 @@ function songs(rows) {
   }));
 }
 
+function loginCookie(value) {
+  if (typeof value !== 'string' || /[\r\n]/.test(value)) throw Error('Missing credential');
+  const cookies = new Map();
+  for (const item of value.split(';')) {
+    const pair = /^(MUSIC_U|__csrf|NMTID)=([\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*)$/.exec(item.trim());
+    if (pair) cookies.set(pair[1], pair[2]);
+  }
+  if (!cookies.get('MUSIC_U')) throw Error('Missing credential');
+  return [...cookies].filter(([, value]) => value).map(([name, value]) => `${name}=${value}`).join('; ');
+}
+
 // HTTPS upstreams must be configured by the service owner.
 export function neteaseProvider(origin, request=fetch, {allowHttps=false}={}) {
   const base=new URL(origin);
@@ -64,7 +75,15 @@ export function neteaseProvider(origin, request=fetch, {allowHttps=false}={}) {
       return ids.map(id=>byId.get(id)).filter(Boolean);
     },
     async play(id,cookie){const entry=(await get('/song/url/v1',{id,level:'standard'},cookie)).data?.[0];if(!entry?.url||entry.freeTrialInfo)return {url:null};const u=new URL(entry.url);if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port||!u.hostname.endsWith('.music.126.net'))return {url:null};u.protocol='https:';return {url:u.href}},
-    async check(key){const r=await upstream('/login/qr/check',{key});if(!r.ok)throw Error('Check failed');const j=await r.json();const state=({800:'expired',801:'waiting',802:'scanned',803:'authorized'})[j.code];if(!state)throw Error('Unknown status');if(state!=='authorized')return {state};if(typeof j.cookie!=='string'||!j.cookie||/[\r\n]/.test(j.cookie))throw Error('Missing credential');return {state,cookie:j.cookie};},
+    async check(key) {
+      const response = await upstream('/login/qr/check', {key});
+      if (!response.ok) throw Error('Check failed');
+      const data = await response.json();
+      const state = ({800:'expired', 801:'waiting', 802:'scanned', 803:'authorized'})[data.code];
+      if (!state) throw Error('Unknown status');
+      if (state !== 'authorized') return {state};
+      return {state, cookie:loginCookie(data.cookie)};
+    },
     async library(cookie){const p=(await get('/user/account',{},cookie)).profile;if(p===null)throw new ExpiredMusicSession();if(!Number.isSafeInteger(p?.userId)||p.userId<=0)throw Error('No profile');const uid=p.userId;const liked=(await get('/likelist',{uid},cookie)).ids;if(!Array.isArray(liked)||!liked.every(id=>Number.isSafeInteger(id)&&id>0))throw Error('Invalid liked list');const playlists=[];let offset=0;for(;;){const page=await get('/user/playlist',{uid,offset,limit:100},cookie);if(!Array.isArray(page.playlist))throw Error('Invalid playlists');for(const item of page.playlist)playlists.push({id:item.id,name:String(item.name),group:item.userId===uid?'created':'saved'});if(!page.more)break;if(!page.playlist.length||offset>=10000)throw Error('Incomplete playlists');offset+=page.playlist.length;}return {profile:{id:uid,nickname:String(p.nickname),...(p.avatarUrl?{avatar:musicImage(p.avatarUrl)}:{})},liked,playlists};}
   };
 }

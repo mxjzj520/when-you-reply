@@ -20,8 +20,8 @@ test('two isolated clients, confirmed library, logout and expiry over loopback H
 test('provider contract: QR status, account fields, liked IDs and paged playlists',async()=>{
   assert.throws(()=>neteaseProvider('https://example.com'));
   const provider=neteaseProvider('http://127.0.0.1:3000',async(url,opts)=>{const p=url.pathname;let data;
-    if(p.startsWith('/login/'))data=({'/login/qr/key':{data:{unikey:'K'}},'/login/qr/create':{data:{qrurl:'https://music.163.com/login?codekey=K',qrimg:'data:image/png;base64,iVBORw0KGgo='}},'/login/qr/check':{code:803,cookie:'session=TEST'}})[p];
-    else {assert.equal(opts.headers.Cookie,'session=TEST');data=p==='/user/account'?{profile:{userId:1,nickname:'me',extra:'omit'}}:p==='/likelist'?{ids:[10]}:url.searchParams.get('offset')==='0'?{more:true,playlist:[{id:3,name:'mine',userId:1}]}:{more:false,playlist:[{id:4,name:'other',userId:2}]};}
+    if(p.startsWith('/login/'))data=({'/login/qr/key':{data:{unikey:'K'}},'/login/qr/create':{data:{qrurl:'https://music.163.com/login?codekey=K',qrimg:'data:image/png;base64,iVBORw0KGgo='}},'/login/qr/check':{code:803,cookie:'MUSIC_U=TEST'}})[p];
+    else {assert.equal(opts.headers.Cookie,'MUSIC_U=TEST');data=p==='/user/account'?{profile:{userId:1,nickname:'me',extra:'omit'}}:p==='/likelist'?{ids:[10]}:url.searchParams.get('offset')==='0'?{more:true,playlist:[{id:3,name:'mine',userId:1}]}:{more:false,playlist:[{id:4,name:'other',userId:2}]};}
     return Response.json({code:200,...data});});
   const c=await provider.begin(),s=await provider.check(c.key);assert.equal(s.state,'authorized');assert.deepEqual(await provider.library(s.cookie),{profile:{id:1,nickname:'me'},liked:[10],playlists:[{id:3,name:'mine',group:'created'},{id:4,name:'other',group:'saved'}]});
 });
