@@ -152,7 +152,22 @@ html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){backgr
 .look-album-options :checked+span{background:var(--paper);color:var(--ink);font-weight:600}
 .look-album-options :focus-visible+span{background:color-mix(in srgb,var(--ink) 9%,var(--paper))}
 .look-value{display:flex;align-items:center;gap:8px;min-width:0}
-.look-swatch{width:13px;height:13px;border-radius:50%;flex:none;background:var(--swatch);box-shadow:0 1px 4px #181c2423}
+.look-swatch{display:grid;place-items:center;padding:0;border-radius:9px}
+.look-swatch::before,.look-preset::before{content:'';width:18px;height:18px;border-radius:50%;background:var(--swatch,var(--paper));box-shadow:0 1px 4px #181c242e}
+#lookSheet .look-swatch[aria-expanded=true],#lookSheet .look-preset[aria-pressed=true]{background:var(--surface)}
+.look-palette{margin:2px 0 8px;padding:10px 12px 4px;border-radius:12px;background:color-mix(in srgb,var(--paper) 50%,var(--surface))}
+#lookSheet .look-plane{display:block;position:relative;width:100%;height:108px;min-width:0;padding:0;border-radius:7px;touch-action:none;user-select:none;cursor:crosshair;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),hsl(var(--hue,0) 100% 50%)}
+.look-plane::after{content:'';position:absolute;pointer-events:none;left:clamp(7px,var(--saturation),100% - 7px);top:clamp(7px,var(--shade),100% - 7px);width:13px;height:13px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:var(--picked);box-shadow:0 1px 4px #0007}
+#lookSheet .look-plane:focus-visible,#lookSheet #lookHue:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--paper) 70%,var(--ink))}
+#lookSheet #lookHue{display:block;width:100%;height:32px;background:transparent;touch-action:none}
+#lookSheet #lookHue::-webkit-slider-runnable-track{height:7px;border-radius:8px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+#lookSheet #lookHue::-moz-range-track{height:7px;border-radius:8px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+#lookSheet #lookHue::-moz-range-progress{background:transparent}
+#lookSheet #lookHue::-webkit-slider-thumb{width:15px;height:15px;margin-top:-4px;background:var(--paper);box-shadow:0 1px 4px #0005}
+#lookSheet #lookHue::-moz-range-thumb{width:15px;height:15px;background:var(--paper);box-shadow:0 1px 4px #0005}
+.look-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.look-preset{display:grid;place-items:center;min-width:0;min-height:40px;padding:0}
+.look-preset::before{width:16px;height:16px}
 #lookSheet :is(button,input):focus{outline:none;box-shadow:none}
 #lookSheet :is(button,input[type=range]):focus-visible{background:var(--surface)}
 #lookSheet input[type=text]{appearance:none;width:94px;min-height:44px;border:0;border-radius:6px;background:transparent;padding:4px 6px;text-align:right;font-variant-numeric:tabular-nums}
@@ -169,7 +184,7 @@ html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){backgr
 #lookPick{margin-right:-8px}
 #lookStatus{margin:6px 0 0;color:var(--muted);overflow-wrap:anywhere}
 #lookStatus:empty{display:none}
-@media(hover:hover){#lookSheet button:hover{background:var(--surface)}}
+@media(hover:hover){#lookSheet button:not(.look-plane):hover{background:var(--surface)}}
 #queued .listrow .library-track{grid-template-columns:36px minmax(0,1fr);align-items:center;gap:10px;justify-items:stretch;padding:0 6px 0 0}
 .library-track-text{display:grid;min-width:0}
 #queued .library-tabs{border:0;justify-content:space-between;gap:0;margin-block:8px 13px}
@@ -232,12 +247,17 @@ html:has(#accountPage:not([hidden])),body:has(#accountPage:not([hidden])){backgr
       </div>
     </div>
     <div class="look-row"><span>背景图片</span><button id="lookPick" type="button" aria-label="选择背景图片"></button></div>
-    <label class="look-row"><span>底色</span><span class="look-value"><span class="look-swatch" aria-hidden="true"></span><input id="lookColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="底色色号"></span></label>
-    <label class="look-row"><span>图标色</span><span class="look-value"><span class="look-swatch" aria-hidden="true"></span><input id="lookIconColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="图标色号"></span></label>
-    <label class="look-row"><span>文字色</span><span class="look-value"><span class="look-swatch" aria-hidden="true"></span><input id="lookTextColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="文字色号"></span></label>
-    <label class="look-row"><span>遮罩色</span><span class="look-value"><span class="look-swatch" aria-hidden="true"></span><input id="lookVeilColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="遮罩色号"></span></label>
+    <div class="look-row"><label for="lookColor">底色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择底色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="底色色号"></span></div>
+    <div class="look-row"><label for="lookIconColor">图标色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择图标色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookIconColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="图标色号"></span></div>
+    <div class="look-row"><label for="lookTextColor">文字色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择文字色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookTextColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="文字色号"></span></div>
+    <div class="look-row"><label for="lookVeilColor">遮罩色</label><span class="look-value"><button class="look-swatch" type="button" aria-label="选择遮罩色" aria-controls="lookPalette" aria-expanded="false"></button><input id="lookVeilColor" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="遮罩色号"></span></div>
     <div class="look-row"><label for="lookMask">遮罩浓度</label><span class="look-value"><input id="lookMask" type="range" value="65" min="0" max="100"><output id="lookMaskValue" for="lookMask">65%</output></span></div>
   </div>
+    <div id="lookPalette" class="look-palette" role="group" aria-label="调色盘" hidden>
+      <button id="lookPlane" class="look-plane" type="button" aria-label="饱和度与明度，用方向键调节"></button>
+      <input id="lookHue" type="range" min="0" max="359" value="0" aria-label="色相">
+      <div id="lookPresets" class="look-presets" aria-label="常用颜色" role="group"></div>
+    </div>
   <input id="lookFile" type="file" accept="image/*" hidden>
   <p id="lookStatus" role="status"></p>
   <footer><button id="lookReset" type="button" aria-label="恢复默认外观"></button><button id="lookSave" type="button" aria-label="保存外观"></button></footer>
@@ -1098,8 +1118,130 @@ function refreshSwatch(input) {
   const fallback = themeLook()[lookColors[input.id]];
   input.previousElementSibling.style.setProperty('--swatch', color || fallback);
 }
-for (const id of Object.keys(lookColors)) $('#'+id).oninput = event => refreshSwatch(event.currentTarget);
+const lookPalette = $('#lookPalette');
+const lookPlane = $('#lookPlane');
+const lookHue = $('#lookHue');
+let paletteInput = null;
+let [hue, saturation, brightness] = [0, 0, 1];
+const unit = value => Math.max(0, Math.min(1, value));
+const presets = ['#FFFFFF','#F5E8E6','#E3EBD9','#DEE8F4','#1F2024'].map(color => {
+  const preset = document.createElement('button');
+  preset.type = 'button';
+  preset.className = 'look-preset';
+  preset.setAttribute('aria-label', '选择 ' + color);
+  preset.title = color;
+  preset.style.setProperty('--swatch', color);
+  preset.onclick = () => {
+    paletteInput.value = color;
+    refreshSwatch(paletteInput);
+    syncPalette(color);
+  };
+  $('#lookPresets').append(preset);
+  return [preset, color];
+});
+function paintPalette(color) {
+  lookHue.value = Math.min(359, Math.round(hue));
+  lookPlane.style.setProperty('--hue', hue);
+  lookPlane.style.setProperty('--saturation', saturation * 100 + '%');
+  lookPlane.style.setProperty('--shade', (1 - brightness) * 100 + '%');
+  lookPlane.style.setProperty('--picked', color);
+  lookPlane.setAttribute('aria-label', '饱和度与明度 ' + color + '，用方向键调节');
+  for (const [preset, value] of presets) preset.setAttribute('aria-pressed', String(color === value));
+}
+function syncPalette(color, keepHue = false) {
+  const [r, g, b] = color.slice(1).match(/../g).map(part => parseInt(part, 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+  if (delta) {
+    const sector = max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+    hue = (sector * 60 + 360) % 360;
+  } else if (!keepHue) hue = 0;
+  saturation = max ? delta / max : 0;
+  brightness = max;
+  paintPalette(color);
+}
+function pickPaletteColor() {
+  const channel = offset => {
+    const k = (offset + hue / 60) % 6;
+    const value = brightness * (1 - saturation * Math.max(0, Math.min(k, 4 - k, 1)));
+    return Math.round(value * 255).toString(16).padStart(2, '0');
+  };
+  const color = ('#' + channel(5) + channel(3) + channel(1)).toUpperCase();
+  paletteInput.value = color;
+  refreshSwatch(paletteInput);
+  paintPalette(color);
+}
+function closePalette(restoreFocus = false) {
+  if (!paletteInput) return;
+  const trigger = paletteInput.previousElementSibling;
+  trigger.setAttribute('aria-expanded', 'false');
+  lookPalette.hidden = true;
+  paletteInput = null;
+  if (restoreFocus) trigger.focus();
+}
+for (const id of Object.keys(lookColors)) {
+  const input = $('#'+id);
+  const trigger = input.previousElementSibling;
+  input.oninput = () => {
+    refreshSwatch(input);
+    if (paletteInput === input) {
+      const color = normalizeLookColor(input.value);
+      syncPalette(color || themeLook()[lookColors[id]], true);
+    }
+  };
+  trigger.onclick = () => {
+    const same = paletteInput === input;
+    closePalette();
+    if (same) return;
+    paletteInput = input;
+    syncPalette(normalizeLookColor(input.value) || themeLook()[lookColors[id]]);
+    trigger.setAttribute('aria-expanded', 'true');
+    trigger.closest('.look-row').after(lookPalette);
+    lookPalette.hidden = false;
+    lookPalette.scrollIntoView({block:'nearest'});
+  };
+}
+function pickFromPlane(event) {
+  const rect = lookPlane.getBoundingClientRect();
+  saturation = unit((event.clientX - rect.left) / rect.width);
+  brightness = 1 - unit((event.clientY - rect.top) / rect.height);
+  pickPaletteColor();
+}
+lookPlane.onpointerdown = event => {
+  if (!paletteInput || !event.isPrimary || event.button !== 0) return;
+  event.preventDefault();
+  lookPlane.focus({preventScroll:true});
+  lookPlane.setPointerCapture(event.pointerId);
+  pickFromPlane(event);
+};
+lookPlane.onpointermove = event => {
+  if (paletteInput && lookPlane.hasPointerCapture(event.pointerId)) pickFromPlane(event);
+};
+lookPlane.onkeydown = event => {
+  const direction = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[event.key];
+  if (!direction || !paletteInput) return;
+  event.preventDefault();
+  const step = event.shiftKey ? .1 : .02;
+  saturation = unit(saturation + direction[0] * step);
+  brightness = unit(brightness + direction[1] * step);
+  pickPaletteColor();
+};
+lookHue.oninput = () => {
+  if (!paletteInput) return;
+  hue = Number(lookHue.value);
+  if (!saturation || !brightness) {
+    saturation = 1;
+    brightness = 1;
+  }
+  pickPaletteColor();
+};
+lookSheet.addEventListener('cancel', event => {
+  if (!paletteInput) return;
+  event.preventDefault();
+  closePalette(true);
+});
+lookSheet.addEventListener('close', () => closePalette());
 $('#musicLook').onclick = () => {
+  closePalette();
   lookFile = undefined;
   $('#lookFile').value = '';
   const defaults = themeLook();
