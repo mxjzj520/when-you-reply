@@ -6,13 +6,25 @@ import {readFile} from 'node:fs/promises';
 const uiFiles=new Map([['/music/',['player.html','text/html']],['/music/player.mjs',['player.mjs','text/javascript']],['/music/qr-client.mjs',['qr-client.mjs','text/javascript']],['/music/qr-session.mjs',['qr-session.mjs','text/javascript']]]);
 function songs(rows){return (rows||[]).map(s=>({id:s.id,name:String(s.name),artist:(s.ar||s.artists||[]).map(a=>a.name).join(' / ')})).filter(s=>Number.isSafeInteger(s.id)&&s.id>0)}
 
-// Only the operator's loopback upstream is trusted with provider credentials.
-export function neteaseProvider(origin, request=fetch) {
+// HTTPS upstreams must be configured by the service owner.
+export function neteaseProvider(origin, request=fetch, {allowHttps=false}={}) {
   const base=new URL(origin);
-  if(base.protocol!=='http:' || base.hostname!=='127.0.0.1' || base.origin+'/'!==base.href) throw Error('Expected a loopback origin');
+  const loopback=base.protocol==='http:'&&base.hostname==='127.0.0.1';
+  const remote=allowHttps&&base.protocol==='https:';
+  if((!loopback&&!remote)||base.origin+'/'!==base.href)throw Error('Expected an owned upstream origin');
+  function upstream(path,params={},cookie){
+    const url=new URL(path,base);
+    url.search=new URLSearchParams({...params,timestamp:String(Date.now())});
+    const headers=cookie?{Cookie:cookie}:{};
+    if(remote){
+      // Keep request keys out of the URL and avoid replaying cached private responses.
+      url.search=new URLSearchParams({wyr:randomBytes(16).toString('hex')});
+      return request(url,{method:'POST',body:new URLSearchParams(params),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),headers:{...headers,'Cache-Control':'no-store'}});
+    }
+    return request(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),headers});
+  }
   async function get(path, params={}, cookie) {
-    const url=new URL(path,base); url.search=new URLSearchParams({...params,timestamp:String(Date.now())});
-    const r=await request(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),headers:cookie?{Cookie:cookie}:{}});
+    const r=await upstream(path,params,cookie);
     if(!r.ok) throw Error('Upstream unavailable');
     const data=await r.json(); if(data.code!==200) throw Error('Upstream rejected request'); return data;
   }
@@ -20,9 +32,15 @@ export function neteaseProvider(origin, request=fetch) {
     async begin(){const key=(await get('/login/qr/key')).data?.unikey;if(typeof key!=='string'||!key)throw Error('No key');const {qrurl,qrimg}=(await get('/login/qr/create',{key,qrimg:'true'})).data;const url=new URL(qrurl);if(url.origin!=='https://music.163.com'||url.username||url.password)throw Error('Unexpected QR origin');if(typeof qrimg!=='string'||qrimg.length>250000||!/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(qrimg))throw Error('No QR image');return {key,qrUrl:url.href,qrImage:qrimg};},
     async search(keywords,cookie){return songs((await get('/cloudsearch',{keywords,type:1,limit:30},cookie)).result?.songs)},
     async tracks(id,offset,cookie){return songs((await get('/playlist/track/all',{id,limit:50,offset},cookie)).songs)},
+    async likedTracks(ids,cookie){
+      if(!ids.length)return [];
+      const tracks=songs((await get('/song/detail',{ids:ids.join(',')},cookie)).songs);
+      const byId=new Map(tracks.map(track=>[track.id,track]));
+      return ids.map(id=>byId.get(id)).filter(Boolean);
+    },
     async play(id,cookie){const entry=(await get('/song/url/v1',{id,level:'standard'},cookie)).data?.[0];if(!entry?.url||entry.freeTrialInfo)return {url:null};const u=new URL(entry.url);if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port||!u.hostname.endsWith('.music.126.net'))return {url:null};u.protocol='https:';return {url:u.href}},
-    async check(key){const url=new URL('/login/qr/check',base);url.search=new URLSearchParams({key,timestamp:String(Date.now())});const r=await request(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Check failed');const j=await r.json();const state=({800:'expired',801:'waiting',802:'scanned',803:'authorized'})[j.code];if(!state)throw Error('Unknown status');if(state!=='authorized')return {state};if(typeof j.cookie!=='string'||!j.cookie||/[\r\n]/.test(j.cookie))throw Error('Missing credential');return {state,cookie:j.cookie};},
-    async library(cookie){const p=(await get('/user/account',{},cookie)).profile;if(!Number.isSafeInteger(p?.userId)||p.userId<=0)throw Error('No profile');const uid=p.userId;const liked=(await get('/likelist',{uid},cookie)).ids;if(!Array.isArray(liked)||!liked.every(Number.isSafeInteger))throw Error('Invalid liked list');const playlists=[];let offset=0;for(;;){const page=await get('/user/playlist',{uid,offset,limit:100},cookie);if(!Array.isArray(page.playlist))throw Error('Invalid playlists');for(const item of page.playlist)playlists.push({id:item.id,name:String(item.name),group:item.userId===uid?'created':'saved'});if(!page.more)break;if(!page.playlist.length||offset>=10000)throw Error('Incomplete playlists');offset+=page.playlist.length;}return {profile:{id:uid,nickname:String(p.nickname)},liked,playlists};}
+    async check(key){const r=await upstream('/login/qr/check',{key});if(!r.ok)throw Error('Check failed');const j=await r.json();const state=({800:'expired',801:'waiting',802:'scanned',803:'authorized'})[j.code];if(!state)throw Error('Unknown status');if(state!=='authorized')return {state};if(typeof j.cookie!=='string'||!j.cookie||/[\r\n]/.test(j.cookie))throw Error('Missing credential');return {state,cookie:j.cookie};},
+    async library(cookie){const p=(await get('/user/account',{},cookie)).profile;if(!Number.isSafeInteger(p?.userId)||p.userId<=0)throw Error('No profile');const uid=p.userId;const liked=(await get('/likelist',{uid},cookie)).ids;if(!Array.isArray(liked)||!liked.every(id=>Number.isSafeInteger(id)&&id>0))throw Error('Invalid liked list');const playlists=[];let offset=0;for(;;){const page=await get('/user/playlist',{uid,offset,limit:100},cookie);if(!Array.isArray(page.playlist))throw Error('Invalid playlists');for(const item of page.playlist)playlists.push({id:item.id,name:String(item.name),group:item.userId===uid?'created':'saved'});if(!page.more)break;if(!page.playlist.length||offset>=10000)throw Error('Incomplete playlists');offset+=page.playlist.length;}return {profile:{id:uid,nickname:String(p.nickname)},liked,playlists};}
   };
 }
 
@@ -47,9 +65,24 @@ export function localService(provider, now=Date.now){
       if(url.pathname==='/music/search'){const q=url.searchParams.get('q')?.trim();return !q||q.length>100?send(400,{}):send(200,await provider.search(q,session?.cookie))}
       if(url.pathname==='/music/play'||url.pathname==='/music/tracks'){const id=Number(url.searchParams.get('id')),offset=Number(url.searchParams.get('offset'));if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(offset)||offset<0)return send(400,{});return url.pathname==='/music/play'?send(200,await provider.play(id,session?.cookie)):session?.cookie?send(200,await provider.tracks(id,offset,session.cookie)):send(401,{})}
       if(!session)return send(401,{});
-      if(req.url==='/music/logout'){sessions.delete(id);res.setHeader('Set-Cookie','wyr_music=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/music');return send(200,{});}
-      if(req.url==='/music/status'){if(session.cookie)return send(200,{state:'authorized'});const result=await provider.check(session.key);if(sessions.get(id)!==session||session.until<=now())return send(401,{});if(result.state==='authorized'){session.cookie=result.cookie;delete session.key;session.until=now()+3600000;}else if(result.state==='expired'||result.state==='denied')sessions.delete(id);return send(200,{state:result.state});}
-      if(req.url==='/music/library'){if(!session.cookie)return send(401,{});const data=await provider.library(session.cookie);if(sessions.get(id)!==session||session.until<=now())return send(401,{});return send(200,data);}
+      if(req.url==='/music/logout'){sessions.delete(id);res.setHeader('Set-Cookie','wyr_music=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/music'+(publicOrigin?'; Secure':''));return send(200,{});}
+      if(req.url==='/music/status'){if(session.cookie)return send(200,{state:'authorized'});session.check??=Promise.resolve().then(()=>provider.check(session.key)).finally(()=>{delete session.check});const result=await session.check;if(sessions.get(id)!==session||session.until<=now())return send(401,{});if(result.state==='authorized'){session.cookie=result.cookie;delete session.key;session.until=now()+3600000;}else if(result.state==='expired'||result.state==='denied')sessions.delete(id);return send(200,{state:result.state});}
+      if(req.url==='/music/library'||url.pathname==='/music/liked'){
+        if(!session.cookie)return send(401,{});
+        const isLiked=url.pathname==='/music/liked';
+        const offset=Number(url.searchParams.get('offset'));
+        if(!Number.isSafeInteger(offset)||offset<0)return send(400,{});
+        session.library??=Promise.resolve().then(()=>provider.library(session.cookie)).catch(error=>{
+          delete session.library;
+          throw error;
+        });
+        const library=await session.library;
+        if(sessions.get(id)!==session||session.until<=now())return send(401,{});
+        if(!isLiked)return send(200,library);
+        const tracks=await provider.likedTracks(library.liked.slice(offset,offset+50),session.cookie);
+        if(sessions.get(id)!==session||session.until<=now())return send(401,{});
+        return send(200,{tracks,nextOffset:offset+50<library.liked.length?offset+50:null});
+      }
       return send(404,{});
     }catch{return send(502,{error:'music_unavailable'});}
   });server.on('close',()=>{clearInterval(timer);sessions.clear();});return server;

@@ -1,1 +1,15 @@
-{"name":"when-you-reply-music","private":true,"type":"module","scripts":{"start":"node start.mjs","test":"node --test"},"dependencies":{"NeteaseCloudMusicApi":"4.34.1"}}
+{
+  "name": "when-you-reply-music",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node start.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@neteasecloudmusicapienhanced/api": "4.41.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
