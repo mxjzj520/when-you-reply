@@ -46,6 +46,7 @@
     design: '<path d="M12 2.5c.7 5.7 3.8 8.8 9.5 9.5-5.7.7-8.8 3.8-9.5 9.5-.7-5.7-3.8-8.8-9.5-9.5 5.7-.7 8.8-3.8 9.5-9.5Z"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    remove: '<path d="m6 6 12 12M18 6 6 18"/>',
     move: '<path d="M12 3v18M3 12h18m-12-6 3-3 3 3m-6 12 3 3 3-3m-9-9-3 3 3 3m12-6 3 3-3 3"/>',
     check: '<path d="m5 12 4.5 4.5L19 7"/>',
     full: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/>',
@@ -856,13 +857,11 @@
   function detailOverview(body, kind, visual, show, visible, enableLabel, toggle) {
     const overview = element('section');
     overview.className = 'widget-detail-overview';
-    const sample = button('主页预览', show, 'full');
+    const sample = button('', show);
     sample.className = 'widget-detail-preview';
     sample.dataset.kind = kind;
-    const caption = element('span', '主页预览');
-    caption.className = 'widget-detail-preview-label';
-    caption.prepend(sample.querySelector('svg'));
-    sample.append(visual, caption);
+    sample.setAttribute('aria-label', '主页预览');
+    sample.append(visual);
     const toggleRow = element('div');
     toggleRow.className = 'widget-detail-toggle';
     const status = element('span', visible ? '主页显示中' : '未在主页显示');
@@ -872,7 +871,7 @@
         toggle(!visible);
         open(kind, true);
       } catch (error) { output.textContent = error.message; }
-    });
+    }, visible ? 'remove' : undefined);
     change.className = 'widget-detail-toggle-button';
     toggleRow.append(status, change);
     overview.append(sample, toggleRow);
