@@ -1,6 +1,6 @@
 const prefix = 'letter-shell:' + self.registration.scope + ':';
-const cacheName = prefix + 'wyr-immersive-home-pages-20261206';
-const files = ['./index.html','./music-deck.html','./design-studio.js','./home-widgets.js','./home-widgets.css','./vendor/markdown-it/markdown-it.min.js','./manifest.webmanifest','./mobile.webmanifest','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-1024.png'];
+const cacheName = prefix + 'wyr-opening-layout-20261206';
+const files = ['./index.html','./music-deck.html','./design-studio.js','./home-widgets.js','./home-widgets.css','./opening-dialogue.js','./opening-dialogue.css','./vendor/markdown-it/markdown-it.min.js','./manifest.webmanifest','./mobile.webmanifest','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-1024.png'];
 const urls = new Set(files.map(path => new URL(path,self.registration.scope).href));
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(cacheName);

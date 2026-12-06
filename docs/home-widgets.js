@@ -250,7 +250,7 @@
     const stage=frame.closest('.widget-preview-stage');
     if (runtime.mode==='preview' && !stage?.closest('dialog[open]')) return;
     if (data.type==='error' && typeof data.message==='string') {
-      if(stage) stage.widgetError(data.message);
+      if(stage) stage.widgetError?.(data.message);
       else if(!frame.hasAttribute('data-error')) {
         frame.setAttribute('data-error','');
         if(cover.classList.contains('active')) showHomeNotice('组件脚本出错，可在预览中查看');
@@ -258,7 +258,7 @@
       return;
     }
     if (['pointer','double','escape'].includes(data.type)) {
-      if (stage) stage.widgetGesture(frame,data);
+      if (stage) stage.widgetGesture?.(frame,data);
       else if (data.type==='pointer' && cover.classList.contains('active')) {
         const pointer=framePointer(frame,data);
         if(pointer) handleHomePointer(data.eventType,pointer,frame.closest(movable));
@@ -418,7 +418,7 @@
       card.style.width=spec.width+'px';
       card.style.height=spec.height+'px';
       if(mode==='static') card.append(element('span','HTML · CSS · JS'));
-      if(mode==='preview'||mode==='home'&&cover.classList.contains('active')) card.append(codeFrame(id,spec,mode));
+      if(mode==='opening'||mode==='preview'||mode==='home'&&cover.classList.contains('active')) card.append(codeFrame(id,spec,mode));
       return card;
     }
     Object.assign(card.style,{
@@ -1059,10 +1059,7 @@
     const arrange=button('摆放组件',()=>showPreview(undefined,undefined,null,undefined,true),'move');
     arrange.append(element('span','摆放'));
     arrangement.append(arrange);
-    if (Object.keys(layout().positions).length || Object.keys(layout().shifts).length) arrangement.append(action('恢复默认位置',()=>{
-      layoutReset();
-    }));
-    if (arrangement.childElementCount) body.append(arrangement);
+    body.append(arrangement);
     for (const [key, type] of Object.entries(types)) {
       const current = state.drafts.find(draft=>draft.id===state.active[key] && draft.kind===key);
       body.append(tile(key, type, current));
@@ -1089,20 +1086,6 @@
         action('删除 '+draft.name,()=>removeDraft(draft), 'trash'));
       library.append(line);
     }
-  }
-  function layoutReset() {
-    const box = element('dialog');
-    box.className='home-widget-confirm';
-    const footer=element('footer');
-    const note=element('p','恢复所有组件的默认位置？');
-    box.append(note,footer);
-    footer.append(button('取消',()=>box.close()),button('恢复',()=>{
-      try { store(withLayout(state,{positions:{},shifts:{}})); box.close(); open(); }
-      catch (error) { note.textContent=error.message; }
-    }));
-    box.addEventListener('close',()=>box.remove());
-    manager.append(box);
-    box.showModal();
   }
   function openCodeEditor(item) {
     const header=page(manager,'编辑代码',()=>open(item.id));
@@ -1705,6 +1688,49 @@ ${JSON.stringify(codeExample,null,2)}`;
       draw(html){const {key,values}=resolve(html);return stage(key,values);},
     };
   }
+  window.wyrOpeningWidgets = Object.freeze({
+    list() {
+      const builtins = Object.entries(types).map(([id,type])=>({id,name:type.name}));
+      const custom = state.custom.filter(item=>item.spec).map(item=>({id:item.id,name:item.spec.name}));
+      return [...builtins,...custom];
+    },
+    mount(layer, ids, previewOnly) {
+      const theme = widgetTheme(art);
+      layer.style.fontFamily = theme.font;
+      layer.style.color = theme.color;
+      for (const id of ids) {
+        let widget;
+        if (Object.hasOwn(types,id)) {
+          const source = [...art.querySelectorAll(types[id].selector)].find(node=>!node.hidden)
+            || art.querySelector(types[id].selector);
+          if (!source) continue;
+          widget = source.cloneNode(true);
+          for (const attr of ['style','data-widget-off','hidden','role','tabindex']) widget.removeAttribute(attr);
+          if (id==='keys') {
+            [...widget.querySelectorAll('button')].forEach((key,index)=>{
+              key.tabIndex = -1;
+              key.setAttribute('aria-disabled','true');
+              const original = source.querySelectorAll('button')[index];
+              const style = getComputedStyle(original);
+              for (const property of ['background','color','border','borderRadius','boxShadow','backdropFilter']) key.style[property] = style[property];
+            });
+          }
+        } else {
+          const item = customItem(id);
+          if (!item?.spec) continue;
+          widget = makeCustom(id,item.spec,previewOnly?'preview':'opening');
+        }
+        const slot = element('div');
+        slot.className = 'opening-widget-slot';
+        slot.dataset.openingWidget = id;
+        slot.setAttribute('aria-label',types[id]?.name || widget.getAttribute('aria-label'));
+        slot.append(widget);
+        layer.append(slot);
+      }
+      paint(layer);
+      refreshWidgetTime(layer);
+    },
+  });
   renderHome();
   new ResizeObserver(()=>placeAll(art)).observe(art);
   new MutationObserver(()=>{
