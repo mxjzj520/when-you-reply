@@ -75,7 +75,160 @@
     return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
   }
   const customItem = key => state.custom.find(item => item.id === key);
+  function codeSpec(raw) {
+    const {html='', css='', js='', config={}} = raw;
+    if ([html,css,js].some(value=>typeof value!=='string') || ![html,css,js].some(value=>value.trim())) {
+      throw Error('请填写 HTML、CSS 或 JavaScript。');
+    }
+    if (html.length+css.length+js.length>600000) throw Error('组件源码超过 60 万字符。');
+    if (!config || typeof config!=='object' || Array.isArray(config) || JSON.stringify(config).length>16000) {
+      throw Error('配置需要是 16000 字符以内的 JSON 对象。');
+    }
+    return {mode:'code',name:cleanText(raw.name,40)||'代码组件',width:bounded(raw.width,64,600,170),
+      height:bounded(raw.height,44,600,104),html,css,js,config};
+  }
+  const scriptFrames = new WeakMap();
+  const sourceLiteral = value => JSON.stringify(value).replaceAll('<','\\u003c');
+  function widgetScript(config, inPreview, theme) {
+    const channel='wyr-code-widget';
+    const send=(type,details={})=>parent.postMessage({channel,type,...details},'*');
+    const pending=new Map();
+    let sequence=0;
+    function request(action,key,value) {
+      return new Promise((resolve,reject)=>{
+        const requestId=++sequence;
+        const timer=setTimeout(()=>{pending.delete(requestId);reject(Error('组件数据读取或保存超时'));},5000);
+        pending.set(requestId,{resolve,reject,timer});
+        send('storage',{action,key,value,requestId});
+      });
+    }
+    addEventListener('message',event=>{
+      const data=event.data;
+      if(event.source!==parent || data?.channel!==channel) return;
+      if(data.type==='theme') {
+        document.documentElement.style.setProperty('--widget-font',data.theme.font);
+        document.documentElement.style.setProperty('--widget-color',data.theme.color);
+        return;
+      }
+      const job=pending.get(data.requestId);
+      if(!job) return;
+      pending.delete(data.requestId);
+      clearTimeout(job.timer);
+      if(data.error) job.reject(Error(data.error)); else job.resolve(data.value);
+    });
+    function applyTheme() {
+      document.documentElement.style.setProperty('--widget-font',theme.font);
+      document.documentElement.style.setProperty('--widget-color',theme.color);
+    }
+    applyTheme();
+    window.Widget=Object.freeze({config:Object.freeze(config),preview:inPreview,store:Object.freeze({
+      get:key=>request('get',key),set:(key,value)=>request('set',key,value),remove:key=>request('remove',key),
+    })});
+    addEventListener('error',event=>{if(event.message) send('error',{message:event.message});});
+    addEventListener('unhandledrejection',event=>send('error',{message:String(event.reason?.message||event.reason)}));
+    let hold, suppressClick=0;
+    addEventListener('click',event=>{
+      if (performance.now()<suppressClick && event.detail) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },true);
+    for (const type of ['pointerdown','pointermove','pointerup','pointercancel']) {
+      addEventListener(type,event=>{
+        if(!event.isPrimary || type==='pointermove' && !event.buttons && event.pointerType==='mouse') return;
+        if(type==='pointerdown' && event.button===0) {
+          hold={time:performance.now(),x:event.screenX,y:event.screenY};
+          if(!event.target.closest('input, textarea, select, [contenteditable]')) {
+            try { event.target.setPointerCapture(event.pointerId); } catch {}
+          }
+        } else if(hold && type==='pointermove' && performance.now()-hold.time<420 &&
+                  Math.hypot(event.screenX-hold.x,event.screenY-hold.y)>9) hold=null;
+        if(type==='pointerup' || type==='pointercancel') {
+          if(hold && performance.now()-hold.time>=420) suppressClick=performance.now()+450;
+          hold=null;
+        }
+        send('pointer',{eventType:type,x:event.clientX,y:event.clientY,screenX:event.screenX,screenY:event.screenY,pointerId:event.pointerId,
+          pointerType:event.pointerType,button:event.button,interactive:!!event.target.closest('button, a, input, textarea, select, [contenteditable]')});
+      },true);
+    }
+    addEventListener('contextmenu',event=>{
+      if (!event.target.closest('input, textarea, [contenteditable]')) event.preventDefault();
+    });
+    addEventListener('dblclick',event=>{
+      if(performance.now()>=suppressClick && !event.target.closest('input, textarea, [contenteditable]')) send('double');
+    });
+    addEventListener('keydown',event=>{if(event.key==='Escape') send('escape');});
+  }
+  const widgetTheme = root => {
+    const appearance=getComputedStyle(root);
+    return {font:appearance.fontFamily,color:appearance.color};
+  };
+  function codeFrame(id, spec, mode) {
+    const frame=element('iframe');
+    frame.className='custom-widget-script';
+    frame.title=spec.name;
+    frame.setAttribute('sandbox','allow-scripts');
+    frame.referrerPolicy='no-referrer';
+    frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'");
+    const csp="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; media-src data: blob:; worker-src blob:; form-action 'none'; base-uri 'none'";
+    const theme=sourceLiteral(widgetTheme(art));
+    const extra=`{const style=document.createElement('style');style.textContent=${sourceLiteral(spec.css)};document.head.append(style);}`+
+      `addEventListener('DOMContentLoaded',()=>{const script=document.createElement('script');script.text=${sourceLiteral(spec.js)};document.body.append(script);});`;
+    frame.srcdoc=`<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1">`+
+      `<style>html,body{margin:0;background:transparent;color:var(--widget-color,#303030);font:13px var(--widget-font,system-ui)}html{scrollbar-width:none;touch-action:none}*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}button,input,textarea,select{font:inherit}</style>`+
+      `<script>(${widgetScript.toString()})(${sourceLiteral(spec.config)},${mode==='preview'},${theme});${extra}<\/script>`+spec.html;
+    scriptFrames.set(frame,{id,mode,changes:new Map()});
+    frame.addEventListener('load',()=>themeFrame(frame));
+    return frame;
+  }
+  function themeFrame(frame) {
+    const root=frame.closest('.cover-clock-art');
+    if(root) frame.contentWindow?.postMessage({channel:'wyr-code-widget',type:'theme',theme:widgetTheme(root)},'*');
+  }
+  window.addEventListener('message',async event=>{
+    const data=event.data;
+    if(event.origin!=='null'||data?.channel!=='wyr-code-widget') return;
+    const frame=[...document.querySelectorAll('iframe.custom-widget-script')].find(node=>event.source===node.contentWindow);
+    const runtime=scriptFrames.get(frame);
+    if (!runtime) return;
+    const stage=frame.closest('.widget-preview-stage');
+    if (runtime.mode==='preview' && !stage?.closest('dialog[open]')) return;
+    if (data.type==='error' && typeof data.message==='string') {
+      if(stage) stage.widgetError(data.message);
+      else if(!frame.hasAttribute('data-error')) {
+        frame.setAttribute('data-error','');
+        if(cover.classList.contains('active')) showHomeNotice('组件脚本出错，可在预览中查看');
+      }
+      return;
+    }
+    if (['pointer','double','escape'].includes(data.type)) {
+      if (stage) stage.widgetGesture(frame,data);
+      else if (data.type==='pointer' && cover.classList.contains('active')) {
+        const pointer=framePointer(frame,data);
+        if(pointer) handleHomePointer(data.eventType,pointer,frame.closest(movable));
+      }
+      return;
+    }
+    if (data.type!=='storage' || typeof data.key!=='string' || !data.key || data.key.length>128 ||
+        !Number.isSafeInteger(data.requestId) || !['get','set','remove'].includes(data.action)) return;
+    const reply={channel:data.channel,type:'storage-result',requestId:data.requestId};
+    try {
+      const value=data.action==='set'?JSON.stringify(data.value):undefined;
+      if(data.action==='set' && (value===undefined || value.length>262144)) throw Error('每条组件数据最多 256 KB');
+      if(runtime.mode==='preview' && data.action!=='get') {
+        if(runtime.changes.size>=128 && !runtime.changes.has(data.key)) throw Error('预览数据已满');
+        runtime.changes.set(data.key,value);
+      } else if(runtime.mode==='preview' && runtime.changes.has(data.key)) {
+        const saved=runtime.changes.get(data.key);
+        reply.value=saved===undefined?null:JSON.parse(saved);
+      } else {
+        reply.value=await widgetData(runtime.id,data.key,data.action,value);
+      }
+    } catch(error) { reply.error=error.message||'组件数据无法保存'; }
+    if(frame.isConnected && event.source===frame.contentWindow) event.source.postMessage(reply,'*');
+  });
   function customSpec(raw) {
+    if (raw?.mode==='code' || typeof raw?.html==='string' || typeof raw?.js==='string') return codeSpec(raw);
     if (!raw || !Array.isArray(raw.blocks) || raw.blocks.length < 1 || raw.blocks.length > 8) {
       throw Error('新组件需要 1 至 8 个内容区块，请让助手补全。');
     }
@@ -111,12 +264,27 @@
   let photoDB;
   function openPhotoDB() {
     photoDB ||= new Promise((resolve,reject) => {
-      const req = indexedDB.open('wyr-home-widget-media',1);
-      req.onupgradeneeded = () => req.result.createObjectStore('photos');
+      const req = indexedDB.open('wyr-home-widget-media',2);
+      req.onupgradeneeded = () => {
+        for (const name of ['photos','codeState']) {
+          if(!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name);
+        }
+      };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
     return photoDB;
+  }
+  async function widgetData(id,key,action,value) {
+    const db=await openPhotoDB();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('codeState',action==='get'?'readonly':'readwrite');
+      const store=tx.objectStore('codeState');
+      const record=[id,key];
+      const req=action==='get'?store.get(record):action==='set'?store.put(value,record):store.delete(record);
+      tx.oncomplete=()=>resolve(action==='get' && req.result!==undefined?JSON.parse(req.result):null);
+      tx.onabort=tx.onerror=()=>reject(tx.error||Error('组件数据无法保存'));
+    });
   }
   async function photoOperation(id, file) {
     const db = await openPhotoDB();
@@ -184,11 +352,19 @@
       }
     }
   }
-  function makeCustom(id, spec) {
+  function makeCustom(id, spec, mode='static') {
     const card=element('div');
     card.className='custom-home-widget';
     card.dataset.widgetKey=id;
     card.setAttribute('aria-label',spec.name);
+    if (spec.mode==='code') {
+      card.classList.add('custom-home-code');
+      card.style.width=spec.width+'px';
+      card.style.height=spec.height+'px';
+      if(mode==='static') card.append(element('span','HTML · CSS · JS'));
+      if(mode==='preview'||mode==='home'&&cover.classList.contains('active')) card.append(codeFrame(id,spec,mode));
+      return card;
+    }
     Object.assign(card.style,{
       width:spec.width+'px',padding:spec.padding+'px',gap:spec.gap+'px',borderRadius:spec.radius+'px',
       color:spec.color||'',background:`color-mix(in srgb, ${spec.background} ${spec.opacity*100}%, transparent)`,
@@ -227,6 +403,7 @@
     refreshWidgetTime(card);
     return card;
   }
+  const mountedSpecs = new WeakMap();
   function renderCustom(root, sampleId, sampleSpec) {
     let layer=root.querySelector('.custom-widget-layer');
     if(!layer) {
@@ -234,17 +411,35 @@
       layer.className='custom-widget-layer';
       root.append(layer);
     }
-    layer.replaceChildren();
+    const previous=new Map([...layer.children].map(node=>[node.dataset.widgetKey,node]));
     for (const item of state.custom) {
       const spec = item.id === sampleId ? sampleSpec : item.visible && item.spec;
-      if(spec) layer.append(makeCustom(item.id,spec));
+      if(!spec) continue;
+      const mode=root===art?'home': root.dataset.previewSingle && root.dataset.previewSingle!==item.id?'measure':'preview';
+      const current=previous.get(item.id);
+      previous.delete(item.id);
+      if(current && mountedSpecs.get(current)===spec && mode==='home' && spec.mode==='code') {
+        const script=current.querySelector('iframe');
+        if(!cover.classList.contains('active')) script?.remove();
+        else if(!script) current.replaceChildren(codeFrame(item.id,spec,mode));
+        continue;
+      }
+      const node=makeCustom(item.id,spec,mode);
+      mountedSpecs.set(node,spec);
+      if(mode==='measure') node.dataset.previewHidden='';
+      if(current) current.replaceWith(node); else layer.append(node);
     }
+    for(const node of previous.values()) node.remove();
   }
   function fromHTML(kind, html) {
     const tag = types[kind] ? 'home-widget-style' : 'home-widget';
     const template = new RegExp(`<template\\s+id=["']${tag}["']\\s*>([\\s\\S]*?)</template\\s*>`, 'i').exec(html || '');
     const source = template?.[1] || (/^\s*\{/.test(html || '') ? html : null);
-    if (!source) throw Error('没有找到可预览的组件数据，请让助手按当前工作区的格式重新生成。');
+    if (!source) {
+      const item=customItem(kind);
+      if(item?.code && /^\s*</.test(html||'')) return codeSpec({...item.spec,name:item.name,html,css:'',js:''});
+      throw Error('没有找到可预览的组件数据，请让助手按当前工作区的格式重新生成。');
+    }
     let raw;
     try { raw = JSON.parse(source); }
     catch { throw Error('组件数据的 JSON 没有正确结束或含有格式错误，请让助手重发完整稿。'); }
@@ -270,6 +465,19 @@
   }
 
   const movable = '.custom-home-widget';
+  function framePointer(frame,data) {
+    if (!Number.isFinite(data.x) || !Number.isFinite(data.y) || !Number.isSafeInteger(data.pointerId)) return null;
+    const box=frame.getBoundingClientRect();
+    if(!frame.clientWidth || !frame.clientHeight) return null;
+    return {pointerId:'frame:'+data.pointerId,button:data.button,isPrimary:true,pointerType:data.pointerType,
+      screenX:data.screenX,screenY:data.screenY,
+      clientX:box.left+data.x*box.width/frame.clientWidth,clientY:box.top+data.y*box.height/frame.clientHeight,
+      interactive:data.interactive,preventDefault(){}};
+  }
+  function stableFramePoint(event, start) {
+    if(Number.isInteger(event.pointerId) || ![event.screenX,event.screenY,start.screenX,start.screenY].every(Number.isFinite)) return event;
+    return {...event,clientX:start.x+event.screenX-start.screenX,clientY:start.y+event.screenY-start.screenY};
+  }
   function widgetBounds(node, point, bounds, box=node.getBoundingClientRect()) {
     const insetX = Math.min(.5,(box.width/2+5)/bounds.width);
     const insetY = Math.min(.5,(box.height/2+6)/bounds.height);
@@ -321,10 +529,10 @@
     return [...root.querySelectorAll(types[key]?.selector || movable)].filter(node=>
       (types[key] || node.dataset.widgetKey===key) && node.checkVisibility({checkVisibilityCSS:true}));
   }
-  function occupiedLayout(root, bounds, skip) {
+  function occupiedLayout(root, bounds, skip, controlsOnly=false) {
     const boxes = [];
     for (const key of Object.keys(types)) {
-      if (key===skip) continue;
+      if (controlsOnly || key===skip) continue;
       for (const node of layoutNodes(root,key)) boxes.push(builtInBox(node));
     }
     const base = art.getBoundingClientRect();
@@ -350,9 +558,8 @@
     }
     return boxes;
   }
-  function findPosition(node, bounds, occupied, preferred, scale=1) {
+  function findPosition(node, bounds, occupied, scale=1) {
     const gap = 6*scale;
-    if (preferred && fits(widgetBounds(node,preferred,bounds),occupied,gap)) return preferred;
     const size = node.getBoundingClientRect();
     const {width,height} = size;
     const xs = new Set([.5,.75,.25,0,1]);
@@ -374,25 +581,31 @@
     if (!bounds.width || !bounds.height || root===art && drag?.active) return;
     for (const key of Object.keys(types)) applyShift(root,key,shifts[key]);
     const occupied = occupiedLayout(root,bounds);
+    const controls = occupiedLayout(root,bounds,undefined,true);
     const cards = [...root.querySelectorAll(movable)].sort((a,b)=>Number(a.dataset.widgetKey===candidateId)-Number(b.dataset.widgetKey===candidateId));
     for (const node of cards) {
       const key = node.dataset.widgetKey;
-      const point = findPosition(node,bounds,occupied,positions[key],scale);
+      const preferred=positions[key];
+      const point=preferred && fits(widgetBounds(node,preferred,bounds),controls,4*scale)
+        ? preferred : findPosition(node,bounds,occupied,scale);
       node.toggleAttribute('data-no-room',!point);
       if (point) occupied.push(putAt(node,point,bounds));
     }
   }
-  function positionFor(id, spec) {
+  function positionFor(id, spec, preferred=state.positions[id]) {
     const bounds = art.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return null;
     const occupied = occupiedLayout(art,bounds);
     for (const node of art.querySelectorAll(movable+':not([data-no-room])')) {
       if (node.dataset.widgetKey!==id) occupied.push(node.getBoundingClientRect());
     }
-    const sample = makeCustom(id,spec);
+    const sample = makeCustom(id,spec,'measure');
     sample.style.visibility = 'hidden';
     art.querySelector('.custom-widget-layer').append(sample);
-    try { return findPosition(sample,bounds,occupied,state.positions[id]); }
+    try {
+      if(preferred && fits(widgetBounds(sample,preferred,bounds),occupiedLayout(art,bounds,undefined,true),4)) return preferred;
+      return findPosition(sample,bounds,occupied);
+    }
     finally { sample.remove(); }
   }
   let drag;
@@ -406,58 +619,86 @@
     art.classList.remove('widget-dragging');
     held.node.classList.remove('widget-grabbed');
     ignoreClicksUntil = performance.now()+500;
-    if (art.hasPointerCapture(held.id)) art.releasePointerCapture(held.id);
+    if (Number.isInteger(held.id) && art.hasPointerCapture(held.id)) art.releasePointerCapture(held.id);
     if (save && held.point) {
       try {
-        const next = {...state,positions:{...state.positions,[held.key]:held.point}};
+        const field=types[held.key]?'shifts':'positions';
+        const next={...state,[field]:{...state[field],[held.key]:held.point}};
         localStorage.setItem(storage,JSON.stringify(next));
         state = next;
       } catch { showHomeNotice('位置保存失败'); }
     }
     placeAll(art);
   }
-  art.addEventListener('pointerdown',event=>{
-    const node = event.target.closest(movable);
-    if (!node || !event.isPrimary || event.button!==0 || drag) return;
-    drag = {node, key:node.dataset.widgetKey, id:event.pointerId, x:event.clientX, y:event.clientY};
-    drag.timer = setTimeout(()=>{
-      if (!drag || !node.isConnected) return;
-      const box = node.getBoundingClientRect();
-      drag.dx = event.clientX-box.left-box.width/2;
-      drag.dy = event.clientY-box.top-box.height/2;
-      const bounds=art.getBoundingClientRect();
-      drag.occupied=occupiedLayout(art,bounds);
-      for (const other of art.querySelectorAll(movable+':not([data-no-room])')) {
-        if (other!==node) drag.occupied.push(other.getBoundingClientRect());
-      }
-      drag.active = true;
-      art.classList.add('widget-dragging');
-      node.classList.add('widget-grabbed');
-      try { art.setPointerCapture(event.pointerId); } catch {}
-    },440);
-  });
-  document.addEventListener('pointermove',event=>{
-    if (!drag || drag.id!==event.pointerId) return;
-    if (!drag.active) {
-      if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>9) finishDrag(false);
+  function homeDragNode(event) {
+    if(event.target.closest(movable)) return event.target.closest(movable);
+    if(event.target.closest('.home-star-menu,.nav-to-write,.cover-tools-toggle,.cover-tools-panel')) return null;
+    for(const [key,type] of Object.entries(types)) {
+      const node=art.querySelector(type.selector);
+      if(!node?.checkVisibility({checkVisibilityCSS:true})) continue;
+      const box=builtInBox(node);
+      if(event.clientX>=box.left && event.clientX<=box.right && event.clientY>=box.top && event.clientY<=box.bottom) return node;
+    }
+    return null;
+  }
+  function handleHomePointer(type,event,node) {
+    if(type==='pointerdown') {
+      if(!node || !event.isPrimary || event.button!==0 || drag) return;
+      const key=node.dataset.widgetKey||Object.keys(types).find(key=>node.matches(types[key].selector));
+      drag={node,key,id:event.pointerId,x:event.clientX,y:event.clientY,screenX:event.screenX,screenY:event.screenY};
+      drag.timer=setTimeout(()=>{
+        if (!drag || !node.isConnected) return;
+        const box=types[key]?builtInBox(node):node.getBoundingClientRect();
+        drag.box=box;
+        drag.dx=drag.x-box.left-box.width/2;
+        drag.dy=drag.y-box.top-box.height/2;
+        const bounds=art.getBoundingClientRect();
+        drag.occupied=occupiedLayout(art,bounds,key,!types[key]);
+        drag.shift=state.shifts[key]||{x:0,y:0};
+        for (const other of art.querySelectorAll(movable+':not([data-no-room])')) {
+          if(types[key] && other!==node) drag.occupied.push(other.getBoundingClientRect());
+        }
+        drag.active=true;
+        art.classList.add('widget-dragging');
+        node.classList.add('widget-grabbed');
+        if(Number.isInteger(event.pointerId)) {
+          try { art.setPointerCapture(event.pointerId); } catch {}
+        }
+      },420);
+      return;
+    }
+    if(!drag || drag.id!==event.pointerId || node && node!==drag.node) return;
+    if(type==='pointerup' || type==='pointercancel') { finishDrag(type==='pointerup');return; }
+    if(type!=='pointermove') return;
+    event=stableFramePoint(event,drag);
+    if(!drag.active) {
+      if(Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>9) finishDrag(false);
       return;
     }
     event.preventDefault();
-    const bounds = art.getBoundingClientRect();
-    if (!bounds.width || !bounds.height) return;
-    const point = {
-      x:(event.clientX-drag.dx-bounds.left)/bounds.width,
-      y:(event.clientY-drag.dy-bounds.top)/bounds.height,
-    };
-    const box = widgetBounds(drag.node,point,bounds);
-    if (!fits(box,drag.occupied,6)) return;
-    drag.point = {x:box.x,y:box.y};
+    const bounds=art.getBoundingClientRect();
+    if(!bounds.width || !bounds.height) return;
+    if(types[drag.key]) {
+      const {box,shift}=drag;
+      const x=bounded(event.clientX-drag.x,bounds.left-box.left,bounds.right-box.right,0);
+      const y=bounded(event.clientY-drag.y,bounds.top-box.top,bounds.bottom-box.bottom,0);
+      if(!fits({left:box.left+x,right:box.right+x,top:box.top+y,bottom:box.bottom+y},drag.occupied,4)) return;
+      drag.point={x:shift.x+x/bounds.width,y:shift.y+y/bounds.height};
+      applyShift(art,drag.key,drag.point);
+      return;
+    }
+    const point={x:(event.clientX-drag.dx-bounds.left)/bounds.width,y:(event.clientY-drag.dy-bounds.top)/bounds.height};
+    const box=widgetBounds(drag.node,point,bounds);
+    if(!fits(box,drag.occupied,4)) return;
+    drag.point={x:box.x,y:box.y};
     putAt(drag.node,drag.point,bounds);
-  },{capture:true,passive:false});
-  document.addEventListener('pointerup',event=>{ if(drag?.id===event.pointerId) finishDrag(true); },true);
-  document.addEventListener('pointercancel',event=>{ if(drag?.id===event.pointerId) finishDrag(false); },true);
+  }
+  cover.addEventListener('pointerdown',event=>handleHomePointer(event.type,event,homeDragNode(event)));
+  cover.addEventListener('contextmenu',event=>{if(homeDragNode(event)) event.preventDefault();});
+  for(const type of ['pointermove','pointerup','pointercancel']) {
+    document.addEventListener(type,event=>handleHomePointer(type,event),{capture:true,passive:false});
+  }
   art.addEventListener('lostpointercapture',event=>{ if(drag?.id===event.pointerId) finishDrag(false); });
-  art.addEventListener('contextmenu',event=>{ if(event.target.closest(movable)) event.preventDefault(); });
   for (const type of ['click','dblclick']) {
     cover.addEventListener(type,event=>{
       if (performance.now()<ignoreClicksUntil) {
@@ -592,7 +833,7 @@
     const actions = element('div');
     actions.className = 'widget-header-actions';
     actions.append(assistant);
-    if (!kind) actions.append(action('新建小组件',newCustom,'plus'));
+    if (!kind) actions.append(action('新建小组件',newWidgetMenu,'plus'));
     header.lastChild.replaceWith(actions);
     const body = element('main');
     output = element('output');
@@ -646,6 +887,95 @@
     manager.append(box);
     box.showModal();
   }
+  function newWidgetMenu() {
+    page(manager,'新建小组件',()=>open());
+    const body=element('main');
+    body.append(row('代码组件','HTML · CSS · JS',()=>openCodeEditor()),
+      row('区块组件','',()=>newCustom().catch(error=>{output.textContent=error.message;})));
+    output=element('output');
+    output.setAttribute('role','status');
+    manager.append(body,output);
+  }
+  function openCodeEditor(item) {
+    const header=page(manager,item?'编辑代码':'代码组件',()=>item?open(item.id):newWidgetMenu());
+    const assistant=action('设计助手',async()=>{
+      if(item) { await launchStudio(item.id);return; }
+      const id='custom-'+crypto.randomUUID();
+      const name=fields.name.value.trim()||'代码组件';
+      store({...state,custom:[...state.custom,{id,name,code:true,visible:false}]});
+      open(id);
+      await launchStudio(id);
+    },'design');
+    header.lastChild.replaceWith(assistant);
+    const body=element('main');
+    body.className='widget-code-editor';
+    const current=item?.spec||{};
+    const fields={};
+    function field(key,label,value,type='text') {
+      const input=element(type==='source'?'textarea':'input');
+      input.setAttribute('aria-label',label);
+      input.value=value;
+      if(type==='source') { input.spellcheck=false;input.autocapitalize='off'; }
+      else input.type=type;
+      fields[key]=input;
+      const wrap=element('label');
+      wrap.append(element('span',label),input);
+      return wrap;
+    }
+    const meta=element('div');
+    meta.className='widget-code-meta';
+    meta.append(field('name','名称',item?.name||''),field('width','宽度',current.width||170,'number'),
+      field('height','高度',current.height||104,'number'));
+    fields.name.maxLength=40;
+    for(const [key,min] of [['width',64],['height',44]]) { fields[key].min=min;fields[key].max=600; }
+    const tabs=element('nav'), panes=element('div');
+    tabs.setAttribute('aria-label','代码类型');
+    for(const [key,label] of [['html','HTML'],['css','CSS'],['js','JS'],['config','配置']]) {
+      const pane=field(key,label,key==='config'?JSON.stringify(current.config||{},null,2):(current[key]||''),'source');
+      const tab=button(label,()=>select(key));
+      tab.dataset.codeTab=key;
+      pane.dataset.codePane=key;
+      tabs.append(tab);
+      panes.append(pane);
+    }
+    function select(key) {
+      for(const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.codeTab===key));
+      for(const pane of panes.children) pane.hidden=pane.dataset.codePane!==key;
+    }
+    select('html');
+    const file=element('input');
+    file.type='file';file.accept='.html,.htm,text/html';file.hidden=true;
+    file.onchange=async()=>{
+      try {
+        const selected=file.files[0];
+        if(!selected) return;
+        if(selected.size>1800000) throw Error('HTML 文件太大');
+        const html=await selected.text();
+        if(html.length>600000) throw Error('组件源码超过 60 万字符');
+        fields.html.value=html;
+        if(!fields.name.value) fields.name.value=selected.name.replace(/\.html?$/i,'').slice(0,40);
+        select('html');
+      } catch (error) { output.textContent=error.message; }
+      finally { file.value=''; }
+    };
+    const tools=element('footer');
+    tools.append(button('导入 HTML',()=>file.click()),action('保存并预览',()=>{
+      for(const key of ['width','height']) if(!fields[key].value||!fields[key].checkValidity()) throw Error('请填写有效的组件宽度和高度');
+      let config;
+      try { config=JSON.parse(fields.config.value||'{}'); } catch { throw Error('配置的 JSON 格式不正确'); }
+      const spec=codeSpec({name:fields.name.value,width:Number(fields.width.value),height:Number(fields.height.value),
+        html:fields.html.value,css:fields.css.value,js:fields.js.value,config});
+      const id=item?.id||'custom-'+crypto.randomUUID();
+      if(item && !item.visible) updateCustom(id,{name:spec.name,spec});
+      if(!item) store({...state,custom:[...state.custom,{id,name:spec.name,spec,visible:false,code:true}]});
+      if(!item?.visible) open(id);
+      showPreview(id,spec,null,spec.name);
+    }));
+    output=element('output');
+    output.setAttribute('role','status');
+    body.append(meta,tabs,panes,file);
+    manager.append(body,tools,output);
+  }
   async function newCustom() {
     const key='custom-'+crypto.randomUUID();
     store({...state,custom:[...state.custom,{id:key,name:'新组件',visible:false}]});
@@ -668,25 +998,26 @@
     tile.append(sample,label);
     return tile;
   }
-  function updateCustom(id, patch) {
+  function updateCustom(id, patch, preferred) {
     const item=customItem(id);
     const next={...item,...patch};
     const positions={...state.positions};
     if (patch.visible) {
-      const point=positionFor(id,next.spec);
+      const point=positionFor(id,next.spec,preferred);
       if (!point) throw Error('主页没有足够空位。可以缩小组件，或先存入仓库。');
       positions[id]=point;
     }
     store({...state,positions,custom:state.custom.map(item=>item.id===id ? next : item)});
   }
   function showCustomLibrary(body,item) {
+    if (item.code) body.append(row('编辑代码','',()=>openCodeEditor(item)));
     if (item.spec) {
       body.append(row('主页预览',item.visible?'使用中':'已移下',()=>showPreview(item.id,item.spec)));
       body.append(row(item.visible?'从主页移下':'添加到主页','',()=>{
         try { updateCustom(item.id,{visible:!item.visible}); open(item.id); }
         catch (error) { output.textContent=error.message; }
       }));
-      if (item.spec.blocks.some(block=>block.type==='photo')) {
+      if (item.spec.blocks?.some(block=>block.type==='photo')) {
         const photo=element('input');
         photo.type='file';
         photo.accept='image/png,image/jpeg,image/webp,image/gif,image/avif';
@@ -742,12 +1073,27 @@
     copyBack.className = 'widget-preview-background';
     const copyVeil = element('div');
     copyVeil.className = 'widget-preview-veil';
-    const copy = art.cloneNode(true);
+    const copy=art.cloneNode(false);
+    for(const child of art.children) if(!child.matches('.custom-widget-layer')) copy.append(child.cloneNode(true));
+    const liveKeys=Array.from(art.querySelectorAll('.cover-clock-keys button'));
+    const previewKeys=Array.from(copy.querySelectorAll('.cover-clock-keys button'));
+    for(const key of previewKeys) { key.tabIndex=-1;key.dataset.widgetPreviewKey=''; }
     for (const el of copy.querySelectorAll('.cover-idle-lines')) {
       el.removeAttribute('role');
       el.removeAttribute('tabindex');
     }
-    copy.inert = true;
+    copy.classList.remove('widget-dragging');
+    copy.querySelectorAll('.widget-grabbed').forEach(node=>node.classList.remove('widget-grabbed'));
+    if(kind) {
+      copy.dataset.previewSingle=kind;
+      for(const [key,type] of Object.entries(types)) {
+        if(key!==kind) copy.querySelectorAll(type.selector).forEach(node=>node.dataset.previewHidden='');
+      }
+      if(kind==='lyrics') {
+        delete copy.dataset.hasTrack;
+        copy.querySelector(types.lyrics.selector)?.removeAttribute('hidden');
+      }
+    }
     paint(copy,kind,values);
     renderCustom(copy,types[kind]?undefined:kind,values);
     const frame=element('div');
@@ -782,12 +1128,14 @@
     apply.className='widget-preview-apply';
     apply.hidden=true;
     area.append(apply);
-    let holding, suppressUntil=0, scale=1;
+    let holding, suppressUntil=0, scale=1, errorText='', lastTap=0, lastTouch=-Infinity;
+    area.widgetError = message => { errorText=message.slice(0,180);status.textContent=errorText;status.hidden=false; };
     function stopHold(cancel) {
       if (!holding) return;
       const current=holding;
       holding=null;
-      if (area.hasPointerCapture(current.id)) area.releasePointerCapture(current.id);
+      clearTimeout(current.timer);
+      if (Number.isInteger(current.id) && area.hasPointerCapture(current.id)) area.releasePointerCapture(current.id);
       if (!current.active) return;
       suppressUntil=performance.now()+450;
       current.node.classList.remove('widget-grabbed');
@@ -801,44 +1149,55 @@
       changed.add(current.key);
       apply.hidden=false;
     }
-    area.editLayout = full => {
+    area.editLayout = () => {
       stopHold(true);
-      area.toggleAttribute('data-arranging',full);
-      apply.hidden = !full || !changed.size;
+      apply.hidden=!changed.size;
     };
-    area.blocksPreviewGesture = event => performance.now()<suppressUntil || !!event.target.closest?.('button');
-    area.addEventListener('pointerdown',event=>{
-      if (!area.hasAttribute('data-arranging') || holding || !event.isPrimary || event.button!==0 || event.target.closest('button')) return;
-      const groups=[...Object.keys(types),...Array.from(copy.querySelectorAll(movable),node=>node.dataset.widgetKey)].reverse();
-      for (const key of groups) {
+    area.dataset.arranging='';
+    function pointerdown(event, codeNode) {
+      if (holding || !event.isPrimary || event.button!==0 || event.target?.closest('.widget-preview-apply')) return;
+      const groups=kind?[kind]:[...Object.keys(types),...Array.from(copy.querySelectorAll(movable),node=>node.dataset.widgetKey)].reverse();
+      for(const key of groups) {
         const node=layoutNodes(copy,key).find(candidate=>{
+          if(codeNode) return candidate===codeNode;
           const box=types[key]?builtInBox(candidate):candidate.getBoundingClientRect();
           return event.clientX>=box.left && event.clientX<=box.right && event.clientY>=box.top && event.clientY<=box.bottom;
         });
-        if (!node) continue;
+        if(!node) continue;
         const bounds=copy.getBoundingClientRect();
         const box=types[key]?builtInBox(node):node.getBoundingClientRect();
         const start=types[key]?(shifts[key]||{x:0,y:0}):{
           x:((box.left+box.right)/2-bounds.left)/bounds.width,
           y:((box.top+box.bottom)/2-bounds.top)/bounds.height,
         };
-        const obstacles=occupiedLayout(copy,bounds,key);
-        for (const other of copy.querySelectorAll(movable+':not([data-no-room])')) {
-          if (other!==node) obstacles.push(other.getBoundingClientRect());
+        const obstacles=occupiedLayout(copy,bounds,key,!types[key]);
+        for(const other of copy.querySelectorAll(movable+':not([data-no-room])')) {
+          if(types[key] && other!==node) obstacles.push(other.getBoundingClientRect());
         }
-        holding={id:event.pointerId,key,node,box,bounds,start,obstacles,x:event.clientX,y:event.clientY};
-        try { area.setPointerCapture(event.pointerId); } catch { holding=null; }
+        const held={id:event.pointerId,key,node,box,bounds,start,obstacles,x:event.clientX,y:event.clientY,screenX:event.screenX,screenY:event.screenY};
+        holding=held;
+        held.timer=setTimeout(()=>{
+          if(holding!==held) return;
+          held.active=true;
+          lastTap=0;
+          node.classList.add('widget-grabbed');
+          if(Number.isInteger(held.id)) {
+            try { area.setPointerCapture(held.id); } catch {}
+          }
+        },420);
         break;
       }
-    });
-    area.addEventListener('pointermove',event=>{
+    }
+    function pointermove(event) {
       const current=holding;
-      if (!current || current.id!==event.pointerId) return;
+      if(!current || current.id!==event.pointerId) return;
+      event=stableFramePoint(event,current);
       const {node,key,box,bounds,start,obstacles}=current;
       const dx=event.clientX-current.x, dy=event.clientY-current.y;
-      if (!current.active && Math.hypot(dx,dy)<5) return;
-      current.active=true;
-      node.classList.add('widget-grabbed');
+      if(!current.active) {
+        if(Math.hypot(dx,dy)>9) { lastTap=0;stopHold(true); }
+        return;
+      }
       if (types[key]) {
         const x=bounded(dx,bounds.left-box.left,bounds.right-box.right,0);
         const y=bounded(dy,bounds.top-box.top,bounds.bottom-box.bottom,0);
@@ -849,15 +1208,54 @@
       } else {
         const point={x:start.x+dx/bounds.width,y:start.y+dy/bounds.height};
         const moved=widgetBounds(node,point,bounds);
-        if (!fits(moved,obstacles,4*scale)) return;
+        if(!fits(moved,obstacles,4*scale)) return;
         current.next={x:moved.x,y:moved.y};
         putAt(node,current.next,bounds);
       }
-    });
-    area.addEventListener('pointerup',event=>{if(holding?.id===event.pointerId) stopHold(false);});
-    for (const eventName of ['pointercancel','lostpointercapture']) {
-      area.addEventListener(eventName,event=>{if(holding?.id===event.pointerId) stopHold(true);});
     }
+    function pointerup(event) {
+      const dragged=holding?.id===event.pointerId && holding.active;
+      if(holding?.id===event.pointerId) stopHold(false);
+      if(dragged || event.pointerType==='mouse' || !event.isPrimary || event.interactive || event.target?.closest('.widget-preview-apply')) {
+        lastTap=0;
+        return;
+      }
+      const now=performance.now();
+      lastTouch=now;
+      if(lastTap && now-lastTap<330) {
+        lastTap=0;
+        const dialog=area.closest('dialog');
+        const stopClick=click=>{
+          if(click.detail && click.isTrusted) { click.preventDefault();click.stopImmediatePropagation(); }
+        };
+        dialog?.addEventListener('click',stopClick,true);
+        setTimeout(()=>dialog?.removeEventListener('click',stopClick,true),330);
+        area.toggleWidgetFullscreen?.();
+      }
+      else lastTap=now;
+    }
+    area.addEventListener('pointerdown',event=>pointerdown(event));
+    area.addEventListener('pointerleave',event=>{if(holding?.id===event.pointerId && !holding.active && !event.relatedTarget?.closest?.('iframe.custom-widget-script')) stopHold(true);});
+    area.addEventListener('pointermove',pointermove);
+    area.addEventListener('pointerup',pointerup);
+    for(const type of ['pointercancel','lostpointercapture']) {
+      area.addEventListener(type,event=>{if(holding?.id===event.pointerId) stopHold(true);});
+    }
+    const toggleFullscreen=()=>{
+      if(performance.now()>=suppressUntil && performance.now()-lastTouch>400) area.toggleWidgetFullscreen?.();
+    };
+    area.addEventListener('dblclick',event=>{if(!event.target.closest('.widget-preview-apply')) toggleFullscreen();});
+    area.addEventListener('contextmenu',event=>{if(!event.target.closest('input, textarea')) event.preventDefault();});
+    area.widgetGesture=(frame,data)=>{
+      if(data.type==='escape') { if(area.closest('.widget-full,.reading')) area.toggleWidgetFullscreen?.();return; }
+      if(data.type==='double') { toggleFullscreen();return; }
+      const event=framePointer(frame,data);
+      if(!event) return;
+      if(data.eventType==='pointerdown') pointerdown(event,frame.closest(movable));
+      if(data.eventType==='pointermove') pointermove(event);
+      if(data.eventType==='pointerup') pointerup(event);
+      if(data.eventType==='pointercancel' && holding?.id===event.pointerId) stopHold(true);
+    };
     function align() {
       const live=art.getBoundingClientRect();
       if (!live.width || !live.height || !area.clientWidth || !area.clientHeight) return;
@@ -870,20 +1268,50 @@
       copyVeil.style.opacity=shading.opacity;
       copy.style.fontFamily=appearance.fontFamily;
       copy.style.color=appearance.color;
+      const face=art.querySelector(types.clock.selector);
+      if(kind!=='clock' || !values?.color) copy.querySelector(types.clock.selector).style.color=getComputedStyle(face).color;
+      for(const [index,key] of previewKeys.entries()) {
+        const liveKey=liveKeys[index];
+        if(!liveKey) continue;
+        const style=getComputedStyle(liveKey);
+        for(const prop of ['width','height','border','borderRadius','background','backdropFilter','boxShadow','color','font','lineHeight','display','alignItems','justifyContent','textAlign','boxSizing','margin','padding']) {
+          key.style[prop]=style[prop];
+        }
+        if(kind==='keys' && values) {
+          if(values.radius!==undefined) key.style.borderRadius=values.radius+'%';
+          if(values.stroke) key.style.borderColor=values.stroke;
+          if(values.fill) key.style.background=`color-mix(in srgb, ${values.fill} ${(values.opacity ?? .42)*100}%, transparent)`;
+          if(values.color) key.style.color=values.color;
+          if(values.size!==undefined) key.style.fontSize=values.size+'px';
+          if(values.weight!==undefined) key.style.fontWeight=values.weight;
+        }
+      }
+      copy.querySelectorAll('iframe.custom-widget-script').forEach(themeFrame);
       frame.style.width=live.width+'px';
       frame.style.height=live.height+'px';
       frame.style.transform=`translate(-50%,-50%) scale(${scale})`;
       placeAll(copy,scale,kind,positions,shifts);
       const sample=[...copy.querySelectorAll(movable)].find(node=>node.dataset.widgetKey===kind);
-      status.textContent=sample?.hasAttribute('data-no-room')?'主页没有足够空位，可以缩小组件或仅保存。':'';
+      if(sample && !positions[kind] && !sample.hasAttribute('data-no-room')) {
+        const samplePosition=sample.getBoundingClientRect();
+        const bounds=copy.getBoundingClientRect();
+        positions[kind]={x:(samplePosition.left+samplePosition.width/2-bounds.left)/bounds.width,
+          y:(samplePosition.top+samplePosition.height/2-bounds.top)/bounds.height};
+      }
+      status.textContent=errorText || (sample?.hasAttribute('data-no-room')?'主页没有足够空位，可以缩小组件或仅保存。':'');
       status.hidden=!status.textContent;
     }
     requestAnimationFrame(align);
     area.alignWidgets = align;
+    area.previewPosition=()=>positions[kind];
     return area;
   }
   let previewResize;
-  preview.addEventListener('close',()=>previewResize?.disconnect());
+  preview.addEventListener('close',()=>{
+    if(preview.open) return;
+    previewResize?.disconnect();
+    preview.replaceChildren();
+  });
   function showPreview(kind, values, draft, suggestedName, arrange=false) {
     previewResize?.disconnect();
     const header = page(preview,'主页预览',()=>preview.close());
@@ -901,14 +1329,10 @@
     full = button('全屏预览',expand,'full');
     full.setAttribute('aria-pressed','false');
     header.lastChild.replaceWith(full);
-    let tap = 0, lastTouch = -Infinity;
-    area.addEventListener('dblclick',event=>{if(!area.blocksPreviewGesture(event)&&performance.now()-lastTouch>400)expand()});
-    area.addEventListener('pointerup',event=>{
-      if (area.blocksPreviewGesture(event) || event.pointerType==='mouse'||!event.isPrimary) { tap=0;return; }
-      const now=performance.now();
-      lastTouch=now;
-      tap=now-tap<330&&tap>0 ? (expand(),0) : now;
-    });
+    area.toggleWidgetFullscreen=expand;
+    preview.oncancel=event=>{
+      if(preview.classList.contains('widget-full')) { event.preventDefault();expand(); }
+    };
     const tools = element('footer');
     const note = element('output');
     note.setAttribute('role','status');
@@ -924,7 +1348,7 @@
         function commit(visible) {
           try {
             const title=name.value.trim()||values.name;
-            updateCustom(kind,{name:title,spec:{...values,name:title},visible});
+            updateCustom(kind,{name:title,spec:{...values,name:title},visible,code:values.mode==='code'||item.code},area.previewPosition());
             if (manager.open) open(kind);
             note.textContent=visible?'已应用':'已保存';
             if (visible) { add.textContent='使用中'; add.disabled=true; }
@@ -940,7 +1364,7 @@
         tools.append(add);
       } else if (!item.visible) {
         tools.append(button('添加到主页',()=>{
-          try { updateCustom(kind,{visible:true}); open(kind); preview.close(); }
+          try { updateCustom(kind,{visible:true},area.previewPosition()); open(kind); preview.close(); }
           catch(error) { note.textContent=error.message; }
         }));
       }
@@ -999,7 +1423,10 @@
       writePrompt(text) { localStorage.setItem(promptStorage,text); },
       instruction:type
         ? `当前正在调整内置组件「${type.name}」。输出规范始终适用。出稿时使用一个 html 代码块，内部只写 <template id="home-widget-style">{完整 JSON}</template>，或使用一个 json 代码块只放完整对象。字段为 ${description}。模仿参考图只调整支持的字段，不改组件行为。保留仍需要的字段。不输出脚本、位置或其他 HTML。`
-        : `当前正在新建或修改自定义组件「${item.name}」。\n${customContract}`,
+        : item.code
+          ? `当前在制作代码组件「${item.name}」。出稿时返回一个完整的 json 代码块，顶层字段为 mode:"code"、name、width、height、html、css、js、config。HTML、CSS、JS 为字符串，config 是对象。可用原生 JavaScript、Canvas、SVG 和内联素材。外部资源请求不可用。使用 Widget.config 读取配置，使用 async Widget.store.get(key)、set(key,value) 和 remove(key) 保存本组件的 JSON 数据。预览中的写入不会提交到主页。完整保留用户没要求改动的交互。不要在输出里写主页坐标。`
+          : `当前正在新建或修改自定义组件「${item.name}」。\n${customContract}`,
+      initialHTML:item?.code&&item.spec?JSON.stringify(item.spec,null,2):'',
       previewHTML(html){fromHTML(kind,html);},
       show(html){const values=fromHTML(kind,html);showPreview(kind,values,null,type?type.name+'新样式':values.name);},
       draw(html){return stage(kind,fromHTML(kind,html));},
@@ -1008,9 +1435,19 @@
   paint(art);
   renderCustom(art);
   new ResizeObserver(()=>placeAll(art)).observe(art);
-  new MutationObserver(()=>placeAll(art)).observe(cover,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(()=>{
+    if(!cover.classList.contains('active')) finishDrag(false);
+    renderCustom(art);
+    placeAll(art);
+    art.querySelectorAll('iframe.custom-widget-script').forEach(themeFrame);
+  }).observe(cover,{attributes:true,attributeFilter:['class']});
   const refresh = () => {
-    if (!document.hidden && cover.classList.contains('active') && state.custom.some(item=>item.visible)) refreshWidgetTime(art);
+    if(document.hidden) return;
+    for(const stage of document.querySelectorAll('dialog[open] .widget-preview-stage')) refreshWidgetTime(stage);
+    if(cover.classList.contains('active') && state.custom.some(item=>item.visible)) {
+      refreshWidgetTime(art);
+      art.querySelectorAll('iframe.custom-widget-script').forEach(themeFrame);
+    }
   };
   setInterval(refresh,15000);
   document.addEventListener('visibilitychange',refresh);

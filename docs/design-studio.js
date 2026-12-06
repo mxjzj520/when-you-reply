@@ -111,7 +111,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   function toggleTools(on){tools.hidden=!on;more.setAttribute('aria-expanded',String(on))}toggleTools(false);
   dialog.addEventListener('click',e=>{if(!more.contains(e.target))toggleTools(false)});
   const exit=button('×',()=>reading(false));exit.className='leave-preview';exit.hidden=true;exit.title='退出全屏预览';exit.setAttribute('aria-label',exit.title);dialog.append(exit);
-  function reading(on){if(on&&(!dialog.open||tab!=='预览'||!body.querySelector('iframe,.widget-preview-stage')))return;dialog.classList.toggle('reading',on);const stage=body.querySelector('.widget-preview-stage');if(stage){stage.editLayout(on);requestAnimationFrame(stage.alignWidgets)}exit.hidden=!on;toggleTools(false)}
+  function reading(on){if(on&&(!dialog.open||tab!=='预览'||!body.querySelector('iframe,.widget-preview-stage')))return;dialog.classList.toggle('reading',on);const stage=body.querySelector('.widget-preview-stage');if(stage){stage.editLayout(on);requestAnimationFrame(stage.alignWidgets)}exit.hidden=!on||!!stage;toggleTools(false)}
   window.addEventListener('message',e=>{const frame=body.querySelector('iframe');if(dialog.open&&frame&&e.source===frame.contentWindow&&e.origin==='null'&&e.data==='wyr:preview:toggle')reading(exit.hidden)});
   function previewGestures(){let last=null,down=null,touchTime=-Infinity;const toggle=()=>parent.postMessage('wyr:preview:toggle','*');const blocked=e=>e.target.closest?.('a,button,input,textarea,select,label,video,audio,[contenteditable=true],[role=button]');addEventListener('dblclick',e=>{if(!blocked(e)&&performance.now()-touchTime>700){e.preventDefault();toggle()}},true);addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;if(!e.isPrimary||blocked(e)){down=last=null;return}down=[e.clientX,e.clientY,performance.now()]},true);addEventListener('pointercancel',()=>{down=last=null},true);addEventListener('pointerup',e=>{if(!down)return;const now=performance.now(),x=e.clientX,y=e.clientY,d=down;down=null;if(blocked(e)||now-d[2]>320||Math.hypot(x-d[0],y-d[1])>12){last=null;return}if(last&&now-last[2]<360&&Math.hypot(x-last[0],y-last[1])<24){last=null;touchTime=now;toggle()}else last=[x,y,now]},true);addEventListener('keydown',e=>{if(e.key==='Escape')parent.postMessage('wyr:preview:escape','*')})}
   window.addEventListener('message',e=>{if(!exit.hidden&&e.data==='wyr:preview:escape'&&e.source===body.querySelector('iframe')?.contentWindow)reading(false)});
@@ -245,7 +245,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     const current = await op('work','get',context.id);
     if (!dialog.open) return;
     widget = context;
-    open(current || {id:context.id,name:context.name,time:Date.now(),draft:'',html:'',messages:[],files:[],versions:[]});
+    open(current || {id:context.id,name:context.name,time:Date.now(),draft:'',html:context.initialHTML||'',messages:[],files:[],versions:[]});
   }
   function renderWidgetPicker() {
     widgetPicker.remove();
@@ -276,14 +276,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       const stage = widget.draw(ws.html);
       widgetResize = new ResizeObserver(stage.alignWidgets);
       widgetResize.observe(stage);
-      let touch = 0, lastTouch = -Infinity;
-      stage.addEventListener('dblclick',event=>{if(!stage.blocksPreviewGesture(event)&&performance.now()-lastTouch>400)reading(exit.hidden)});
-      stage.addEventListener('pointerup',event=>{
-        if(stage.blocksPreviewGesture(event)||event.pointerType==='mouse'||!event.isPrimary){touch=0;return;}
-        const now=performance.now();
-        lastTouch=now;
-        if(touch&&now-touch<330){touch=0;reading(exit.hidden)}else touch=now;
-      });
+      stage.toggleWidgetFullscreen=()=>reading(!dialog.classList.contains('reading'));
       const saveToLibrary = button(widget.custom?'添加到主页':'存入组件仓库',guard(()=>widget.show(ws.html)));
       saveToLibrary.className='widget-save-preview';
       body.append(stage,saveToLibrary);
@@ -300,7 +293,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   function setVersion(html){const v={no:ws.versions.length+1,html};ws.versions.push(v);ws.html=html;return v.no}
   function version(no){const v=ws.versions.find(x=>x.no===no);if(!v)return;if(ws.html&&ws.html!==v.html&&!ws.versions.some(x=>x.html===ws.html))setVersion(ws.html);ws.html=v.html;save();tab='预览';render()}
   f('files').onchange=guard(async()=>{const files=[...f('files').files];f('files').value='';const w=ws;for(const file of files){if(file.size>25*1024*1024)throw Error('每份文件最多 25 MB');const x={id:id(),type:file.type,name:file.name,ai:true};await op('files','put',file,x.id);w.files.push(x);if(ws===w)await save();else await op('work','put',w,w.id)}if(ws===w)render()});a('attach').onclick=()=>f('files').click();f('draft').oninput=()=>{ws.draft=f('draft').value;save()};f('name').oninput=()=>{ws.name=f('name').value;save()};a('new').onclick=guard(async()=>{open({id:id(),name:'未命名设计',time:Date.now(),draft:'',html:'',messages:[],files:[],versions:[]});await save();f('name').select()});
-  async function back(){if(!exit.hidden){reading(false);return}if(!tools.hidden){toggleTools(false);more.focus();return}if(shipping)return;if(run){status('请先停止生成');return}if(ws&&!widget)await enter();else dialog.close()}a('back').onclick=guard(back);dialog.addEventListener('cancel',e=>{if(e.target===dialog){e.preventDefault();guard(back)()}});dialog.onclose=()=>{clean();widgetPicker.remove();ws=null;widget=null};
+  async function back(){if(dialog.classList.contains('reading')){reading(false);return}if(!tools.hidden){toggleTools(false);more.focus();return}if(shipping)return;if(run){status('请先停止生成');return}if(ws&&!widget)await enter();else dialog.close()}a('back').onclick=guard(back);dialog.addEventListener('cancel',e=>{if(e.target===dialog){e.preventDefault();guard(back)()}});dialog.onclose=()=>{clean();widgetPicker.remove();ws=null;widget=null};
   const configFields=['preset','url','key','model','system','style'];const formConfig=()=>Object.fromEntries(configFields.map(k=>[k,f(k).value.trim()]));function fill(c){for(const k of configFields)f(k).value=c[k]||(k==='system'?baseSystem:'');f('models').replaceChildren();f('settingMsg').textContent=''}
   function subpage(title,onSave){const box=node('dialog',null,'sheet connection-page'),head=node('div',null,'connection-head'),scroll=node('div',null,'connection-scroll'),main=node('div',null,'connection-form studio-sections');box.setAttribute('aria-label',title);const back=button('',()=>box.close());back.innerHTML=a('back').innerHTML;back.setAttribute('aria-label','返回');head.append(back,node('h3',title));if(onSave){const ok=button('',async()=>{ok.disabled=true;try{await onSave();box.close()}catch(e){errorDetails(e.message)}finally{ok.disabled=false}});ok.innerHTML=a('configSave').innerHTML;ok.setAttribute('aria-label','保存');head.append(ok)}scroll.append(main);box.append(head,scroll);dialog.append(box);box.addEventListener('close',()=>box.remove(),{once:true});box.showModal();return {box,main}}
   const defaultBlocks=()=>[{name:'设计任务',text:'根据用户的参考图、现有稿和本轮要求设计应用界面。保留未要求改动的交互、颜色和字体。',priority:1},{name:'布局与交互',text:layoutDefault.slice(priorSystem.length).trim()+' 隐藏滚动条但保留滑动，去掉触屏点击高光，保留键盘焦点。',priority:1},{name:'对话与出稿',text:'讨论时只用简短 Markdown 回复。要求出稿时，先说明本次具体改动，再返回一个完整 html 代码块，包含内联 CSS 和必要 JS，不依赖外部网络。说明写在代码块外；用户明确只要代码时例外。',priority:2}];
