@@ -9,11 +9,27 @@
     lyrics: { name: '三行歌词', selector: '.cover-idle-lines', fields: {color:'hex', size:[11,22], weight:[300,800], spacing:[-1,3]} },
     keys: { name: '数字键盘', selector: '.cover-clock-keys', fields: {color:'hex', size:[14,32], weight:[300,800], fill:'hex', opacity:[0,1], radius:[12,50], stroke:'hex'} },
   };
-  const defaultPrompt = `你是「当你回信」的主页小组件设计助手。先辨认当前工作区，按用户要求新建组件或修改样式。只讨论时用简短中文回答；要求做、改、生成或预览时，返回可直接预览的完整稿。
+  const previousDefaultPrompt = `你是「当你回信」的主页小组件设计助手。先辨认当前工作区，按用户要求新建组件或修改样式。只讨论时用简短中文回答；要求做、改、生成或预览时，返回可直接预览的完整稿。
 新组件适合一眼看清的信息，比如纪念日、时钟、短句、月历或进度。先确定内容结构，再定横排或竖排。默认沿用主页字体，控制行数和字号，背景清淡、少装饰。用户给出参考图时，提取间距和层级，不复制与任务无关的文案。
 改稿时保留用户没要求改动的字段，不猜测姓名、日期等私人信息。信息确实缺失时，问一个具体问题。出稿后可以附一句中文说明。`;
+  const defaultPrompt = `你是「当你回信」的主页小组件设计助手。根据当前工作区制作代码组件、区块组件，或调整内置组件样式。用户在讨论时直接用中文回答。用户要求新建、修改或出预览时，按当前工作区的格式返回一份完整稿，代码块外可用一两句说清实际改动。续改时保留原有功能、数据和用户未要求调整的外观。
+
+## 布局和外观
+- 组件嵌在手机主页里。先确认它要展示什么、用户怎么操作，再决定宽高。优先让主要内容和常用操作在默认尺寸里看全。
+- 背景可以透明，默认跟随主页的文字颜色与字体。用户给参考图时，对齐重点、间距和比例。避免多余的大标题、说明、灰底和描边。
+- 长文字要能换行或截断，空内容要有合理显示。触控和键盘都能操作，主要按钮尽量有 44px 的触控区。少用长动画，尊重减少动态效果设置。
+- 组件尺寸随窗口缩放时，按钮和文字仍应可用。组件内部坐标可以由 CSS 和 JS 控制，主页位置由用户摆放。
+
+## 实现和检查
+- 静态内容优先用当前工作区支持的组件结构。做待办、计数、计时、自定义动画或小游戏时，在代码组件工作区写完整的 HTML、CSS、JS。用真实数据或可运行的逻辑，别把效果画成一张图。
+- 时间依赖当前时间戳。涉及倒数、暂停和恢复时，以目标时间或累计时长计算，避免只靠定时器递减。
+- 配置的默认值和用户使用中的状态分开。若组件需要记住勾选、次数或偏好，按代码组件说明读取和保存。修改已有组件时保持原有存储键和数据格式。
+- 出稿前检查边界情况和主要交互，例如首次打开、连点、刷新、无数据、长文字、小尺寸和深浅背景。源代码写完整，不留省略号、伪代码或待实现按钮。`;
   const promptStorage = 'wyr-home-widget-prompt-v1';
-  const readPrompt = () => localStorage.getItem(promptStorage) ?? defaultPrompt;
+  function readPrompt() {
+    const saved=localStorage.getItem(promptStorage);
+    return saved===null || saved===previousDefaultPrompt ? defaultPrompt : saved;
+  }
   const icons = {
     star: '<path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9L12 3Z"/>',
     widgets: '<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>',
@@ -529,10 +545,9 @@
     return [...root.querySelectorAll(types[key]?.selector || movable)].filter(node=>
       (types[key] || node.dataset.widgetKey===key) && node.checkVisibility({checkVisibilityCSS:true}));
   }
-  function occupiedLayout(root, bounds, skip, controlsOnly=false) {
+  function occupiedLayout(root, bounds) {
     const boxes = [];
     for (const key of Object.keys(types)) {
-      if (controlsOnly || key===skip) continue;
       for (const node of layoutNodes(root,key)) boxes.push(builtInBox(node));
     }
     const base = art.getBoundingClientRect();
@@ -581,18 +596,17 @@
     if (!bounds.width || !bounds.height || root===art && drag?.active) return;
     for (const key of Object.keys(types)) applyShift(root,key,shifts[key]);
     const occupied = occupiedLayout(root,bounds);
-    const controls = occupiedLayout(root,bounds,undefined,true);
     const cards = [...root.querySelectorAll(movable)].sort((a,b)=>Number(a.dataset.widgetKey===candidateId)-Number(b.dataset.widgetKey===candidateId));
     for (const node of cards) {
       const key = node.dataset.widgetKey;
       const preferred=positions[key];
-      const point=preferred && fits(widgetBounds(node,preferred,bounds),controls,4*scale)
-        ? preferred : findPosition(node,bounds,occupied,scale);
+      const point=preferred || findPosition(node,bounds,occupied,scale) || (key===candidateId ? {x:.5,y:.5} : null);
       node.toggleAttribute('data-no-room',!point);
       if (point) occupied.push(putAt(node,point,bounds));
     }
   }
-  function positionFor(id, spec, preferred=state.positions[id]) {
+  function positionFor(id, spec) {
+    if(state.positions[id]) return state.positions[id];
     const bounds = art.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return null;
     const occupied = occupiedLayout(art,bounds);
@@ -603,7 +617,6 @@
     sample.style.visibility = 'hidden';
     art.querySelector('.custom-widget-layer').append(sample);
     try {
-      if(preferred && fits(widgetBounds(sample,preferred,bounds),occupiedLayout(art,bounds,undefined,true),4)) return preferred;
       return findPosition(sample,bounds,occupied);
     }
     finally { sample.remove(); }
@@ -652,12 +665,7 @@
         drag.box=box;
         drag.dx=drag.x-box.left-box.width/2;
         drag.dy=drag.y-box.top-box.height/2;
-        const bounds=art.getBoundingClientRect();
-        drag.occupied=occupiedLayout(art,bounds,key,!types[key]);
         drag.shift=state.shifts[key]||{x:0,y:0};
-        for (const other of art.querySelectorAll(movable+':not([data-no-room])')) {
-          if(types[key] && other!==node) drag.occupied.push(other.getBoundingClientRect());
-        }
         drag.active=true;
         art.classList.add('widget-dragging');
         node.classList.add('widget-grabbed');
@@ -682,14 +690,12 @@
       const {box,shift}=drag;
       const x=bounded(event.clientX-drag.x,bounds.left-box.left,bounds.right-box.right,0);
       const y=bounded(event.clientY-drag.y,bounds.top-box.top,bounds.bottom-box.bottom,0);
-      if(!fits({left:box.left+x,right:box.right+x,top:box.top+y,bottom:box.bottom+y},drag.occupied,4)) return;
       drag.point={x:shift.x+x/bounds.width,y:shift.y+y/bounds.height};
       applyShift(art,drag.key,drag.point);
       return;
     }
     const point={x:(event.clientX-drag.dx-bounds.left)/bounds.width,y:(event.clientY-drag.dy-bounds.top)/bounds.height};
     const box=widgetBounds(drag.node,point,bounds);
-    if(!fits(box,drag.occupied,4)) return;
     drag.point={x:box.x,y:box.y};
     putAt(drag.node,drag.point,bounds);
   }
@@ -998,12 +1004,12 @@
     tile.append(sample,label);
     return tile;
   }
-  function updateCustom(id, patch, preferred) {
+  function updateCustom(id, patch) {
     const item=customItem(id);
     const next={...item,...patch};
     const positions={...state.positions};
     if (patch.visible) {
-      const point=positionFor(id,next.spec,preferred);
+      const point=positionFor(id,next.spec);
       if (!point) throw Error('主页没有足够空位。可以缩小组件，或先存入仓库。');
       positions[id]=point;
     }
@@ -1064,7 +1070,7 @@
     manager.append(confirm);
     confirm.showModal();
   }
-  function stage(kind, values) {
+  function stage(kind, values, arrange=false) {
     const area = element('div');
     area.className = 'widget-preview-stage';
     const back = cover.querySelector('.bg-display-cover');
@@ -1107,7 +1113,8 @@
     area.append(status);
     const positions={...state.positions}, shifts={...state.shifts};
     const changed=new Set();
-    const apply=button('应用位置',()=>{
+    let fullscreen=false;
+    const apply=arrange ? button('应用位置',()=>{
       try {
         const nextPositions={...state.positions}, nextShifts={...state.shifts};
         for (const key of changed) {
@@ -1124,10 +1131,15 @@
         status.textContent=error.message||'位置保存失败';
         status.hidden=false;
       }
-    },'check');
-    apply.className='widget-preview-apply';
-    apply.hidden=true;
-    area.append(apply);
+    },'check') : null;
+    if(apply) {
+      apply.className='widget-preview-apply';
+      apply.hidden=true;
+      area.append(apply);
+    }
+    const updateApply = () => {
+      if(apply) apply.hidden=fullscreen||!changed.size;
+    };
     let holding, suppressUntil=0, scale=1, errorText='', lastTap=0, lastTouch=-Infinity;
     area.widgetError = message => { errorText=message.slice(0,180);status.textContent=errorText;status.hidden=false; };
     function stopHold(cancel) {
@@ -1146,12 +1158,13 @@
       }
       const destination=types[current.key]?shifts:positions;
       destination[current.key]=current.next;
-      changed.add(current.key);
-      apply.hidden=false;
+      if(arrange) changed.add(current.key);
+      updateApply();
     }
-    area.editLayout = () => {
+    area.editLayout = full => {
       stopHold(true);
-      apply.hidden=!changed.size;
+      fullscreen=full;
+      updateApply();
     };
     area.dataset.arranging='';
     function pointerdown(event, codeNode) {
@@ -1170,11 +1183,7 @@
           x:((box.left+box.right)/2-bounds.left)/bounds.width,
           y:((box.top+box.bottom)/2-bounds.top)/bounds.height,
         };
-        const obstacles=occupiedLayout(copy,bounds,key,!types[key]);
-        for(const other of copy.querySelectorAll(movable+':not([data-no-room])')) {
-          if(types[key] && other!==node) obstacles.push(other.getBoundingClientRect());
-        }
-        const held={id:event.pointerId,key,node,box,bounds,start,obstacles,x:event.clientX,y:event.clientY,screenX:event.screenX,screenY:event.screenY};
+        const held={id:event.pointerId,key,node,box,bounds,start,x:event.clientX,y:event.clientY,screenX:event.screenX,screenY:event.screenY};
         holding=held;
         held.timer=setTimeout(()=>{
           if(holding!==held) return;
@@ -1192,7 +1201,7 @@
       const current=holding;
       if(!current || current.id!==event.pointerId) return;
       event=stableFramePoint(event,current);
-      const {node,key,box,bounds,start,obstacles}=current;
+      const {node,key,box,bounds,start}=current;
       const dx=event.clientX-current.x, dy=event.clientY-current.y;
       if(!current.active) {
         if(Math.hypot(dx,dy)>9) { lastTap=0;stopHold(true); }
@@ -1201,14 +1210,11 @@
       if (types[key]) {
         const x=bounded(dx,bounds.left-box.left,bounds.right-box.right,0);
         const y=bounded(dy,bounds.top-box.top,bounds.bottom-box.bottom,0);
-        const moved={left:box.left+x,right:box.right+x,top:box.top+y,bottom:box.bottom+y};
-        if (!fits(moved,obstacles,4*scale)) return;
         current.next={x:start.x+x/bounds.width,y:start.y+y/bounds.height};
         applyShift(copy,key,current.next);
       } else {
         const point={x:start.x+dx/bounds.width,y:start.y+dy/bounds.height};
         const moved=widgetBounds(node,point,bounds);
-        if(!fits(moved,obstacles,4*scale)) return;
         current.next={x:moved.x,y:moved.y};
         putAt(node,current.next,bounds);
       }
@@ -1298,12 +1304,11 @@
         positions[kind]={x:(samplePosition.left+samplePosition.width/2-bounds.left)/bounds.width,
           y:(samplePosition.top+samplePosition.height/2-bounds.top)/bounds.height};
       }
-      status.textContent=errorText || (sample?.hasAttribute('data-no-room')?'主页没有足够空位，可以缩小组件或仅保存。':'');
+      status.textContent=errorText;
       status.hidden=!status.textContent;
     }
     requestAnimationFrame(align);
     area.alignWidgets = align;
-    area.previewPosition=()=>positions[kind];
     return area;
   }
   let previewResize;
@@ -1316,7 +1321,7 @@
     previewResize?.disconnect();
     const header = page(preview,'主页预览',()=>preview.close());
     preview.classList.remove('widget-full');
-    const area = stage(kind,values);
+    const area = stage(kind,values,arrange);
     let full;
     previewResize = new ResizeObserver(area.alignWidgets);
     const expand = () => {
@@ -1348,7 +1353,7 @@
         function commit(visible) {
           try {
             const title=name.value.trim()||values.name;
-            updateCustom(kind,{name:title,spec:{...values,name:title},visible,code:values.mode==='code'||item.code},area.previewPosition());
+            updateCustom(kind,{name:title,spec:{...values,name:title},visible,code:values.mode==='code'||item.code});
             if (manager.open) open(kind);
             note.textContent=visible?'已应用':'已保存';
             if (visible) { add.textContent='使用中'; add.disabled=true; }
@@ -1364,7 +1369,7 @@
         tools.append(add);
       } else if (!item.visible) {
         tools.append(button('添加到主页',()=>{
-          try { updateCustom(kind,{visible:true},area.previewPosition()); open(kind); preview.close(); }
+          try { updateCustom(kind,{visible:true}); open(kind); preview.close(); }
           catch(error) { note.textContent=error.message; }
         }));
       }
@@ -1407,6 +1412,39 @@
 顶层字段：name 名称（不超过 40 字），layout 为 column（竖排）或 row（横排），align 为 start、center 或 end，width 像素 80–440，padding 0–32，gap 0–24，radius 0–48，opacity 0–1，background 与 color 为 #RRGGBB，blocks 为 1–8 个区块。省略无须改变的可选字段。每个区块可设 color、size（9–48）、weight（300–800）。
 区块类型及字段：text 必填 text；clock 的 format 可选 12h；date 的 format 可选 weekday 或 year；countdown 必填 target（YYYY-MM-DD，或 ISO 日期时间）；calendar 显示本月；progress 用 value（0–100）及可选 text；divider 是分隔线；photo 只用 height（32–220），由用户在组件页选择本地照片。日期、时钟和倒数由主页实时计算，不能写成固定日期文案。新组件的位置由用户长按拖动，须留出原有主页区域，不要输出位置字段。
 示例：<template id="home-widget">{"name":"新年倒数","width":172,"opacity":0.6,"blocks":[{"type":"text","text":"距离新年"},{"type":"countdown","target":"2027-01-01","size":28,"weight":600}]}</template>。示例日期和名称只用来说明格式，生成时根据用户要求填写。`;
+  const codeExample = {
+    mode:'code', name:'轻点计数', width:160, height:76,
+    html:'<button type="button" id="counter" aria-label="增加计数"><span>次数</span><output id="total">0</output></button>',
+    css:'body{display:grid;place-items:center;min-height:100vh}button{display:grid;gap:3px;place-items:center;min-width:120px;min-height:60px;border:0;border-radius:16px;background:#ffffff65;color:inherit}output{font-size:22px;font-variant-numeric:tabular-nums}',
+    js:`(async () => {
+  const button = document.querySelector('#counter');
+  const total = document.querySelector('#total');
+  const saved = await Widget.store.get('count');
+  let count = Number.isFinite(saved) ? saved : (Widget.config.start ?? 0);
+  total.textContent = String(count);
+  button.addEventListener('click', async () => {
+    total.textContent = String(++count);
+    await Widget.store.set('count', count);
+  });
+})();`,
+    config:{start:0},
+  };
+  const codeContract = `
+## 代码组件输出格式
+只返回一个完整的 json 代码块。顶层是 JSON 对象，mode 固定为 "code"，name 最多 40 字，width 64–600、height 44–600，单位为像素。html、css、js 分别是字符串，config 是 JSON 对象。字符串内的引号和换行按标准 JSON 转义。html 填界面，css 写样式，js 写逻辑。别在 css 里加 style 标签，别在 js 里加 script 标签。不要输出主页坐标，也不要用占位符代替源码。
+
+## 组件如何运行
+- 脚本在组件自己的页面中运行，可使用原生 DOM、SVG、Canvas、事件、计时器和内联素材。js 字段在 HTML 准备好后执行。用原生按钮和输入框，点击或输入应立即更新组件。
+- 背景默认透明，文字可用继承的颜色和字体。根节点用盒模型、网格或弹性布局适应给定尺寸。组件内部的 CSS 可以使用 var(--widget-color) 和 var(--widget-font)。Canvas 按显示尺寸与设备像素比绘制。动画按需使用 requestAnimationFrame，空闲时避免高频重绘。
+- HTML、CSS、JS 和素材需要自包含，外链脚本、图片、字体和 fetch 请求不可用。组件无法访问宿主页、密钥或其他组件的数据，也不要用 localStorage 直接保存。导入的单个 HTML 可以自带内联样式和脚本。
+
+## 本机保存
+- Widget.config 读取用户可编辑的默认配置。启动时先 await Widget.store.get('键')，返回 null 时使用默认值。运行状态变化后 await Widget.store.set('键', 值)，重置时 await Widget.store.remove('键')。值使用可 JSON 序列化的数据，每条上限 256 KB。预览的写入只留在此次预览，上主页后保存的数据才会跨刷新。
+- 用稳定的键为同一份数据保存状态。待办可以保存包含 id、text、done 的数组，恢复后先渲染再响应点击。计时组件可以保存目标时间戳，重新打开时计算剩余时间。优先在操作完成时及时保存，避免把每一帧动画写入存储。
+
+## 可运行示例
+下面的组件点击累加，放到主页后刷新会恢复次数。按用户需求替换内容、尺寸和样式，不要照搬示例。交付的 JSON 应完整可预览。
+${JSON.stringify(codeExample,null,2)}`;
   function studioContext(kind) {
     const type=types[kind];
     const item=type?null:customItem(kind);
@@ -1424,7 +1462,7 @@
       instruction:type
         ? `当前正在调整内置组件「${type.name}」。输出规范始终适用。出稿时使用一个 html 代码块，内部只写 <template id="home-widget-style">{完整 JSON}</template>，或使用一个 json 代码块只放完整对象。字段为 ${description}。模仿参考图只调整支持的字段，不改组件行为。保留仍需要的字段。不输出脚本、位置或其他 HTML。`
         : item.code
-          ? `当前在制作代码组件「${item.name}」。出稿时返回一个完整的 json 代码块，顶层字段为 mode:"code"、name、width、height、html、css、js、config。HTML、CSS、JS 为字符串，config 是对象。可用原生 JavaScript、Canvas、SVG 和内联素材。外部资源请求不可用。使用 Widget.config 读取配置，使用 async Widget.store.get(key)、set(key,value) 和 remove(key) 保存本组件的 JSON 数据。预览中的写入不会提交到主页。完整保留用户没要求改动的交互。不要在输出里写主页坐标。`
+          ? `当前在制作代码组件「${item.name}」。\n${codeContract}`
           : `当前正在新建或修改自定义组件「${item.name}」。\n${customContract}`,
       initialHTML:item?.code&&item.spec?JSON.stringify(item.spec,null,2):'',
       previewHTML(html){fromHTML(kind,html);},
