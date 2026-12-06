@@ -21,7 +21,7 @@
 - 组件尺寸随窗口缩放时，按钮和文字仍应可用。组件内部坐标可以由 CSS 和 JS 控制，主页位置由用户摆放。
 
 ## 实现和检查
-- 静态内容优先用当前工作区支持的组件结构。做待办、计数、计时、自定义动画或小游戏时，在代码组件工作区写完整的 HTML、CSS、JS。用真实数据或可运行的逻辑，别把效果画成一张图。
+- 静态内容优先用当前工作区支持的组件结构。做点击编辑、待办、计数、计时、自定义动画或小游戏时，在当前对话直接交付完整的 HTML、CSS、JS。用真实数据或可运行的逻辑，别把效果画成一张图。
 - 时间依赖当前时间戳。涉及倒数、暂停和恢复时，以目标时间或累计时长计算，避免只靠定时器递减。
 - 配置的默认值和用户使用中的状态分开。若组件需要记住勾选、次数或偏好，按代码组件说明读取和保存。修改已有组件时保持原有存储键和数据格式。
 - 出稿前检查边界情况和主要交互，例如首次打开、连点、刷新、无数据、长文字、小尺寸和深浅背景。源代码写完整，不留省略号、伪代码或待实现按钮。`;
@@ -36,7 +36,8 @@
   const promptStorage = 'wyr-home-widget-prompt-v1';
   function readPrompt(mode) {
     const saved=localStorage.getItem(promptStorage+':'+mode) ?? localStorage.getItem(promptStorage);
-    return [null,previousDefaultPrompt,formerDefaultPrompt].includes(saved) ? defaultPrompt : saved;
+    const previous = defaultPrompt.replace("- 静态内容优先用当前工作区支持的组件结构。做点击编辑、待办、计数、计时、自定义动画或小游戏时，在当前对话直接交付完整的 HTML、CSS、JS。用真实数据或可运行的逻辑，别把效果画成一张图。", "- 静态内容优先用当前工作区支持的组件结构。做待办、计数、计时、自定义动画或小游戏时，在代码组件工作区写完整的 HTML、CSS、JS。用真实数据或可运行的逻辑，别把效果画成一张图。");
+    return [null,previousDefaultPrompt,formerDefaultPrompt,previous].includes(saved) ? defaultPrompt : saved;
   }
   const icons = {
     star: '<path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9L12 3Z"/>',
@@ -272,7 +273,7 @@
       padding:bounded(raw.padding,0,32,14),
       gap:bounded(raw.gap,0,24,5),
       radius:bounded(raw.radius,0,48,16),
-      opacity:bounded(raw.opacity,0,1,.65),
+      opacity:bounded(raw.opacity,0,1,0),
       background:tint(raw.background) || '#ffffff',
       color:tint(raw.color),
       blocks:raw.blocks.map(block => {
@@ -444,7 +445,8 @@
       root.append(layer);
     }
     const previous=new Map([...layer.children].map(node=>[node.dataset.widgetKey,node]));
-    for (const item of state.custom) {
+    const items = sampleId && sampleSpec && !customItem(sampleId) ? [...state.custom, {id:sampleId}] : state.custom;
+    for (const item of items) {
       const spec = item.id === sampleId ? sampleSpec : item.visible && item.spec;
       if(!spec) continue;
       const mode=root===art?'home': root.dataset.previewSingle && root.dataset.previewSingle!==item.id?'measure':'preview';
@@ -463,19 +465,20 @@
     }
     for(const node of previous.values()) node.remove();
   }
+  const interactiveId = kind => 'custom-interactive-'+kind;
   function fromHTML(kind, html) {
-    const tag = types[kind] ? 'home-widget-style' : 'home-widget';
-    const template = new RegExp(`<template\\s+id=["']${tag}["']\\s*>([\\s\\S]*?)</template\\s*>`, 'i').exec(html || '');
-    const source = template?.[1] || (/^\s*\{/.test(html || '') ? html : null);
+    const template = /<template\s+id=["'](home-widget(?:-style)?)["']\s*>([\s\S]*?)<\/template\s*>/i.exec(html || '');
+    const source = template?.[2] || (/^\s*\{/.test(html || '') ? html : null);
     if (!source) {
-      const item=customItem(kind);
-      if(item?.code && /^\s*</.test(html||'')) return codeSpec({...item.spec,name:item.name,html,css:'',js:''});
-      throw Error('没有找到可预览的组件数据，请让助手按当前工作区的格式重新生成。');
+      if (!/^\s*</.test(html || '')) throw Error('没有找到可预览的组件数据，请让助手重发完整稿。');
+      const item = customItem(types[kind] ? interactiveId(kind) : kind);
+      const name = item?.name || (types[kind] ? types[kind].name+'组件' : '新组件');
+      return codeSpec({...item?.spec,name,html,css:'',js:''});
     }
     let raw;
     try { raw = JSON.parse(source); }
     catch { throw Error('组件数据的 JSON 没有正确结束或含有格式错误，请让助手重发完整稿。'); }
-    if (!types[kind]) return customSpec(raw);
+    if (!types[kind] || template?.[1].toLowerCase()==='home-widget' || raw?.mode==='code' || typeof raw?.html==='string' || typeof raw?.js==='string' || Array.isArray(raw?.blocks)) return customSpec(raw);
     const values = sanitize(kind,raw);
     if (!Object.keys(values).length) throw Error('当前稿没有可应用的样式。');
     return values;
@@ -806,8 +809,9 @@
   let lastDesigned = 'clock';
   async function launchStudio(kind = lastDesigned) {
     if (typeof window.openHomeWidgetStudio !== 'function') throw Error('设计助手暂不可用');
-    if (types[kind]) lastDesigned = kind;
-    await window.openHomeWidgetStudio(studioContext(kind));
+    const originalKind = Object.keys(types).find(key=>interactiveId(key)===kind) || kind;
+    if (types[originalKind]) lastDesigned = originalKind;
+    await window.openHomeWidgetStudio(studioContext(originalKind));
   }
   function tileVisual() {
     const visual = element('span');
@@ -887,7 +891,7 @@
     const actions = element('div');
     actions.className = 'widget-header-actions';
     actions.append(assistant);
-    if (!kind) actions.append(action('新建小组件',newWidgetMenu,'plus'));
+    if (!kind) actions.append(action('新建小组件',newCustom,'plus'));
     header.lastChild.replaceWith(actions);
     const body = element('main');
     output = element('output');
@@ -952,26 +956,9 @@
     manager.append(box);
     box.showModal();
   }
-  function newWidgetMenu() {
-    page(manager,'新建小组件',()=>open());
-    const body=element('main');
-    body.append(row('代码组件','HTML · CSS · JS',()=>openCodeEditor()),
-      row('区块组件','',()=>newCustom().catch(error=>{output.textContent=error.message;})));
-    output=element('output');
-    output.setAttribute('role','status');
-    manager.append(body,output);
-  }
   function openCodeEditor(item) {
-    const header=page(manager,item?'编辑代码':'代码组件',()=>item?open(item.id):newWidgetMenu());
-    const assistant=action('设计助手',async()=>{
-      if(item) { await launchStudio(item.id);return; }
-      const id='custom-'+crypto.randomUUID();
-      const name=fields.name.value.trim()||'代码组件';
-      store({...state,custom:[...state.custom,{id,name,code:true,visible:false}]});
-      open(id);
-      await launchStudio(id);
-    },'design');
-    header.lastChild.replaceWith(assistant);
+    const header=page(manager,'编辑代码',()=>open(item.id));
+    header.lastChild.replaceWith(action('设计助手',()=>launchStudio(item.id),'design'));
     const body=element('main');
     body.className='widget-code-editor';
     const current=item?.spec||{};
@@ -1030,11 +1017,7 @@
       try { config=JSON.parse(fields.config.value||'{}'); } catch { throw Error('配置的 JSON 格式不正确'); }
       const spec=codeSpec({name:fields.name.value,width:Number(fields.width.value),height:Number(fields.height.value),
         html:fields.html.value,css:fields.css.value,js:fields.js.value,config});
-      const id=item?.id||'custom-'+crypto.randomUUID();
-      if(item && !item.visible) updateCustom(id,{name:spec.name,spec});
-      if(!item) store({...state,custom:[...state.custom,{id,name:spec.name,spec,visible:false,code:true}]});
-      if(!item?.visible) open(id);
-      showPreview(id,spec,null,spec.name);
+      showPreview(item.id,spec,null,spec.name);
     }));
     output=element('output');
     output.setAttribute('role','status');
@@ -1078,7 +1061,7 @@
       detailOverview(body, item.id, customVisual(item), () => showPreview(item.id, item.spec), item.visible,
         '添加到主页', visible => updateCustom(item.id, {visible}));
     }
-    if (item.code) body.append(row('编辑代码','',()=>openCodeEditor(item)));
+    if (item.spec?.mode==='code') body.append(row('编辑代码','',()=>openCodeEditor(item)));
     if (item.spec) {
       if (item.spec.blocks?.some(block=>block.type==='photo')) {
         const photo=element('input');
@@ -1413,7 +1396,9 @@
         function commit(visible) {
           try {
             const title=name.value.trim()||values.name;
-            updateCustom(kind,{name:title,spec:{...values,name:title},visible,code:values.mode==='code'||item.code});
+            const patch={name:title,spec:{...values,name:title},visible};
+            if (item) updateCustom(kind,patch);
+            else store({...state,custom:[...state.custom,{id:kind,...patch}]});
             if (manager.open) open(kind);
             note.textContent=visible?'已应用':'已保存';
             if (visible) { add.textContent='使用中'; add.disabled=true; }
@@ -1422,10 +1407,10 @@
           } catch (error) { note.textContent=error.message; }
         }
         const save=button('仅保存',()=>commit(false));
-        const add=button(item.visible?'更新主页':'添加到主页',()=>commit(true));
+        const add=button(item?.visible?'更新主页':'添加到主页',()=>commit(true));
         tools.classList.add('custom-widget-save');
         tools.append(name);
-        if (!item.visible) tools.append(save);
+        if (!item?.visible) tools.append(save);
         tools.append(add);
       } else if (!item.visible) {
         tools.append(button('添加到主页',()=>{
@@ -1470,10 +1455,10 @@
     if (arrange) expand();
   }
   const customContract = `## 区块组件
-适合日历、日期、短句、进度和本地照片。优先选少数能表达用途的区块，再逐项设置字号、对齐、间距和留白。不要用静态文字假装实时数据。若需求必须运行脚本，例如勾选待办或写小游戏，建议使用代码组件工作区。
+适合日历、日期、短句、进度和本地照片。优先选少数能表达用途的区块，再逐项设置字号、对齐、间距和留白。不要用静态文字假装实时数据。有点击编辑、输入和其他脚本需求时，在同一对话中直接交付下方的脚本格式。
 
 ## 输出格式
-回信只需中文说明和一个完整的代码块，不要输出多个版本、外层 HTML、CSS、脚本、URL、图片数据或替换标记。
+使用区块格式时，给一段简短说明和一个完整代码块。区块 JSON 只填写本节列出的字段。
 优先用 html 代码块，内部只写 <template id="home-widget">{完整 JSON}</template>。如果使用 json 代码块，只放完整 JSON 对象。务必用双引号，不加注释、尾逗号和 Markdown。
 顶层字段：name 名称（不超过 40 字），layout 为 column（竖排）或 row（横排），align 为 start、center 或 end，width 像素 80–440，padding 0–32，gap 0–24，radius 0–48，opacity 0–1，background 与 color 为 #RRGGBB，blocks 为 1–8 个区块。省略无须改变的可选字段。每个区块可设 color、size（9–48）、weight（300–800）。
 区块类型及字段：text 必填 text；clock 的 format 可选 12h；date 的 format 可选 weekday 或 year；countdown 必填 target（YYYY-MM-DD，或 ISO 日期时间）；calendar 显示本月；progress 用 value（0–100）及可选 text；divider 是分隔线；photo 只用 height（32–220），由用户在组件页选择本地照片。日期、时钟和倒数由主页实时计算，不能写成固定日期文案。新组件的位置由用户长按拖动，须留出原有主页区域，不要输出位置字段。
@@ -1481,7 +1466,7 @@
   const codeExample = {
     mode:'code', name:'轻点计数', width:170, height:112,
     html:`<section id="card"><button type="button" id="counter" aria-label="增加计数"><output id="total" aria-live="polite">0</output><canvas aria-hidden="true"></canvas></button><button type="button" id="settings" aria-label="设置">⚙</button><form hidden><label>每次增加 <input id="step" type="number" min="1" max="10" required></label><button type="button" id="save">保存</button><button type="button" id="cancel">取消</button></form></section>`,
-    css:`body{margin:0}#card{position:relative;min-height:100dvh;background:#ffffff55;border-radius:16px}button,input{font:inherit;color:inherit}button{border:0;background:none;min-height:44px}#counter{width:100%;min-height:100dvh;display:grid;place-content:center;gap:6px}output{font-size:22px;font-variant-numeric:tabular-nums}canvas{width:80px;height:5px}#settings{position:absolute;right:0;top:0;width:44px}form{position:absolute;inset:0;background:#fff;color:#252629;border-radius:inherit;padding:10px}form[hidden]{display:none}input{width:44px}`,
+    css:`body{margin:0}#card{position:relative;min-height:100dvh;background:transparent;border-radius:16px}button,input{font:inherit;color:inherit}button{border:0;background:none;min-height:44px}#counter{width:100%;min-height:100dvh;display:grid;place-content:center;gap:6px}output{font-size:22px;font-variant-numeric:tabular-nums}canvas{width:80px;height:5px}#settings{position:absolute;right:0;top:0;width:44px}form{position:absolute;inset:0;background:#fff;color:#252629;border-radius:inherit;padding:10px}form[hidden]{display:none}input{width:44px}`,
     js:`(async () => {
   const q = selector => document.querySelector(selector);
   const form = q('form');
@@ -1521,7 +1506,7 @@
 
 ## 组件如何运行
 - 脚本在组件自己的页面中运行，可使用原生 DOM、SVG、Canvas、事件、计时器和内联素材。js 字段在 HTML 准备好后执行。用原生按钮和输入框，点击或输入应立即更新组件。
-- 背景默认透明，文字可用继承的颜色和字体。根节点用盒模型、网格或弹性布局适应给定尺寸。组件内部的 CSS 可以使用 var(--widget-color) 和 var(--widget-font)。Canvas 按显示尺寸与设备像素比绘制。动画按需使用 requestAnimationFrame，空闲时避免高频重绘。
+- 背景默认透明。html、body 和组件最外层保持透明，除非用户指定底色。不要默认加入白色底、半透明白底或背景色渐变。文字可用继承的颜色和字体。根节点用盒模型、网格或弹性布局适应给定尺寸。组件内部的 CSS 可以使用 var(--widget-color) 和 var(--widget-font)。Canvas 按显示尺寸与设备像素比绘制。动画按需使用 requestAnimationFrame，空闲时避免高频重绘。
 - HTML、CSS、JS 和素材需要自包含，外链脚本、图片、字体和 fetch 请求不可用。组件无法访问宿主页、密钥或其他组件的数据，也不要用 localStorage 直接保存。导入的单个 HTML 可以自带内联样式和脚本。
 
 ## 常见实现
@@ -1543,6 +1528,14 @@ ${JSON.stringify(codeExample,null,2)}`;
     const item=type?null:customItem(kind);
     const mode=type?'builtin':item.code?'code':'blocks';
     const description=type && Object.entries(type.fields).map(([key,rule])=>key+': '+(rule==='hex'?'"#RRGGBB"':rule.join('–'))).join('，');
+    const task=type
+      ? `当前从内置组件「${type.name}」进入。只调整原有样式时，用一个 HTML 代码块写 <template id="home-widget-style">{完整 JSON}</template>，字段为 ${description}。原生时钟、歌词和键盘的功能由主页负责。用户需要点击编辑和其他脚本时，直接在本对话交付可运行的独立组件，保留当前稿的布局、文案和样式。`
+      : `当前在制作小组件「${item.name}」。保留已有稿中用户未要求更改的界面与数据。`;
+    function resolve(html) {
+      const values=fromHTML(kind,html);
+      const usesComponent=values.mode==='code' || Array.isArray(values.blocks);
+      return {key:type && usesComponent ? interactiveId(kind) : kind, values};
+    }
     return {
       id:'home-widget:'+kind,
       name:type?.name||item.name,
@@ -1550,19 +1543,16 @@ ${JSON.stringify(codeExample,null,2)}`;
       choices:type ? Object.entries(types).map(([key, item]) => ({key,name:item.name})) : [],
       selected:kind,
       select(key) { lastDesigned = key; return studioContext(key); },
-      promptName:({builtin:'内置组件提示词',code:'代码组件提示词',blocks:'区块组件提示词'})[mode],
+      promptName:({builtin:'内置组件提示词',code:'代码组件提示词',blocks:'小组件提示词'})[mode],
       prompt:()=>readPrompt(mode),
       defaultPrompt,
       writePrompt(text) { localStorage.setItem(promptStorage+':'+mode,text); },
-      instruction:type
-        ? `当前正在调整内置组件「${type.name}」。输出规范始终适用。出稿时使用一个 html 代码块，内部只写 <template id="home-widget-style">{完整 JSON}</template>，或使用一个 json 代码块只放完整对象。字段为 ${description}。参考图先转换成对应字段。时钟和歌词重点检查文字层级与对比度，键盘重点检查数字居中、圆形比例与背景透明度。保留当前稿中用户未要求调整的字段。组件的时间、播放入口和按键逻辑由主页负责。只交付支持的样式字段。`
-        : item.code
-          ? `当前在制作代码组件「${item.name}」。\n${codeContract}`
-          : `当前正在新建或修改自定义组件「${item.name}」。\n${customContract}`,
-      initialHTML:item?.code&&item.spec?JSON.stringify(item.spec,null,2):'',
-      previewHTML(html){fromHTML(kind,html);},
-      show(html){const values=fromHTML(kind,html);showPreview(kind,values,null,type?type.name+'新样式':values.name);},
-      draw(html){return stage(kind,fromHTML(kind,html));},
+      instruction:[task,'本工作区支持静态区块和脚本互动。点击编辑等互动直接交付脚本格式，无需切换入口。只交付一种格式。',customContract,codeContract].join('\n\n'),
+      initialHTML:item?.spec?JSON.stringify(item.spec,null,2):'',
+      previewHTML(html){resolve(html);},
+      previewAction(html){return types[resolve(html).key]?'存入组件仓库':'添加到主页';},
+      show(html){const {key,values}=resolve(html);showPreview(key,values,null,types[key]?types[key].name+'新样式':values.name);},
+      draw(html){const {key,values}=resolve(html);return stage(key,values);},
     };
   }
   paint(art);

@@ -25,7 +25,7 @@ SOFTWARE.
 window.installDesignStudio = function ({mail, handoff, openAppearance, refreshStyle}) {
   const dialog=document.createElement('dialog'); dialog.id='wyr-design';dialog.setAttribute('aria-label','UI 设计');
   dialog.innerHTML=`<style>
-  #wyr-design{--paper:#fff;--ink:#353735;--muted:#686d69;--line:#e7eae7;--wash:#f5f7f5;position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:0;background:var(--paper);color:var(--ink);font:13px/1.55 inherit;font-family:inherit;font-size:13px;box-sizing:border-box;-webkit-tap-highlight-color:transparent}#wyr-design[open]{display:flex;flex-direction:column} .wyr-night #wyr-design{--paper:#202320;--ink:#e7eae6;--muted:#b1b6b0;--line:#3b403a;--wash:#2b302b}#wyr-design *{box-sizing:border-box}#wyr-design [hidden]{display:none!important}#wyr-design :is(button,input,textarea){font:inherit;color:inherit;letter-spacing:0}#wyr-design button{appearance:none;background:none;border:0;cursor:pointer;min-height:40px;padding:0 10px}#wyr-design button:disabled{opacity:.45}#wyr-design :focus-visible{outline:2px solid #849486;outline-offset:-2px}#wyr-design :is(input,textarea){width:100%;background:var(--wash);border:0;border-radius:6px;padding:10px;resize:vertical}#wyr-design textarea{line-height:1.65}#wyr-design header,#wyr-design .rail,#wyr-design .foot{display:flex;align-items:center;gap:5px}#wyr-design header{padding:max(8px,env(safe-area-inset-top)) max(12px,calc((100vw - 810px)/2)) 6px;border-bottom:1px solid var(--line)}#wyr-design header b,#wyr-design header input{flex:1;min-width:0;font-size:14px}#wyr-design header input{background:transparent}#wyr-design nav{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 max(12px,calc((100vw - 800px)/2))}#wyr-design nav button{color:var(--muted);white-space:nowrap}#wyr-design nav button[aria-current=true]{color:var(--ink);box-shadow:inset 0 -2px var(--ink)}#wyr-design .body{width:min(100%,800px);align-self:center;flex:1;min-height:0;overflow:auto;padding:16px 18px;overscroll-behavior:contain}#wyr-design .body:has(iframe){width:100%;padding:0}#wyr-design iframe{width:100%;height:100%;display:block;border:0;background:white}#wyr-design .foot{width:min(100%,800px);align-self:center;padding:8px 12px max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}#wyr-design .foot textarea{resize:none;flex:1;min-width:0;max-height:18vh}#wyr-design small:not(.cover-clock-face small),#wyr-design time:not(.cover-clock-face time){font-size:11px;color:var(--muted)}#wyr-design .row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:12px 0}#wyr-design .row span{flex:1;overflow-wrap:anywhere}#wyr-design .row img{width:44px;height:44px;object-fit:cover;border-radius:6px}#wyr-design .turn{padding:12px 0;border-bottom:1px solid var(--line)}#wyr-design .turn p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}#wyr-design .empty{color:var(--muted);padding:12vh 0;text-align:center}#wyr-design .rail{flex-wrap:wrap}#wyr-design label{display:grid;gap:5px;margin:12px 0}#wyr-design .sheet{color:inherit;background:var(--paper);width:min(440px,94vw);max-height:85dvh;border:0;border-radius:12px;padding:20px;box-shadow:0 10px 50px #0002}#wyr-design .sheet::backdrop{background:#24282445}#wyr-design .sheet h3{margin:0}#wyr-design .sheet footer{display:flex;justify-content:flex-end}#wyr-design output:not(:empty){display:block;text-align:center;padding:5px;color:var(--muted)}#wyr-design .source{height:95%;font:12px/1.65 monospace}#wyr-design .photo{display:block;max-width:100%;max-height:55vh;object-fit:contain}#wyr-design .primary{background:var(--ink);color:var(--paper);border-radius:6px}#wyr-design .pending{min-height:0;padding:0 16px;font-size:11px;color:var(--muted);max-height:70px;overflow:auto}
+  #wyr-design{--paper:#fff;--ink:#353735;--muted:#686d69;--line:#e7eae7;--wash:#f5f7f5;position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:0;background:var(--paper);color:var(--ink);font:13px/1.55 inherit;font-family:inherit;font-size:13px;box-sizing:border-box;-webkit-tap-highlight-color:transparent}#wyr-design[open]{display:flex;flex-direction:column} .wyr-night #wyr-design{--paper:#202320;--ink:#e7eae6;--muted:#b1b6b0;--line:#3b403a;--wash:#2b302b}#wyr-design *{box-sizing:border-box}#wyr-design [hidden]{display:none!important}#wyr-design :is(button,input,textarea){font:inherit;color:inherit;letter-spacing:0}#wyr-design button{appearance:none;background:none;border:0;cursor:pointer;min-height:40px;padding:0 10px}#wyr-design button:disabled{opacity:.45}#wyr-design :focus-visible{outline:2px solid #849486;outline-offset:-2px}#wyr-design :is(input,textarea){width:100%;background:var(--wash);border:0;border-radius:6px;padding:10px;resize:vertical}#wyr-design textarea{line-height:1.65}#wyr-design header,#wyr-design .rail,#wyr-design .foot{display:flex;align-items:center;gap:5px}#wyr-design header{padding:max(8px,env(safe-area-inset-top)) max(12px,calc((100vw - 810px)/2)) 6px;border-bottom:1px solid var(--line)}#wyr-design header b,#wyr-design header input{flex:1;min-width:0;font-size:14px}#wyr-design header input{background:transparent}#wyr-design nav{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 max(12px,calc((100vw - 800px)/2))}#wyr-design nav button{color:var(--muted);white-space:nowrap}#wyr-design nav button[aria-current=true]{color:var(--ink);box-shadow:inset 0 -2px var(--ink)}#wyr-design .body{width:min(100%,800px);align-self:center;flex:1;min-height:0;overflow:auto;padding:16px 18px;overscroll-behavior:contain}#wyr-design .body:has(iframe){width:100%;padding:0}#wyr-design iframe{width:100%;height:100%;display:block;border:0;background:white}#wyr-design iframe.custom-widget-script{background:transparent}#wyr-design .foot{width:min(100%,800px);align-self:center;padding:8px 12px max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}#wyr-design .foot textarea{resize:none;flex:1;min-width:0;max-height:18vh}#wyr-design small:not(.cover-clock-face small),#wyr-design time:not(.cover-clock-face time){font-size:11px;color:var(--muted)}#wyr-design .row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:12px 0}#wyr-design .row span{flex:1;overflow-wrap:anywhere}#wyr-design .row img{width:44px;height:44px;object-fit:cover;border-radius:6px}#wyr-design .turn{padding:12px 0;border-bottom:1px solid var(--line)}#wyr-design .turn p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}#wyr-design .empty{color:var(--muted);padding:12vh 0;text-align:center}#wyr-design .rail{flex-wrap:wrap}#wyr-design label{display:grid;gap:5px;margin:12px 0}#wyr-design .sheet{color:inherit;background:var(--paper);width:min(440px,94vw);max-height:85dvh;border:0;border-radius:12px;padding:20px;box-shadow:0 10px 50px #0002}#wyr-design .sheet::backdrop{background:#24282445}#wyr-design .sheet h3{margin:0}#wyr-design .sheet footer{display:flex;justify-content:flex-end}#wyr-design output:not(:empty){display:block;text-align:center;padding:5px;color:var(--muted)}#wyr-design .source{height:95%;font:12px/1.65 monospace}#wyr-design .photo{display:block;max-width:100%;max-height:55vh;object-fit:contain}#wyr-design .primary{background:var(--ink);color:var(--paper);border-radius:6px}#wyr-design .pending{min-height:0;padding:0 16px;font-size:11px;color:var(--muted);max-height:70px;overflow:auto}
   </style><header><button data-a="back" aria-label="返回">‹</button><b>UI 设计</b><input hidden data-f="name" aria-label="设计名称" maxlength="80"><button data-a="settings">接口</button><button data-a="new">＋ 新设计</button><button data-a="sendMail" hidden>交稿</button></header><nav></nav><main class="body"></main><div class="pending"></div><output role="status"></output><div class="foot" hidden><button data-a="attach" aria-label="添加参考文件" title="添加参考文件"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button><textarea rows="1" data-f="draft" aria-label="设计要求"></textarea><button class="primary" data-a="generate" aria-label="发送" title="发送"></button></div><input type="file" multiple hidden data-f="files"><dialog class="sheet" aria-label="设计接口设置"><h3>设计接口</h3><div data-f="presets" class="rail"></div><label>预设名称<input data-f="preset" placeholder="我的接口"></label><label>接口地址<input type="url" data-f="url" placeholder="https://…/v1"></label><label>API 密钥<input type="password" data-f="key" autocomplete="off"></label><label>模型<input data-f="model"></label><button data-a="models">获取模型</button><div data-f="models" class="rail"></div><details><summary>提示词与风格</summary><label>系统提示词<textarea data-f="system"></textarea></label><label>风格要求<textarea data-f="style"></textarea></label><button data-a="styleFile">导入 TXT</button><input type="file" data-f="styleFile" accept=".txt" hidden></details><small>对话和选用的参考文件将发往以上地址。密钥仅保存在此浏览器。</small><output data-f="settingMsg"></output><footer><button data-a="dismiss">取消</button><button data-a="configSave">保存</button></footer></dialog>`;
   dialog.querySelector('style').append(`
   #wyr-design{--ink:#34383f;--muted:#626974;--line:#eff1f5;--wash:#fcfdff;--surface:#fff;--bubble:#fafbfd;--focus:#727e90;line-height:1.55}
@@ -94,7 +94,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   const $=s=>dialog.querySelector(s),a=n=>$('[data-a="'+n+'"]'),f=n=>$('[data-f="'+n+'"]'),body=$('.body'),sheet=$('.sheet'),nav=$('nav'),foot=$('.foot'),status=t=>{dialog.querySelector(':scope>output').textContent=t||''};
   dialog.querySelector('style').append(`#wyr-design .work-row{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}#wyr-design .work-row .row{flex:1;min-width:0;border:0}#wyr-design .work-row .icon-action,#wyr-design .delete-confirm .icon-action{flex:none;width:44px;height:44px}#wyr-design .work-row time{flex:none;white-space:nowrap}#wyr-design .delete-confirm{margin:auto;border-radius:12px;padding:16px 18px 10px}#wyr-design .delete-confirm::before{display:none}#wyr-design .delete-confirm p{margin:0;overflow-wrap:anywhere}#wyr-design .delete-confirm footer{display:flex;justify-content:flex-end;gap:6px;border:0;margin:6px 0 0;padding:0}#wyr-design .delete-confirm output{display:block;color:var(--muted)}`);
   const id=()=>crypto.randomUUID(),node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e},button=(text,fn)=>{const b=node('button',text);b.onclick=guard(fn);return b};
-  const glyph={info:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>',restore:'<path d="M3 12h12a6 6 0 0 0 0-12" transform="translate(0 5)"/><path d="m8 12-5 5 5 5"/>',close:'<path d="m18 6-12 12M6 6l12 12"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>'};
+  const glyph={edit:'<path d="m14 6 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/>',retry:'<path d="M4 11a8 8 0 1 1 2 6.3M4 5v6h6"/>',send:'<path d="M12 20V4m-6 6 6-6 6 6"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>',restore:'<path d="M3 12h12a6 6 0 0 0 0-12" transform="translate(0 5)"/><path d="m8 12-5 5 5 5"/>',close:'<path d="m18 6-12 12M6 6l12 12"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>'};
   function iconAction(label,shape,action){const b=button('',action);b.className='icon-action';b.title=label;b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+glyph[shape]+'</svg>';return b}
   function errorDetails(text){const box=node('dialog',null,'sheet error-detail');box.setAttribute('aria-label','错误详情');const footer=node('footer');footer.append(iconAction('关闭详情','close',()=>box.close()));box.append(node('h3','错误详情'),node('p',text,'details-msg'),footer);dialog.append(box);box.onclose=()=>box.remove();box.showModal()}
   function errorHint(out,text){out.replaceChildren(iconAction('查看错误详情','info',()=>errorDetails(text)))}
@@ -280,13 +280,13 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       widgetPicker.append(pick);
     }
   }
-  function render(){clean();body.previewSource=tab==='预览'?ws.html:null;header.insertBefore(nav,more);const title=$('header b');title.textContent=widget?.custom?widget.name:widget?'设计助手':'UI 设计';title.hidden=!widget;f('name').hidden=!!widget;renderWidgetPicker();a('new').hidden=true;a('sendMail').hidden=!!widget;foot.hidden=tab!=='对话';const panes=widget?['对话','预览','素材']:['对话','预览','源码','素材','预览收藏'];for(const t of panes){const b=button(t,()=>{if(t==='预览收藏')return gallery();tab=t;render()});b.setAttribute('aria-current',String(t===tab));if(t==='对话'||t==='预览')nav.append(b);else{b.dataset.viewTool=t;tools.append(b)}}if(tab==='预览'&&ws.html){const full=button('全屏预览',()=>reading(true));full.dataset.viewTool='全屏';tools.append(full)}sendIcon(!!run);if(tab==='对话'){for(const m of ws.messages){const row=node('article',null,'turn');row.dataset.role=m.role;displayTurn(row,m);if(m.version){const b=button('预览此稿',()=>version(m.version));b.className='preview-link';row.append(b)}if(m.failed){const actions=node('div',null,'error-actions');actions.append(iconAction('查看错误详情','info',()=>errorDetails(m.failed)),iconAction('放回输入栏','restore',()=>{if(ws.draft.trim()){status('请先处理输入栏中的文字');return}ws.draft=m.text;f('draft').value=m.text;ws.files.forEach(x=>x.ai=m.files.includes(x.id));save();render();f('draft').focus()}));row.append(actions)}body.append(row)}if(run)body.append(node('p',liveText||'正在连接…','typing'));if(!ws.messages.length)body.append(node('p',widget?.custom?'描述组件要显示什么、怎么操作':widget?'描述想要的组件样式':'从一个界面想法开始','empty'));$('.pending').textContent=ws.files.filter(x=>x.ai).map(x=>x.name).join(' · ');body.scrollTop=body.scrollHeight}
+  function render(){clean();body.previewSource=tab==='预览'?ws.html:null;header.insertBefore(nav,more);const title=$('header b');title.textContent=widget?.custom?widget.name:widget?'设计助手':'UI 设计';title.hidden=!widget;f('name').hidden=!!widget;renderWidgetPicker();a('new').hidden=true;a('sendMail').hidden=!!widget;foot.hidden=tab!=='对话';const panes=widget?['对话','预览','素材']:['对话','预览','源码','素材','预览收藏'];for(const t of panes){const b=button(t,()=>{if(t==='预览收藏')return gallery();tab=t;render()});b.setAttribute('aria-current',String(t===tab));if(t==='对话'||t==='预览')nav.append(b);else{b.dataset.viewTool=t;tools.append(b)}}if(tab==='预览'&&ws.html){const full=button('全屏预览',()=>reading(true));full.dataset.viewTool='全屏';tools.append(full)}sendIcon(!!run);if(tab==='对话'){for(const m of ws.messages){const row=node('article',null,'turn');row.dataset.role=m.role;displayTurn(row,m);if(m.version){const b=button('预览此稿',()=>version(m.version));b.className='preview-link';row.append(b)}if(m.failed){const actions=node('div',null,'error-actions');actions.append(iconAction('查看错误详情','info',()=>errorDetails(m.failed)),iconAction('放回输入栏','restore',()=>{if(ws.draft.trim()){status('请先处理输入栏中的文字');return}ws.draft=m.text;f('draft').value=m.text;ws.files.forEach(x=>x.ai=m.files.includes(x.id));save();render();f('draft').focus()}));row.append(actions)}addTurnAction(row,m);body.append(row)}if(run)body.append(node('p',liveText||'正在连接…','typing'));if(!ws.messages.length)body.append(node('p',widget?.custom?'描述组件要显示什么、怎么操作':widget?'描述想要的组件样式':'从一个界面想法开始','empty'));$('.pending').textContent=ws.files.filter(x=>x.ai).map(x=>x.name).join(' · ');body.scrollTop=body.scrollHeight}
     if(tab==='预览'&&widget&&ws.html){
       const stage = widget.draw(ws.html);
       widgetResize = new ResizeObserver(stage.alignWidgets);
       widgetResize.observe(stage);
       stage.toggleWidgetFullscreen=()=>reading(!dialog.classList.contains('reading'));
-      const saveToLibrary = button(widget.custom?'添加到主页':'存入组件仓库',guard(()=>widget.show(ws.html)));
+      const saveToLibrary = button(widget.previewAction(ws.html),guard(()=>widget.show(ws.html)));
       saveToLibrary.className='widget-save-preview';
       body.append(stage,saveToLibrary);
       return;
@@ -340,7 +340,136 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     if(/event-stream/i.test(res.headers.get('content-type')||'')){const reader=res.body.getReader(),dec=new TextDecoder();let buffer='';function line(s){if(!s.startsWith('data:'))return;const d=s.slice(5).trim();if(d==='[DONE]'){done=true;return}if(d)accept(JSON.parse(d),true)}while(!done){const r=await reader.read();if(r.value?.byteLength)onActivity();buffer+=dec.decode(r.value,{stream:!r.done});const rows=buffer.split('\n');buffer=rows.pop();rows.forEach(line);if(r.done){line(buffer);break}}if(!done&&!reason)throw Error('回复传输中断，已保留当前稿')}
     else{let j;try{j=await res.json()}catch{throw Error('接口未返回预期的对话数据，请检查地址')}accept(j,false)}if(reason==='length'||reason==='max_tokens')throw Error('模型达到输出长度上限，当前稿未被覆盖。可将本次修改拆小。');if(reason==='content_filter')throw Error('回复被服务端过滤，当前稿未被覆盖');return out}
 
-  a('generate').onclick=guard(async()=>{if(run){run.abort();return}if(!cfg.url||!cfg.model){settings();return}const text=ws.draft.trim(),chosen=ws.files.filter(x=>x.ai);if(!text&&!chosen.length)return;const controller=run=new AbortController(),w=ws;const m={role:'user',text,files:chosen.map(x=>x.id),fileNames:chosen.map(x=>x.name),label:[text,...chosen.map(x=>x.name)].filter(Boolean).join('\n')};const history=w.messages.filter(x=>!x.failed&&x.state!=='waiting'),currentHTML=w.html,config={...cfg};liveText='';m.state='waiting';w.messages.push(m);chosen.forEach(x=>x.ai=false);w.draft='';f('draft').value='';render();a('sendMail').disabled=true;let expired='',phase='等待接口响应',timeout;const arm=()=>{clearTimeout(timeout);timeout=setTimeout(()=>{expired=phase;controller.abort()},180000)};try{await save();const system=widget ? [widget.prompt(),widget.instruction].filter(Boolean).join('\n\n') : [config.system||baseSystem,config.style,noteFormat].filter(Boolean).join('\n\n');const messages=[{role:'system',content:system}];for(const prev of history)messages.push({role:prev.role,content:prev.role==='assistant'&&prev.version?(prev.label||'已生成设计稿'):await content(prev)});if(currentHTML)messages.push({role:'user',content:(widget?'当前可用的完整小组件稿，请据此修改：\n':'当前正在编辑的完整界面稿：\n')+currentHTML});messages.push({role:'user',content:await content(m)});arm();const res=await request(config,'chat/completions',{method:'POST',body:JSON.stringify({model:config.model,messages,stream:true}),signal:controller.signal});phase='等待回复数据';arm();const raw=await answer(res,()=>{phase='等待后续回复';arm()},live);clearTimeout(timeout);if(typeof raw!=='string'||!raw.trim())throw Error('接口没有返回文字');const {html,label}=designReply(raw);if(html&&widget)widget.previewHTML(html);const n=html?setVersion(html):0;m.state='sent';w.messages.push({role:'assistant',text:raw,label:label||(n?'第 '+n+' 稿':raw),version:n});await save()}catch(e){m.state='failed';m.failed=expired?expired+'超时：连续 3 分钟没有收到新数据。当前稿已保留，未自动重试。':controller.signal.aborted?'回复已停止':(e.message||'未收到回复');await save()}finally{clearTimeout(timeout);run=null;sendIcon(false);a('sendMail').disabled=false;if(tab==='对话')render()}});
+  function priorUser(index) {
+    for(let i=index-1;i>=0;i--) if(ws.messages[i].role==='user') return i;
+    return -1;
+  }
+  function addTurnAction(row,message) {
+    if(message.state==='waiting') return;
+    const index=ws.messages.indexOf(message);
+    const userMessage=message.role==='user';
+    const userIndex=userMessage ? index : message.replyTo ?? priorUser(index);
+    if(ws.messages[userIndex]?.role!=='user') return;
+    const control=userMessage
+      ? iconAction('编辑并重新发送','edit',()=>editMessage(index))
+      : iconAction('重新回复','retry',()=>generate({source:userIndex,retry:true}));
+    control.disabled=!!run;
+    const content=node('div',null,'turn-content');
+    content.append(...row.childNodes);
+    row.append(content,control);
+    control.classList.add('turn-action');
+  }
+  function editMessage(index) {
+    if(run) return;
+    const message=ws.messages[index];
+    const box=node('dialog',null,'sheet message-edit');
+    box.setAttribute('aria-label','编辑并重新发送');
+    const field=node('textarea');
+    field.setAttribute('aria-label','编辑消息');
+    field.value=message.text||'';
+    field.rows=4;
+    const footer=node('footer');
+    const send=iconAction('重新发送','send',async()=>{
+      const text=field.value.trim();
+      if(!text&&!message.files?.length) { field.focus(); return; }
+      if(run) return;
+      box.close();
+      await generate({source:index,text});
+    });
+    footer.append(iconAction('取消编辑','close',()=>box.close()),send);
+    box.append(field,footer);
+    dialog.append(box);
+    box.addEventListener('close',()=>box.remove(),{once:true});
+    box.showModal();
+    field.focus();
+    field.setSelectionRange(field.value.length,field.value.length);
+  }
+  function versionBefore(work, source) {
+    const version=work.messages.slice(0,source).findLast(m=>m.role==='assistant'&&m.version)?.version;
+    return work.versions.find(v=>v.no===version)?.html||'';
+  }
+  async function generate({source=null,text,retry=false}={}) {
+    if(run||!ws) return;
+    if(!cfg.url||!cfg.model) { settings(); return; }
+    const work=ws, context=widget, config={...cfg};
+    const existing=source===null ? null : work.messages[source];
+    const origin=existing?.revises ?? source;
+    const chosen=existing ? [] : work.files.filter(file=>file.ai);
+    const prompt=existing ? text??existing.text : work.draft.trim();
+    const files=existing ? [...(existing.files||[])] : chosen.map(file=>file.id);
+    if(!prompt&&!files.length) return;
+    const fileNames=existing ? [...(existing.fileNames||[])] : chosen.map(file=>file.name);
+    const draft=existing ? existing.baseDraft ?? (existing.baseVersion!==undefined
+      ? work.versions.find(v=>v.no===existing.baseVersion)?.html||''
+      : versionBefore(work,origin)) : work.html;
+    const baseVersion=existing?.baseVersion ?? (draft ? work.versions.findLast(v=>v.html===draft)?.no : 0);
+    const message={role:'user',text:prompt,files,fileNames,label:[prompt,...fileNames].filter(Boolean).join('\n'),state:'waiting'};
+    if(existing) message.revises=origin;
+    if(baseVersion!==undefined) message.baseVersion=baseVersion;
+    else if(draft) message.baseDraft=draft;
+    const history=work.messages.slice(0,origin??work.messages.length).filter(m=>!m.failed&&m.state!=='waiting');
+    const controller=run=new AbortController();
+    const userIndex=retry ? source : work.messages.push(message)-1;
+    if(!existing) {
+      chosen.forEach(file=>file.ai=false);
+      work.draft='';
+      f('draft').value='';
+    }
+    liveText='';
+    render();
+    a('sendMail').disabled=true;
+    let expired='',phase='等待接口响应',timeout,retryError='';
+    const arm=()=>{
+      clearTimeout(timeout);
+      timeout=setTimeout(()=>{expired=phase;controller.abort()},180000);
+    };
+    try {
+      if(!retry) await save();
+      const system=context ? [context.prompt(),context.instruction].filter(Boolean).join('\n\n')
+        : [config.system||baseSystem,config.style,noteFormat].filter(Boolean).join('\n\n');
+      const messages=[{role:'system',content:system}];
+      for(const prev of history) {
+        messages.push({role:prev.role,content:prev.role==='assistant'&&prev.version ? (prev.label||'已生成设计稿') : await content(prev)});
+      }
+      if(draft) messages.push({role:'user',content:(context?'当前可用的完整小组件稿，请据此修改：\n':'当前正在编辑的完整界面稿：\n')+draft});
+      messages.push({role:'user',content:await content(message)});
+      arm();
+      const res=await request(config,'chat/completions',{method:'POST',body:JSON.stringify({model:config.model,messages,stream:true}),signal:controller.signal});
+      phase='等待回复数据';
+      arm();
+      const raw=await answer(res,()=>{phase='等待后续回复';arm()},live);
+      clearTimeout(timeout);
+      if(typeof raw!=='string'||!raw.trim()) throw Error('接口没有返回文字');
+      const {html,label}=designReply(raw);
+      if(html&&context) context.previewHTML(html);
+      const version=html?setVersion(html):0;
+      message.state='sent';
+      work.messages.push({role:'assistant',text:raw,label:label||(version?'第 '+version+' 稿':raw),version,replyTo:userIndex});
+      await save();
+    } catch(error) {
+      const failure=expired ? expired+'超时：连续 3 分钟没有收到新数据。当前稿已保留，未自动重试。'
+        : controller.signal.aborted ? '回复已停止' : error.message||'未收到回复';
+      if(retry) retryError=failure;
+      else { message.state='failed';message.failed=failure;await save(); }
+    } finally {
+      clearTimeout(timeout);
+      run=null;
+      sendIcon(false);
+      a('sendMail').disabled=false;
+      if(tab==='对话') render();
+      if(retryError) errorHint(dialog.querySelector(':scope>output'),retryError);
+    }
+  }
+  a('generate').onclick=guard(()=>run?run.abort():generate());
+  dialog.querySelector('style').append(
+    '#wyr-design .body .turn:has(>.turn-action){display:flex;align-items:flex-start;max-width:calc(82% + 37px)}' +
+    '#wyr-design .turn-content{min-width:0;max-width:100%}' +
+    '#wyr-design .turn>.turn-action{flex:none;width:44px;height:36px;min-height:36px;margin-block-start:-6px;color:var(--muted)}' +
+    '#wyr-design .turn[data-role=user]>.turn-action{order:-1}' +
+    '#wyr-design .turn>.turn-action svg{width:13px;height:13px}' +
+    '#wyr-design .message-edit textarea{display:block;padding:0;min-height:96px;background:transparent}' +
+    '#wyr-design .message-edit footer{justify-content:flex-end}'
+  );
   dialog.querySelector('style').append(`
     #wyr-design .handoff[open]{display:flex;flex-direction:column;overflow:hidden;background:var(--paper);color:var(--ink);padding:18px 22px;max-height:82dvh}
     #wyr-design .handoff::before{display:none}
