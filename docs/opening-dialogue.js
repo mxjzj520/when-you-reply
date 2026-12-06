@@ -25,7 +25,6 @@
     widgets:'<rect x="4" y="4" width="6" height="6" rx="1.2"/><rect x="14" y="4" width="6" height="6" rx="1.2"/><rect x="4" y="14" width="6" height="6" rx="1.2"/><path d="M17 14v6m-3-3h6"/>',
     sliders:'<path d="M4 7h7m4 0h5M4 12h2m4 0h10M4 17h10m4 0h2M11 5v4M6 10v4m8 1v4"/>',
     image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3 17 5-4 3 2 4-5 6 6"/>',
-    skip:'<path d="m5 6 8 6-8 6Zm13 0v12"/>',
   };
   const make = (tag, className='', text='') => {
     const node = document.createElement(tag);
@@ -458,6 +457,7 @@
     const screen = make('div','opening-player-scene');
     const background = make('div','opening-player-background');
     const copy = make('div','opening-player-copy');
+    copy.style.color = getComputedStyle(cover).getPropertyValue('--text').trim() || '#2c2c2c';
     const text = make('p');
     copy.append(text);
     const safe = make('div','opening-safe-area');
@@ -635,18 +635,16 @@
   }
   function homeBackground() {
     const css = getComputedStyle(wallpaper);
-    return {image:css.backgroundImage,filter:css.filter,position:css.backgroundPosition};
+    return {image:css.backgroundImage,position:css.backgroundPosition};
   }
   function useBackground(node, image, state) {
     if (image) {
       node.style.backgroundImage=`url(${image.url})`;
-      node.style.filter='none';
       node.style.backgroundPosition='center';
       return;
     }
     const home = homeBackground();
     node.style.backgroundImage=home.image;
-    node.style.filter=home.filter;
     node.style.backgroundPosition=home.position;
     if (home.image==='none') {
       state.backgroundObserver = new MutationObserver(()=>{
@@ -677,7 +675,8 @@
       if (playback!==state || state.index!==index || state.finishing) return;
       useBackground(background,loaded,state);
       state.content.replaceChildren(screen);
-      if (!reduceMotion.matches) screen.animate([{opacity:.22},{opacity:1}],{duration:240,easing:'ease-out'});
+      if (!player.open) player.showModal();
+      if (state.startup) root.removeAttribute('data-opening-pending');
       const duration = animatedText(scene,text,state)+range(scene.hold,.5,20,1.6)*1000;
       state.stopObserving = observe();
       state.timer=setTimeout(()=>advance(state),duration);
@@ -726,20 +725,18 @@
     player.animate([{opacity:1},{opacity:0}],{duration:220,easing:'ease-out'}).finished.then(close,close);
   }
   function play(plan,startup) {
-    if (!plan.scenes.length || player.open) return;
+    if (!plan.scenes.length || playback) return;
     const content = make('div','opening-player-content');
+    content.tabIndex=-1;
+    content.autofocus=true;
     const state = {plan,content,startup,index:0,images:new Map(),finishing:false};
-    const skip = button(startup?'跳过开屏':'退出预览',()=>finish(state,true),startup?'skip':'remove');
-    skip.classList.add('opening-player-skip');
     const advanceButton = button('下一幕',()=>advance(state));
     advanceButton.className='opening-player-next';
     advanceButton.textContent='';
     advanceButton.setAttribute('aria-label','下一幕');
-    advanceButton.tabIndex=-1;
     player.style.setProperty('--opening-font',getComputedStyle(cover).fontFamily);
-    player.replaceChildren(content,advanceButton,skip);
+    player.replaceChildren(content,advanceButton);
     playback=state;
-    player.showModal();
     showScene(state,0);
   }
   player.addEventListener('cancel',event=>{
@@ -751,9 +748,16 @@
   });
   player.addEventListener('close',()=>{ if (playback && !player.open) cleanup(playback); });
   const enabled = activeId();
-  if (enabled) access('get',enabled).then(plan=>{
-    if (root.hasAttribute('data-opening-pending') && plan?.scenes?.length) play(plan,true);
-    else if (!plan) setActive(null);
-  }).catch(()=>{}).finally(()=>root.removeAttribute('data-opening-pending'));
-  else root.removeAttribute('data-opening-pending');
+  if (enabled && root.hasAttribute('data-opening-pending')) {
+    const themeReady = Promise.race([
+      window.wyrOpeningReady,
+      new Promise(resolve=>setTimeout(resolve,1300)),
+    ]);
+    Promise.all([access('get',enabled),themeReady]).then(([plan])=>{
+      if (!plan?.scenes?.length) { setActive(null); return; }
+      if (root.hasAttribute('data-opening-pending')) play(plan,true);
+    }).catch(()=>{}).finally(()=>{
+      if (!playback?.startup) root.removeAttribute('data-opening-pending');
+    });
+  } else root.removeAttribute('data-opening-pending');
 })();
