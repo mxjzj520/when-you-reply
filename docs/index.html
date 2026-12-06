@@ -458,7 +458,8 @@ html.wyr-music-open,html.wyr-music-open body{background:#f3f4f6}
 html.wyr-night.wyr-music-open,html.wyr-night.wyr-music-open body{background:#1c1d20}
 .wyr-full-deck{position:fixed;inset:0;z-index:2147483646;width:100%;height:100%;height:100dvh;padding:0;border:0;background:#f3f4f6}
 .wyr-night .wyr-full-deck{background:#1c1d20}
-</style></head><body>
+</style><link rel="stylesheet" href="./home-widgets.css">
+</head><body>
 <div id="custom-1787662108853" class="letter-widget">
   <div class="pages-wrap">
     <div class="page page-bg active immersive">
@@ -1317,7 +1318,7 @@ function stepIdle(){center=(center+1)%phrases.length;const top=idleLines.shift()
 function scheduleIdle(){clearTimeout(idleTimer);if(document.hidden||!coverVisible||phrases.length<2)return;idleTimer=setTimeout(()=>{if(!idleText.hidden)stepIdle();scheduleIdle()},4200)}
 new IntersectionObserver(([entry])=>{coverVisible=entry.isIntersecting;scheduleIdle()}).observe(idleArt);
 document.addEventListener('visibilitychange',scheduleIdle);
-function positionIdle(){const a=idleArt.getBoundingClientRect(),face=idleFace.getBoundingClientRect(),keys=idleKeys.getBoundingClientRect();if(!a.height||!keys.height)return;const beside=keys.left>face.right-2,lo=face.bottom-a.top+5,hi=(beside?a.height*.93:keys.top-a.top)-5;idleText.style.left=(beside?'25%':'50%');idleText.style.width=(beside?'46%':'90%');idleText.style.top=(lo+hi)/2+'px';idleText.hidden=hi-lo<idleText.offsetHeight||hi<=lo;}
+function positionIdle(){const a=idleArt.getBoundingClientRect(),face=idleFace.getBoundingClientRect(),keys=idleKeys.getBoundingClientRect();if(!a.height||!keys.height)return;const faceRight=face.right-(Number(idleFace.dataset.widgetShiftX)||0)*a.width,faceBottom=face.bottom-(Number(idleFace.dataset.widgetShiftY)||0)*a.height,keysLeft=keys.left-(Number(idleKeys.dataset.widgetShiftX)||0)*a.width,keysTop=keys.top-(Number(idleKeys.dataset.widgetShiftY)||0)*a.height;const beside=keysLeft>faceRight-2,lo=faceBottom-a.top+5,hi=(beside?a.height*.93:keysTop-a.top)-5;idleText.style.left=(beside?'25%':'50%');idleText.style.width=(beside?'46%':'90%');idleText.style.top=(lo+hi)/2+'px';idleText.hidden=hi-lo<idleText.offsetHeight||hi<=lo;}
 function renderIdle(v){const next=v.map(s=>s.trim()).filter(Boolean);if(JSON.stringify(next)!==JSON.stringify(phrases)){phrases=next;center=next.length>=3?1:0;drawIdle();scheduleIdle()}idleText.hidden=false;positionIdle()}
 const idleLayout=new ResizeObserver(()=>{idleText.hidden=false;positionIdle()});[idleFace,idleKeys,idleArt].forEach(el=>idleLayout.observe(el));
 renderIdle(cleanIdle(L(K.theme,{}).idleLines));
@@ -1670,7 +1671,13 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
       if(!n.receipt&&!n.pending){const label=document.createElement('label'),c=document.createElement('input');label.className='fb-select';c.type='checkbox';c.checked=selected.has(n.id);c.setAttribute('aria-label','选择便签：'+n.text.slice(0,20));c.onchange=()=>{c.checked?selected.add(n.id):selected.delete(n.id);buttons()};label.append(c);row.append(label)}rows.set(n.id,{n,row,meta});if(!split||archived(n)===inHistory)frag.append(row)});box.replaceChildren(frag);buttons()}
   command('history').onclick=()=>{inHistory=true;list()};command('follow').onclick=()=>{if(!archived(editing))return;const source=editing;inHistory=false;edit({id:crypto.randomUUID(),time:Date.now(),text:source.text,parentReceipt:source.receipt})};
   function list(){show('list');editing=null;renderNotes()}
-  command('open-design').onclick=async()=>{try{if(!window.installDesignStudio)throw Error('工作区尚未载入，请重新打开页面');const launch=window.installDesignStudio({mail:d,openAppearance:()=>command('appearance').click(),refreshStyle:()=>paintStyle(readStyle()),handoff:async({title,note,files})=>{const n={id:crypto.randomUUID(),time:Date.now(),text:'UI 设计 · '+(title||'未命名设计')+(note?'\n\n'+note:''),files:[]};try{for(const file of files){if(file.size>25*1024*1024)throw Error('每份附件最多 25 MB');const id=crypto.randomUUID();await attachmentStore(id,'put',file);n.files.push({id,name:file.name,size:file.size})}store(n)}catch(e){for(const f of n.files)await attachmentStore(f.id,'delete').catch(()=>{});throw e}edit(n)}});command('open-design').onclick=launch;await launch()}catch(e){msg(e.message)}};
+  let launchStudio;
+  function getStudio(){
+    if(!window.installDesignStudio) throw Error('工作区尚未载入，请重新打开页面');
+    return launchStudio ||= window.installDesignStudio({mail:d,openAppearance:()=>command('appearance').click(),refreshStyle:()=>paintStyle(readStyle()),handoff:async({title,note,files})=>{const n={id:crypto.randomUUID(),time:Date.now(),text:'UI 设计 · '+(title||'未命名设计')+(note?'\n\n'+note:''),files:[]};try{for(const file of files){if(file.size>25*1024*1024)throw Error('每份附件最多 25 MB');const id=crypto.randomUUID();await attachmentStore(id,'put',file);n.files.push({id,name:file.name,size:file.size})}store(n)}catch(e){for(const f of n.files)await attachmentStore(f.id,'delete').catch(()=>{});throw e}edit(n)}});
+  }
+  window.openHomeWidgetStudio=context=>getStudio()(context);
+  command('open-design').onclick=async()=>{try{await getStudio()()}catch(e){msg(e.message)}};
   function paintIssue(n){
     const toggle=command('issue-state'), reopening=archived(n);
     toggle.hidden=!(Number.isSafeInteger(n.receipt)&&n.receipt>0);
@@ -1749,4 +1756,5 @@ openDB().then(function(){return migrateData()}).then(function(){return loadCache
  const header=dialog.querySelector('header'),actions=dialog.querySelector('footer'),back=actions.querySelector('.btn-s'),saveBtn=actions.querySelector('.btn-p');header.className='prompt-head';const pageTitle=document.createElement('span');pageTitle.textContent='提示词';icons('[data-cmd=close] svg',back);back.setAttribute('aria-label','取消并返回');back.title='取消并返回';header.replaceChildren(back,pageTitle,saveBtn);actions.hidden=true;
  const preset=panel.querySelector('.preset-section'),fold=document.createElement('details'),summary=document.createElement('summary');summary.textContent='提示词预设';fold.className='prompt-preset-group';panel.querySelector('.world-rows').closest('.cf').after(fold);fold.append(summary,preset);saveBtn.className='prompt-save';saveBtn.title='保存';saveBtn.setAttribute('aria-label','保存');saveBtn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>';back.className='prompt-back';style.textContent+=`#custom-1787662108853 .prompt-head svg,#custom-1787662108853 .cover-tools-panel button.bar-icon svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}#custom-1787662108853 .trial-prompts :is(.prompt-save,.prompt-back){display:grid;place-items:center;opacity:1;color:#454a45!important;background:none!important;border:0!important;box-shadow:none!important}#custom-1787662108853 .prompt-preset-group{margin:12px 0 22px;border-block:1px solid #edefeb}#custom-1787662108853 .prompt-preset-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:46px;font:13px system-ui;color:#414640}#custom-1787662108853 .prompt-preset-group>summary::-webkit-details-marker{display:none}#custom-1787662108853 .prompt-preset-group>summary::after{content:'';width:5px;height:5px;border:solid #787d76;border-width:0 1px 1px 0;transform:rotate(45deg);margin-right:4px}#custom-1787662108853 .prompt-preset-group[open]>summary::after{transform:rotate(225deg)}#custom-1787662108853 .trial-prompts .upload-row>.btn-s{background:none!important;border:0!important;border-radius:0!important;padding-inline:0;margin-right:12px;color:#5b625b;box-shadow:none!important}#custom-1787662108853 .trial-prompts textarea{resize:none}`;
 })();
-</script></body></html>
+</script><script src="./home-widgets.js"></script>
+</body></html>
