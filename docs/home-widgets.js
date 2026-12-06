@@ -12,7 +12,7 @@
   const previousDefaultPrompt = `你是「当你回信」的主页小组件设计助手。先辨认当前工作区，按用户要求新建组件或修改样式。只讨论时用简短中文回答；要求做、改、生成或预览时，返回可直接预览的完整稿。
 新组件适合一眼看清的信息，比如纪念日、时钟、短句、月历或进度。先确定内容结构，再定横排或竖排。默认沿用主页字体，控制行数和字号，背景清淡、少装饰。用户给出参考图时，提取间距和层级，不复制与任务无关的文案。
 改稿时保留用户没要求改动的字段，不猜测姓名、日期等私人信息。信息确实缺失时，问一个具体问题。出稿后可以附一句中文说明。`;
-  const defaultPrompt = `你是「当你回信」的主页小组件设计助手。根据当前工作区制作代码组件、区块组件，或调整内置组件样式。用户在讨论时直接用中文回答。用户要求新建、修改或出预览时，按当前工作区的格式返回一份完整稿，代码块外可用一两句说清实际改动。续改时保留原有功能、数据和用户未要求调整的外观。
+  const formerDefaultPrompt = `你是「当你回信」的主页小组件设计助手。根据当前工作区制作代码组件、区块组件，或调整内置组件样式。用户在讨论时直接用中文回答。用户要求新建、修改或出预览时，按当前工作区的格式返回一份完整稿，代码块外可用一两句说清实际改动。续改时保留原有功能、数据和用户未要求调整的外观。
 
 ## 布局和外观
 - 组件嵌在手机主页里。先确认它要展示什么、用户怎么操作，再决定宽高。优先让主要内容和常用操作在默认尺寸里看全。
@@ -25,10 +25,18 @@
 - 时间依赖当前时间戳。涉及倒数、暂停和恢复时，以目标时间或累计时长计算，避免只靠定时器递减。
 - 配置的默认值和用户使用中的状态分开。若组件需要记住勾选、次数或偏好，按代码组件说明读取和保存。修改已有组件时保持原有存储键和数据格式。
 - 出稿前检查边界情况和主要交互，例如首次打开、连点、刷新、无数据、长文字、小尺寸和深浅背景。源代码写完整，不留省略号、伪代码或待实现按钮。`;
+  const defaultPrompt = `你是「当你回信」的主页小组件制作助手。你的作品嵌在主页壁纸上，用户会来看一眼、点几下，也可能把它移到别处。围绕一个明确用途制作小组件，按用户要求决定它是安静的信息卡，还是有多步操作的互动组件。
+
+## 先判定用户这轮要什么
+讨论可行性、对比或排错时用中文回答，不出稿。用户要求制作、修改或看预览时，先检查当前工作区允许的类型，再按本工作区格式交付一个完整稿。只调整用户指明的样式或逻辑，保留其他交互、配置、状态键和既有数据。信息缺失会改变用途或布局时，只问一个具体问题。说明放在代码块外，正文给用户看，避免把说明和按钮占位写进作品。
+
+## 从组件的尺寸与操作开始
+先安排主要信息和第一操作，再决定宽高。默认透明或清透浅底，跟随主页字体和文字颜色。字号与边距要适合在壁纸上看，图标统一，长文字有留白、换行或截断。对照参考图的层级、比例、字重和细节，避免多余标题和边框。检查深浅两种壁纸。组件内部可以自由绘制与布局，主页落点由用户摆放。
+单击、输入和键盘操作要有反馈。主要操作留出可点击范围。需要设置时提供一个小入口，内容在组件边界内，能保存、取消、恢复默认并返回主视图。动画应有明确作用，照顾减少动态效果偏好。交付前检查首次打开、空状态、最小尺寸、连点、刷新恢复和切换预览。`;
   const promptStorage = 'wyr-home-widget-prompt-v1';
-  function readPrompt() {
-    const saved=localStorage.getItem(promptStorage);
-    return saved===null || saved===previousDefaultPrompt ? defaultPrompt : saved;
+  function readPrompt(mode) {
+    const saved=localStorage.getItem(promptStorage+':'+mode) ?? localStorage.getItem(promptStorage);
+    return [null,previousDefaultPrompt,formerDefaultPrompt].includes(saved) ? defaultPrompt : saved;
   }
   const icons = {
     star: '<path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9L12 3Z"/>',
@@ -43,13 +51,21 @@
     full: '<path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/>',
   };
   const storage = 'wyr-home-widgets-v1';
-  const blank = () => ({ version:1, active:{}, drafts:[], custom:[], positions:{}, shifts:{} });
+  const blank = () => ({ version:1, active:{}, drafts:[], custom:[], positions:{}, shifts:{}, hiddenBuiltins:{} });
   let state;
   try {
     const saved = JSON.parse(localStorage.getItem(storage));
     state = saved?.version === 1 && saved.active && Array.isArray(saved.drafts) ? saved : blank();
   } catch { state = blank(); }
   state.custom = Array.isArray(state.custom) ? state.custom : [];
+  state.hiddenBuiltins = Object.fromEntries(Object.keys(types).filter(key=>state.hiddenBuiltins?.[key]===true).map(key=>[key,true]));
+  const builtinVisible = kind => !state.hiddenBuiltins[kind];
+  function setBuiltinVisible(kind, visible) {
+    const hiddenBuiltins={...state.hiddenBuiltins};
+    if(visible) delete hiddenBuiltins[kind]; else hiddenBuiltins[kind]=true;
+    store({...state,hiddenBuiltins});
+    open(kind);
+  }
   state.positions = Object.fromEntries(state.custom.map(item=>[item.id,state.positions?.[item.id]]).filter(([,point])=>point));
   state.shifts = Object.fromEntries(Object.keys(types).flatMap(key=>{
     const point=state.shifts?.[key];
@@ -469,6 +485,7 @@
       const saved = state.drafts.find(item => item.id === state.active[kind] && item.kind === kind);
       const values = sanitize(kind, kind === sampleKind ? sampleValues : saved?.values);
       for (const target of root.querySelectorAll(selector)) {
+        if(root===art) target.toggleAttribute('data-widget-off',!builtinVisible(kind));
         target.classList.toggle('has-widget-style', Object.keys(values).length > 0);
         for (const key of Object.keys(fields)) {
           const property = '--home-widget-' + key.replace(/[A-Z]/g,s=>'-'+s.toLowerCase());
@@ -806,6 +823,7 @@
     if (live) {
       const sample = live.cloneNode(true);
       sample.removeAttribute('style');
+      sample.removeAttribute('data-widget-off');
       sample.hidden = false;
       sample.removeAttribute('role');
       sample.removeAttribute('aria-label');
@@ -822,7 +840,7 @@
     const caption = element('span');
     caption.className = 'widget-tile-caption';
     const label = element('span', type.name);
-    label.append(element('small', current?.name || '内置样式'));
+    label.append(element('small', builtinVisible(kind)?current?.name||'内置样式':'未使用'));
     const arrow = element('span');
     arrow.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${icons.arrow}</svg>`;
     caption.append(label, arrow);
@@ -869,12 +887,16 @@
     library.className = 'widget-library';
     const libraryTitle = element('h3','组件仓库');
     libraryTitle.className = 'widget-library-head';
-    body.append(libraryTitle,library);
-    library.append(row('内置样式',state.active[kind] ? '' : '使用中',()=>showPreview(kind,{},null)));
+    body.append(row(builtinVisible(kind)?'从主页移下':'在主页使用',builtinVisible(kind)?'使用中':'未使用',()=>{
+      try { setBuiltinVisible(kind,!builtinVisible(kind)); }
+      catch(error) { output.textContent=error.message; }
+    }),libraryTitle,library);
+    const activeText=builtinVisible(kind)?'使用中':'当前样式';
+    library.append(row('内置样式',state.active[kind] ? '' : activeText,()=>showPreview(kind,{},null)));
     for (const draft of state.drafts.filter(item=>item.kind===kind)) {
       const line = element('div');
       line.className = 'widget-library-line';
-      line.append(row(draft.name,state.active[kind]===draft.id ? '使用中' : '',()=>showPreview(kind,draft.values,draft)),
+      line.append(row(draft.name,state.active[kind]===draft.id ? activeText : '',()=>showPreview(kind,draft.values,draft)),
         action('删除 '+draft.name,()=>removeDraft(draft), 'trash'));
       library.append(line);
     }
@@ -1009,8 +1031,7 @@
     const next={...item,...patch};
     const positions={...state.positions};
     if (patch.visible) {
-      const point=positionFor(id,next.spec);
-      if (!point) throw Error('主页没有足够空位。可以缩小组件，或先存入仓库。');
+      const point=positionFor(id,next.spec)||{x:.5,y:.5};
       positions[id]=point;
     }
     store({...state,positions,custom:state.custom.map(item=>item.id===id ? next : item)});
@@ -1093,7 +1114,10 @@
     if(kind) {
       copy.dataset.previewSingle=kind;
       for(const [key,type] of Object.entries(types)) {
-        if(key!==kind) copy.querySelectorAll(type.selector).forEach(node=>node.dataset.previewHidden='');
+        copy.querySelectorAll(type.selector).forEach(node=>{
+          if(key!==kind) node.dataset.previewHidden='';
+          else node.removeAttribute('data-widget-off');
+        });
       }
       if(kind==='lyrics') {
         delete copy.dataset.hasTrack;
@@ -1389,12 +1413,14 @@
         } catch (e) { note.textContent=e.message; }
       }));
     } else {
-      const current=(state.active[kind]||null)===(draft?.id||null);
+      const current=builtinVisible(kind)&&(state.active[kind]||null)===(draft?.id||null);
       const apply=button(current?'使用中':'应用到主页',()=>{
         try {
           const active={...state.active};
           if (draft) active[kind]=draft.id; else delete active[kind];
-          store({...state,active});
+          const hiddenBuiltins={...state.hiddenBuiltins};
+          delete hiddenBuiltins[kind];
+          store({...state,active,hiddenBuiltins});
           if (manager.open) open(kind);
           apply.textContent='使用中';apply.disabled=true;
         } catch(e){note.textContent=e.message;}
@@ -1407,27 +1433,51 @@
     if (!preview.open) preview.showModal();
     if (arrange) expand();
   }
-  const customContract = `输出规范始终适用。回信只需中文说明和一个完整的代码块，不要输出多个版本、外层 HTML、CSS、脚本、URL、图片数据或替换标记。
+  const customContract = `## 区块组件
+适合日历、日期、短句、进度和本地照片。优先选少数能表达用途的区块，再逐项设置字号、对齐、间距和留白。不要用静态文字假装实时数据。若需求必须运行脚本，例如勾选待办或写小游戏，建议使用代码组件工作区。
+
+## 输出格式
+回信只需中文说明和一个完整的代码块，不要输出多个版本、外层 HTML、CSS、脚本、URL、图片数据或替换标记。
 优先用 html 代码块，内部只写 <template id="home-widget">{完整 JSON}</template>。如果使用 json 代码块，只放完整 JSON 对象。务必用双引号，不加注释、尾逗号和 Markdown。
 顶层字段：name 名称（不超过 40 字），layout 为 column（竖排）或 row（横排），align 为 start、center 或 end，width 像素 80–440，padding 0–32，gap 0–24，radius 0–48，opacity 0–1，background 与 color 为 #RRGGBB，blocks 为 1–8 个区块。省略无须改变的可选字段。每个区块可设 color、size（9–48）、weight（300–800）。
 区块类型及字段：text 必填 text；clock 的 format 可选 12h；date 的 format 可选 weekday 或 year；countdown 必填 target（YYYY-MM-DD，或 ISO 日期时间）；calendar 显示本月；progress 用 value（0–100）及可选 text；divider 是分隔线；photo 只用 height（32–220），由用户在组件页选择本地照片。日期、时钟和倒数由主页实时计算，不能写成固定日期文案。新组件的位置由用户长按拖动，须留出原有主页区域，不要输出位置字段。
 示例：<template id="home-widget">{"name":"新年倒数","width":172,"opacity":0.6,"blocks":[{"type":"text","text":"距离新年"},{"type":"countdown","target":"2027-01-01","size":28,"weight":600}]}</template>。示例日期和名称只用来说明格式，生成时根据用户要求填写。`;
   const codeExample = {
-    mode:'code', name:'轻点计数', width:160, height:76,
-    html:'<button type="button" id="counter" aria-label="增加计数"><span>次数</span><output id="total">0</output></button>',
-    css:'body{display:grid;place-items:center;min-height:100vh}button{display:grid;gap:3px;place-items:center;min-width:120px;min-height:60px;border:0;border-radius:16px;background:#ffffff65;color:inherit}output{font-size:22px;font-variant-numeric:tabular-nums}',
+    mode:'code', name:'轻点计数', width:170, height:112,
+    html:`<section id="card"><button type="button" id="counter" aria-label="增加计数"><output id="total" aria-live="polite">0</output><canvas aria-hidden="true"></canvas></button><button type="button" id="settings" aria-label="设置">⚙</button><form hidden><label>每次增加 <input id="step" type="number" min="1" max="10" required></label><button type="button" id="save">保存</button><button type="button" id="cancel">取消</button></form></section>`,
+    css:`body{margin:0}#card{position:relative;min-height:100dvh;background:#ffffff55;border-radius:16px}button,input{font:inherit;color:inherit}button{border:0;background:none;min-height:44px}#counter{width:100%;min-height:100dvh;display:grid;place-content:center;gap:6px}output{font-size:22px;font-variant-numeric:tabular-nums}canvas{width:80px;height:5px}#settings{position:absolute;right:0;top:0;width:44px}form{position:absolute;inset:0;background:#fff;color:#252629;border-radius:inherit;padding:10px}form[hidden]{display:none}input{width:44px}`,
     js:`(async () => {
-  const button = document.querySelector('#counter');
-  const total = document.querySelector('#total');
-  const saved = await Widget.store.get('count');
-  let count = Number.isFinite(saved) ? saved : (Widget.config.start ?? 0);
-  total.textContent = String(count);
-  button.addEventListener('click', async () => {
-    total.textContent = String(++count);
-    await Widget.store.set('count', count);
-  });
+  const q = selector => document.querySelector(selector);
+  const form = q('form');
+  const canvas = q('canvas');
+  const brush = canvas.getContext('2d');
+  const key = 'counter-v1';
+  const saved = await Widget.store.get(key);
+  let count = Number.isFinite(saved?.count) ? saved.count : 0;
+  let step = Math.min(10, Math.max(1, Number(saved?.step ?? Widget.config.step) || 1));
+  function paint() {
+    q('#total').textContent = String(count);
+    const dpr = devicePixelRatio || 1;
+    canvas.width = Math.round(80 * dpr);
+    canvas.height = Math.round(5 * dpr);
+    brush.fillStyle = '#8995a74d';
+    brush.fillRect(0, 0, canvas.width, canvas.height);
+    brush.fillStyle = '#7694ae';
+    brush.fillRect(0, 0, canvas.width * ((count % 10) / 10), canvas.height);
+  }
+  function save() { return Widget.store.set(key, {count, step}); }
+  q('#counter').onclick = async () => { count += step; paint(); await save(); };
+  q('#settings').onclick = () => { q('#step').value = step; form.hidden = false; q('#step').focus(); };
+  q('#cancel').onclick = () => { form.hidden = true; };
+  q('#save').onclick = async () => {
+    step = Math.min(10, Math.max(1, Number(q('#step').value) || 1));
+    await save();
+    form.hidden = true;
+    q('#settings').focus();
+  };
+  paint();
 })();`,
-    config:{start:0},
+    config:{step:1},
   };
   const codeContract = `
 ## 代码组件输出格式
@@ -1438,16 +1488,24 @@
 - 背景默认透明，文字可用继承的颜色和字体。根节点用盒模型、网格或弹性布局适应给定尺寸。组件内部的 CSS 可以使用 var(--widget-color) 和 var(--widget-font)。Canvas 按显示尺寸与设备像素比绘制。动画按需使用 requestAnimationFrame，空闲时避免高频重绘。
 - HTML、CSS、JS 和素材需要自包含，外链脚本、图片、字体和 fetch 请求不可用。组件无法访问宿主页、密钥或其他组件的数据，也不要用 localStorage 直接保存。导入的单个 HTML 可以自带内联样式和脚本。
 
+## 常见实现
+- 待办、习惯打卡：使用稳定的条目 ID。添加、完成、取消和删除都更新同一份数据，再渲染列表。给空状态留一行提示。
+- 倒计时、秒表：保存结束时间戳或暂停时剩余毫秒。恢复时用当前时间重新计算，不依赖定时器连续运行。时钟与日历使用本地日期，跨天重新绘制。
+- 进度和 Canvas 小游戏：用状态对象保存分数、关卡或完成度。按实际绘制尺寸换算触点坐标，按需启动帧循环，在暂停和结束时取消。不要逐帧写存储。
+- 设置面板：保存按钮用 JavaScript 处理，避免依赖原生表单提交。配置对象给出初始值，用户的实际偏好单独存储。打开时填当前值，保存后立即应用，取消时丢弃临时值。空间不足可在组件内部切换主视图和设置视图。
+- 天气、音乐：可做用户手填、导入本地数据或明确标记的样例卡片。本运行环境没有天气网络查询或宿主播放器控制接口。可控的播放须使用组件自己的内嵌音频，并由用户点击开始。
+
 ## 本机保存
 - Widget.config 读取用户可编辑的默认配置。启动时先 await Widget.store.get('键')，返回 null 时使用默认值。运行状态变化后 await Widget.store.set('键', 值)，重置时 await Widget.store.remove('键')。值使用可 JSON 序列化的数据，每条上限 256 KB。预览的写入只留在此次预览，上主页后保存的数据才会跨刷新。
 - 用稳定的键为同一份数据保存状态。待办可以保存包含 id、text、done 的数组，恢复后先渲染再响应点击。计时组件可以保存目标时间戳，重新打开时计算剩余时间。优先在操作完成时及时保存，避免把每一帧动画写入存储。
 
 ## 可运行示例
-下面的组件点击累加，放到主页后刷新会恢复次数。按用户需求替换内容、尺寸和样式，不要照搬示例。交付的 JSON 应完整可预览。
+下面的组件含点击累加、Canvas 进度条和可保存的步长设置，放到主页后刷新会恢复次数和步长。按用户需求替换内容、尺寸和样式，不要照搬示例。交付的 JSON 应完整可预览。
 ${JSON.stringify(codeExample,null,2)}`;
   function studioContext(kind) {
     const type=types[kind];
     const item=type?null:customItem(kind);
+    const mode=type?'builtin':item.code?'code':'blocks';
     const description=type && Object.entries(type.fields).map(([key,rule])=>key+': '+(rule==='hex'?'"#RRGGBB"':rule.join('–'))).join('，');
     return {
       id:'home-widget:'+kind,
@@ -1456,11 +1514,12 @@ ${JSON.stringify(codeExample,null,2)}`;
       choices:type ? Object.entries(types).map(([key, item]) => ({key,name:item.name})) : [],
       selected:kind,
       select(key) { lastDesigned = key; return studioContext(key); },
-      prompt:readPrompt,
+      promptName:({builtin:'内置组件提示词',code:'代码组件提示词',blocks:'区块组件提示词'})[mode],
+      prompt:()=>readPrompt(mode),
       defaultPrompt,
-      writePrompt(text) { localStorage.setItem(promptStorage,text); },
+      writePrompt(text) { localStorage.setItem(promptStorage+':'+mode,text); },
       instruction:type
-        ? `当前正在调整内置组件「${type.name}」。输出规范始终适用。出稿时使用一个 html 代码块，内部只写 <template id="home-widget-style">{完整 JSON}</template>，或使用一个 json 代码块只放完整对象。字段为 ${description}。模仿参考图只调整支持的字段，不改组件行为。保留仍需要的字段。不输出脚本、位置或其他 HTML。`
+        ? `当前正在调整内置组件「${type.name}」。输出规范始终适用。出稿时使用一个 html 代码块，内部只写 <template id="home-widget-style">{完整 JSON}</template>，或使用一个 json 代码块只放完整对象。字段为 ${description}。参考图先转换成对应字段。时钟和歌词重点检查文字层级与对比度，键盘重点检查数字居中、圆形比例与背景透明度。保留当前稿中用户未要求调整的字段。组件的时间、播放入口和按键逻辑由主页负责。只交付支持的样式字段。`
         : item.code
           ? `当前在制作代码组件「${item.name}」。\n${codeContract}`
           : `当前正在新建或修改自定义组件「${item.name}」。\n${customContract}`,

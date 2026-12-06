@@ -148,3 +148,5 @@
 
 .page-bg.active{touch-action:none}
 .page-bg.active .cover-clock-art :is(.cover-clock-face,.cover-idle-lines,.cover-clock-keys){-webkit-touch-callout:none}
+
+.cover-clock-art [data-widget-off]{display:none!important}
