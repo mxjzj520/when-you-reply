@@ -64,7 +64,6 @@
     const hiddenBuiltins={...state.hiddenBuiltins};
     if(visible) delete hiddenBuiltins[kind]; else hiddenBuiltins[kind]=true;
     store({...state,hiddenBuiltins});
-    open(kind);
   }
   state.positions = Object.fromEntries(state.custom.map(item=>[item.id,state.positions?.[item.id]]).filter(([,point])=>point));
   state.shifts = Object.fromEntries(Object.keys(types).flatMap(key=>{
@@ -809,16 +808,16 @@
     if (types[kind]) lastDesigned = kind;
     await window.openHomeWidgetStudio(studioContext(kind));
   }
-  function tile(kind, type, current) {
-    const card = button('', () => open(kind));
-    card.className = 'widget-tile';
-    card.dataset.kind = kind;
+  function tileVisual() {
     const visual = element('span');
     visual.className = 'widget-tile-visual';
     visual.setAttribute('aria-hidden', 'true');
-    const backdrop = getComputedStyle(cover.querySelector('.bg-display-cover'));
-    visual.style.backgroundImage = backdrop.backgroundImage;
+    visual.style.backgroundImage = getComputedStyle(cover.querySelector('.bg-display-cover')).backgroundImage;
     visual.style.fontFamily = getComputedStyle(art).fontFamily;
+    return visual;
+  }
+  function builtinVisual(kind, type) {
+    const visual = tileVisual();
     const live = kind === 'lyrics' ? art.querySelector('.cover-idle-lines[aria-label="打开正在播放"]:not([hidden])') || art.querySelector(type.selector) : art.querySelector(type.selector);
     if (live) {
       const sample = live.cloneNode(true);
@@ -837,6 +836,13 @@
       visual.append(sample);
       paint(visual);
     }
+    return visual;
+  }
+  function tile(kind, type, current) {
+    const card = button('', () => open(kind));
+    card.className = 'widget-tile';
+    card.dataset.kind = kind;
+    const visual = builtinVisual(kind, type);
     const caption = element('span');
     caption.className = 'widget-tile-caption';
     const label = element('span', type.name);
@@ -847,7 +853,32 @@
     card.append(visual, caption);
     return card;
   }
-  function open(kind) {
+  function detailOverview(body, kind, visual, show, visible, enableLabel, toggle) {
+    const overview = element('section');
+    overview.className = 'widget-detail-overview';
+    const sample = button('主页预览', show, 'full');
+    sample.className = 'widget-detail-preview';
+    sample.dataset.kind = kind;
+    const caption = element('span', '主页预览');
+    caption.className = 'widget-detail-preview-label';
+    caption.prepend(sample.querySelector('svg'));
+    sample.append(visual, caption);
+    const toggleRow = element('div');
+    toggleRow.className = 'widget-detail-toggle';
+    const status = element('span', visible ? '主页显示中' : '未在主页显示');
+    status.dataset.visible = String(visible);
+    const change = button(visible ? '从主页移下' : enableLabel, () => {
+      try {
+        toggle(!visible);
+        open(kind, true);
+      } catch (error) { output.textContent = error.message; }
+    });
+    change.className = 'widget-detail-toggle-button';
+    toggleRow.append(status, change);
+    overview.append(sample, toggleRow);
+    body.append(overview);
+  }
+  function open(kind, focusToggle = false) {
     const custom = kind && customItem(kind);
     const title = custom ? custom.name : kind ? types[kind].name : '主页小组件';
     const header = page(manager,title,()=>kind ? open() : manager.close());
@@ -864,35 +895,42 @@
     output.setAttribute('role','status');
     manager.append(body,output);
     if (!manager.open) manager.showModal();
-    if (custom) { showCustomLibrary(body,custom); return; }
-    if (!kind) {
-      body.className = 'widget-grid';
-      const arrangement = element('div');
-      arrangement.className = 'widget-arrangement';
-      const arrange=button('摆放组件',()=>showPreview(undefined,undefined,null,undefined,true),'move');
-      arrange.append(element('span','摆放'));
-      arrangement.append(arrange);
-      if (Object.keys(state.positions).length || Object.keys(state.shifts).length) arrangement.append(action('恢复默认位置',()=>{
-        layoutReset();
-      }));
-      if (arrangement.childElementCount) body.append(arrangement);
-      for (const [key, type] of Object.entries(types)) {
-        const current = state.drafts.find(draft=>draft.id===state.active[key] && draft.kind===key);
-        body.append(tile(key, type, current));
-      }
-      for (const item of state.custom) body.append(customTile(item));
+    if (kind) {
+      body.className = 'widget-detail';
+      if (custom) showCustomLibrary(body, custom);
+      else showBuiltinLibrary(body, kind);
+      if (focusToggle) body.querySelector('.widget-detail-toggle-button')?.focus({preventScroll:true});
       return;
     }
-    const library = element('div');
+    body.className = 'widget-grid';
+    const arrangement = element('div');
+    arrangement.className = 'widget-arrangement';
+    const arrange=button('摆放组件',()=>showPreview(undefined,undefined,null,undefined,true),'move');
+    arrange.append(element('span','摆放'));
+    arrangement.append(arrange);
+    if (Object.keys(state.positions).length || Object.keys(state.shifts).length) arrangement.append(action('恢复默认位置',()=>{
+      layoutReset();
+    }));
+    if (arrangement.childElementCount) body.append(arrangement);
+    for (const [key, type] of Object.entries(types)) {
+      const current = state.drafts.find(draft=>draft.id===state.active[key] && draft.kind===key);
+      body.append(tile(key, type, current));
+    }
+    for (const item of state.custom) body.append(customTile(item));
+  }
+  function showBuiltinLibrary(body, kind) {
+    const active = state.drafts.find(item => item.kind === kind && item.id === state.active[kind]);
+    const visible = builtinVisible(kind);
+    detailOverview(body, kind, builtinVisual(kind, types[kind]), () => showPreview(kind, active?.values || {}, active || null),
+      visible, '在主页使用', value => setBuiltinVisible(kind, value));
+    const library = element('section');
     library.className = 'widget-library';
     const libraryTitle = element('h3','组件仓库');
     libraryTitle.className = 'widget-library-head';
-    body.append(row(builtinVisible(kind)?'从主页移下':'在主页使用',builtinVisible(kind)?'使用中':'未使用',()=>{
-      try { setBuiltinVisible(kind,!builtinVisible(kind)); }
-      catch(error) { output.textContent=error.message; }
-    }),libraryTitle,library);
-    const activeText=builtinVisible(kind)?'使用中':'当前样式';
-    library.append(row('内置样式',state.active[kind] ? '' : activeText,()=>showPreview(kind,{},null)));
+    library.append(libraryTitle);
+    body.append(library);
+    const activeText = '当前样式';
+    library.append(row('内置样式', active ? '' : activeText, () => showPreview(kind, {}, null)));
     for (const draft of state.drafts.filter(item=>item.kind===kind)) {
       const line = element('div');
       line.className = 'widget-library-line';
@@ -1014,17 +1052,17 @@
     const tile=button('',()=>open(item.id));
     tile.className='widget-tile';
     tile.dataset.kind='custom';
-    const sample=element('span');
-    sample.className='widget-tile-visual custom-tile-visual';
-    sample.setAttribute('aria-hidden','true');
-    sample.style.backgroundImage=getComputedStyle(cover.querySelector('.bg-display-cover')).backgroundImage;
-    sample.style.fontFamily=getComputedStyle(art).fontFamily;
-    if (item.spec) sample.append(makeCustom(item.id,item.spec));
-    else sample.textContent='草稿';
     const label=element('span',item.name);
     label.className='widget-tile-caption';
-    tile.append(sample,label);
+    tile.append(customVisual(item), label);
     return tile;
+  }
+  function customVisual(item) {
+    const visual = tileVisual();
+    visual.classList.add('custom-tile-visual');
+    if (item.spec) visual.append(makeCustom(item.id, item.spec));
+    else visual.textContent = '草稿';
+    return visual;
   }
   function updateCustom(id, patch) {
     const item=customItem(id);
@@ -1037,13 +1075,12 @@
     store({...state,positions,custom:state.custom.map(item=>item.id===id ? next : item)});
   }
   function showCustomLibrary(body,item) {
+    if (item.spec) {
+      detailOverview(body, item.id, customVisual(item), () => showPreview(item.id, item.spec), item.visible,
+        '添加到主页', visible => updateCustom(item.id, {visible}));
+    }
     if (item.code) body.append(row('编辑代码','',()=>openCodeEditor(item)));
     if (item.spec) {
-      body.append(row('主页预览',item.visible?'使用中':'已移下',()=>showPreview(item.id,item.spec)));
-      body.append(row(item.visible?'从主页移下':'添加到主页','',()=>{
-        try { updateCustom(item.id,{visible:!item.visible}); open(item.id); }
-        catch (error) { output.textContent=error.message; }
-      }));
       if (item.spec.blocks?.some(block=>block.type==='photo')) {
         const photo=element('input');
         photo.type='file';
