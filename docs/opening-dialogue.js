@@ -86,6 +86,36 @@
     });
   }
 
+  window.wyrRemoveOpeningWidgets = async ids => {
+    if (!ids.length) return;
+    const removed = new Set(ids);
+    const strip = plan => {
+      let changed = false;
+      for (const scene of plan?.scenes || []) {
+        const widgets = scene.layout?.widgets;
+        if (!widgets?.some(widget=>removed.has(widget.id))) continue;
+        scene.layout.widgets = widgets.filter(widget=>!removed.has(widget.id));
+        changed = true;
+      }
+      return changed;
+    };
+    const db = await openDatabase();
+    await new Promise((resolve,reject)=>{
+      const tx = db.transaction('plans','readwrite');
+      const request = tx.objectStore('plans').openCursor();
+      request.onsuccess = ()=>{
+        const cursor = request.result;
+        if (!cursor) return;
+        const plan = cursor.value;
+        if (strip(plan)) cursor.update(plan);
+        cursor.continue();
+      };
+      tx.oncomplete = resolve;
+      tx.onabort = ()=>reject(tx.error || Error('开屏组件无法清理'));
+    });
+    if (strip(draft) && settings.open) renderEditor();
+  };
+
   const settings = make('dialog','opening-settings');
   settings.setAttribute('aria-labelledby','opening-heading');
   const confirmation = make('dialog','opening-confirm');
@@ -497,7 +527,7 @@
     const {screen,background,text,safe,items,position} = layers;
     text.textContent = scene.text || '文案';
     const state = {images:new Map()};
-    const image = loadImage(state,scene);
+    const image = loadImage(state.images,scene);
     useBackground(background,null,state);
     let stopObserving;
     let holding;
@@ -623,15 +653,15 @@
     state.animation=requestAnimationFrame(tick);
     return duration;
   }
-  function loadImage(state,scene) {
+  function loadImage(images,scene) {
     if (!(scene?.image instanceof Blob)) return null;
-    if (!state.images.has(scene)) {
+    if (!images.has(scene)) {
       const url = URL.createObjectURL(scene.image);
       const image = new Image();
       image.src=url;
-      state.images.set(scene,{url,ready:image.decode().then(()=>true,()=>false)});
+      images.set(scene,{url,ready:image.decode().then(()=>true,()=>false)});
     }
-    return state.images.get(scene);
+    return images.get(scene);
   }
   function homeBackground() {
     const css = getComputedStyle(wallpaper);
@@ -663,11 +693,11 @@
     state.stopObserving?.();
     state.stopObserving = null;
   }
-  function showScene(state,index) {
+  function showScene(state,index,preparedImage=null) {
     releaseScene(state);
     state.index=index;
     const scene = state.plan.scenes[index];
-    const image = loadImage(state,scene);
+    const image = loadImage(state.images,scene);
     const next = state.plan.scenes[index+1];
     const {screen,background,text,observe} = sceneLayers(scene,!state.startup);
     state.content.dataset.scene=String(index+1);
@@ -681,7 +711,8 @@
       state.stopObserving = observe();
       state.timer=setTimeout(()=>advance(state),duration);
     };
-    if (image) {
+    if (preparedImage) display(preparedImage);
+    else if (image) {
       state.timer=setTimeout(()=>display(null),500);
       image.ready.then(ready=>{
         if (playback!==state || state.index!==index || state.finishing) return;
@@ -696,7 +727,7 @@
         display(ready?image:null);
       });
     } else display(null);
-    loadImage(state,next);
+    loadImage(state.images,next);
     for(const [old,loaded] of state.images) {
       if (old!==scene && old!==next) { URL.revokeObjectURL(loaded.url); state.images.delete(old); }
     }
@@ -724,12 +755,12 @@
     if (quick || reduceMotion.matches) { close(); return; }
     player.animate([{opacity:1},{opacity:0}],{duration:220,easing:'ease-out'}).finished.then(close,close);
   }
-  function play(plan,startup) {
-    if (!plan.scenes.length || playback) return;
+  function play(plan,startup,images=new Map(),preparedImage=null) {
+    if (!plan.scenes.length || playback) return false;
     const content = make('div','opening-player-content');
     content.tabIndex=-1;
     content.autofocus=true;
-    const state = {plan,content,startup,index:0,images:new Map(),finishing:false};
+    const state = {plan,content,startup,index:0,images,finishing:false};
     const advanceButton = button('下一幕',()=>advance(state));
     advanceButton.className='opening-player-next';
     advanceButton.textContent='';
@@ -737,7 +768,8 @@
     player.style.setProperty('--opening-font',getComputedStyle(cover).fontFamily);
     player.replaceChildren(content,advanceButton);
     playback=state;
-    showScene(state,0);
+    showScene(state,0,preparedImage);
+    return true;
   }
   player.addEventListener('cancel',event=>{
     event.preventDefault();
@@ -747,17 +779,34 @@
     if (event.key==='ArrowRight' && playback && !event.target.closest('.opening-widget-slot')) { event.preventDefault(); advance(playback); }
   });
   player.addEventListener('close',()=>{ if (playback && !player.open) cleanup(playback); });
+  async function startOpening(id) {
+    const images = new Map();
+    let timer;
+    let started = false;
+    async function prepare() {
+      const plan = await access('get',id);
+      if (!root.hasAttribute('data-opening-pending') || activeId()!==id) return null;
+      if (!plan?.scenes?.length) { setActive(null); return null; }
+      const image = loadImage(images,plan.scenes[0]);
+      const [ready] = await Promise.all([
+        image ? image.ready : true,
+        image ? window.wyrOpeningThemeReady : window.wyrOpeningReady,
+      ]);
+      return ready ? {plan,image} : null;
+    }
+    try {
+      const limit = new Promise(resolve=>{ timer=setTimeout(()=>resolve(null),2600); });
+      const prepared = await Promise.race([prepare(),limit]);
+      if (prepared && root.hasAttribute('data-opening-pending') && activeId()===id) {
+        started = play(prepared.plan,true,images,prepared.image);
+      }
+    } finally {
+      clearTimeout(timer);
+      if (!started) for (const {url} of images.values()) URL.revokeObjectURL(url);
+      root.removeAttribute('data-opening-pending');
+    }
+  }
   const enabled = activeId();
-  if (enabled && root.hasAttribute('data-opening-pending')) {
-    const themeReady = Promise.race([
-      window.wyrOpeningReady,
-      new Promise(resolve=>setTimeout(resolve,1300)),
-    ]);
-    Promise.all([access('get',enabled),themeReady]).then(([plan])=>{
-      if (!plan?.scenes?.length) { setActive(null); return; }
-      if (root.hasAttribute('data-opening-pending')) play(plan,true);
-    }).catch(()=>{}).finally(()=>{
-      if (!playback?.startup) root.removeAttribute('data-opening-pending');
-    });
-  } else root.removeAttribute('data-opening-pending');
+  if (enabled && root.hasAttribute('data-opening-pending')) startOpening(enabled).catch(()=>{});
+  else root.removeAttribute('data-opening-pending');
 })();

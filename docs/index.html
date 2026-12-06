@@ -1342,15 +1342,48 @@ function stepIdle(){center=(center+1)%phrases.length;const top=idleLines.shift()
 function scheduleIdle(){clearTimeout(idleTimer);if(document.hidden||!coverVisible||phrases.length<2)return;idleTimer=setTimeout(()=>{if(!idleText.hidden)stepIdle();scheduleIdle()},4200)}
 new IntersectionObserver(([entry])=>{coverVisible=entry.isIntersecting;scheduleIdle()}).observe(idleArt);
 document.addEventListener('visibilitychange',scheduleIdle);
-function positionIdle(){const a=idleArt.getBoundingClientRect(),face=idleFace.getBoundingClientRect(),keys=idleKeys.getBoundingClientRect();if(!a.height||!keys.height)return;const faceRight=face.right-(Number(idleFace.dataset.widgetShiftX)||0)*a.width,faceBottom=face.bottom-(Number(idleFace.dataset.widgetShiftY)||0)*a.height,keysLeft=keys.left-(Number(idleKeys.dataset.widgetShiftX)||0)*a.width,keysTop=keys.top-(Number(idleKeys.dataset.widgetShiftY)||0)*a.height;const beside=keysLeft>faceRight-2,lo=faceBottom-a.top+5,hi=(beside?a.height*.93:keysTop-a.top)-5;idleText.style.left=(beside?'25%':'50%');idleText.style.width=(beside?'46%':'90%');idleText.style.top=(lo+hi)/2+'px';idleText.hidden=hi-lo<idleText.offsetHeight||hi<=lo;}
-function renderIdle(v){const next=v.map(s=>s.trim()).filter(Boolean);if(JSON.stringify(next)!==JSON.stringify(phrases)){phrases=next;center=next.length>=3?1:0;drawIdle();scheduleIdle()}idleText.hidden=false;positionIdle()}
-const idleLayout=new ResizeObserver(()=>{idleText.hidden=false;positionIdle()});[idleFace,idleKeys,idleArt].forEach(el=>idleLayout.observe(el));
-renderIdle(cleanIdle(L(K.theme,{}).idleLines));
+function positionIdle(){
+  const area=idleArt.getBoundingClientRect();
+  if(!area.height) return;
+  const face=idleFace.getBoundingClientRect(), keys=idleKeys.getBoundingClientRect();
+  const faceVisible=face.height&&!idleFace.hasAttribute('data-widget-off');
+  const keysVisible=keys.height&&!idleKeys.hasAttribute('data-widget-off');
+  const faceRight=face.right-(Number(idleFace.dataset.widgetShiftX)||0)*area.width;
+  const faceBottom=face.bottom-(Number(idleFace.dataset.widgetShiftY)||0)*area.height;
+  const keysLeft=keys.left-(Number(idleKeys.dataset.widgetShiftX)||0)*area.width;
+  const keysTop=keys.top-(Number(idleKeys.dataset.widgetShiftY)||0)*area.height;
+  const beside=faceVisible&&keysVisible&&keysLeft>faceRight-2;
+  const low=faceVisible?faceBottom-area.top+5:area.height*.24;
+  const high=keysVisible&&!beside?keysTop-area.top-5:area.height*(beside ? .93 : .72);
+  const edge=Math.min(40,area.height/2);
+  const top=Math.max(edge,Math.min(area.height-edge,(low+high)/2));
+  const scale=Math.min(1,Math.max(.65,(high-low)/78));
+  for(const block of [idleText,deckLyrics]){
+    block.style.left=beside?'25%':'50%';
+    block.style.width=beside?'46%':'90%';
+    block.style.top=top+'px';
+    block.style.setProperty('--idle-scale',scale);
+  }
+}
+function renderIdle(v){const next=v.map(s=>s.trim()).filter(Boolean);if(JSON.stringify(next)!==JSON.stringify(phrases)){phrases=next;center=next.length>=3?1:0;drawIdle();scheduleIdle()}positionIdle()}
 // wyr-deck-start
 idleText.setAttribute('role','button');idleText.tabIndex=0;idleText.setAttribute('aria-label','打开音乐播放器');idleText.style.cssText+=';pointer-events:auto;cursor:pointer;z-index:2';
 let deck,deckAudio,deckLive,deckIsPlaying=false;const deckLyrics=document.createElement('div');deckLyrics.className='cover-idle-lines';deckLyrics.hidden=true;idleArt.append(deckLyrics);deckLyrics.style.cssText='pointer-events:auto;cursor:pointer;z-index:3';deckLyrics.tabIndex=0;deckLyrics.setAttribute('role','button');deckLyrics.setAttribute('aria-label','打开正在播放');const ds=[-1,0,1].map(n=>{const s=document.createElement('span');s.style.transform=`translateY(${n*27}px) scale(${n ? .75 : 1})`;s.style.opacity=n?'.67':'1';deckLyrics.append(s);return s});
-function coverMusic(){const playing=deckIsPlaying&&!deckAudio.paused&&!deckAudio.ended&&!deckAudio.error&&!!deckLive?.body?.dataset.track;idleText.style.visibility=playing?'hidden':'';deckLyrics.hidden=!playing||idleText.hidden;if(!deckLyrics.hidden){for(const k of ['left','width','top'])deckLyrics.style[k]=idleText.style[k];const vals=[...deckLive.querySelectorAll('.lines span')].map(e=>e.textContent);if(!vals.some(Boolean))vals[1]=deckLive.querySelector('#title').textContent;ds.forEach((e,i)=>{if(e.textContent!==vals[i])e.textContent=vals[i]||''})}}
-new ResizeObserver(coverMusic).observe(idleArt);
+function coverMusic(){
+  const playing=deckIsPlaying&&!deckAudio.paused&&!deckAudio.ended&&!deckAudio.error;
+  const lyrics=playing?Array.from(deckLive.querySelectorAll('.lines span'),el=>el.textContent.trim()):[];
+  const showLyrics=lyrics.some(Boolean);
+  idleText.style.visibility=showLyrics?'hidden':'';
+  deckLyrics.hidden=!showLyrics;
+  if(showLyrics) ds.forEach((el,i)=>{
+    if(el.textContent!==(lyrics[i]||'')) el.textContent=lyrics[i]||'';
+  });
+}
+const idleLayout=new ResizeObserver(positionIdle);
+for(const element of [idleArt,idleFace,idleKeys]) idleLayout.observe(element);
+const idleVisibility=new MutationObserver(positionIdle);
+for(const element of [idleFace,idleKeys]) idleVisibility.observe(element,{attributes:true,attributeFilter:['data-widget-off']});
+renderIdle(cleanIdle(L(K.theme,{}).idleLines));
 function hideDeck(){if(!deck)return;deckLive?.defaultView?.sync?.();coverMusic();deck.hidden=true;deck.style.display='none';document.documentElement.classList.remove('wyr-music-open');(deckLyrics.hidden?idleText:deckLyrics).focus({preventScroll:true})}
 window.addEventListener('wyr-music-back',hideDeck);
 function ensureDeck(visible=false){
@@ -1364,22 +1397,31 @@ function ensureDeck(visible=false){
   deck.addEventListener('load',()=>{
     deckLive=deck.contentDocument;
     deckAudio=deckLive?.querySelector('audio');
-    if(!deckAudio) return;
     deckIsPlaying=false;
-    deckAudio.addEventListener('playing',()=>{
+    if(!deckAudio) { coverMusic(); return; }
+    const audio=deckAudio;
+    let stoppedAt=audio.currentTime;
+    const showPlaying=()=>{
       deckIsPlaying=true;
       coverMusic();
+    };
+    audio.addEventListener('playing',showPlaying);
+    audio.addEventListener('timeupdate',()=>{
+      if(!deckIsPlaying&&!audio.paused&&!audio.seeking&&!audio.ended&&
+        audio.readyState>=audio.HAVE_FUTURE_DATA&&audio.currentTime!==stoppedAt) showPlaying();
     });
     const showIdle=()=>{
+      stoppedAt=audio.currentTime;
       deckIsPlaying=false;
       coverMusic();
     };
     for(const event of ['loadstart','waiting','pause','ended','emptied','error','abort']) {
-      deckAudio.addEventListener(event,showIdle);
+      audio.addEventListener(event,showIdle);
     }
-    const observer=new MutationObserver(coverMusic);
-    observer.observe(deckLive.body,{attributes:true,attributeFilter:['data-track']});
-    observer.observe(deckLive.querySelector('.lines'),{childList:true,subtree:true});
+    const lyricSource=deckLive.querySelector('.lines');
+    if(lyricSource) {
+      new MutationObserver(coverMusic).observe(lyricSource,{childList:true,characterData:true,subtree:true});
+    }
     coverMusic();
     if(!deck.hidden) deck.focus({preventScroll:true});
   });
@@ -1590,9 +1632,12 @@ async function loadInitialBackgrounds(){
   }));
   if(first) localStorage.setItem(marker,'1');
 }
+let openingThemeReady;
+window.wyrOpeningThemeReady = new Promise(resolve=>{ openingThemeReady=resolve; });
 function initApp(){
   applyTheme(L(K.theme,{}));applyOverlay();fillLook(L(K.theme,{}));loadNightImages();
   applyFont();
+  openingThemeReady();
   const backgroundReady = loadInitialBackgrounds().catch(function(e){console.warn('background setup:',e)}).finally(()=>{backgroundsReady=true;if(waitingPage)show(waitingPage)});
   setTimeout(function(){applyPl()},150);
   var setName=function(sel,key){var el=$(sel);if(el&&localStorage.getItem(key))el.textContent=localStorage.getItem(key)};
@@ -1637,7 +1682,7 @@ window.wyrOpeningReady = openDB().then(function(){return migrateData()}).then(fu
 .wyr-night :is(#feedback-box,#fb-appearance){--mail-ink:var(--night-ink);--mail-muted:var(--night-ink);--mail-line:var(--night-rule);--fb-ink:var(--night-ink)!important;background-color:var(--night-panel);color:var(--night-ink);border-color:var(--night-rule)}.wyr-night #feedback-box{background-image:linear-gradient(rgb(26 27 29 / var(--fb-opacity,.95)),rgb(26 27 29 / var(--fb-opacity,.95))),var(--mail-cover,none)}.wyr-night #fb-appearance{background:var(--night-panel)}.wyr-night :is(#feedback-box,#fb-appearance) :is(h2,button,summary,input,textarea,label,small,.fb-preview,.fb-meta){color:var(--night-ink)!important}.wyr-night :is(#feedback-box,#fb-appearance) :is(.fb-tools,.fb-options,details,button,input:not([type=range]),#fb-rows .fb-row){background-color:var(--night-panel);border-color:var(--night-rule)}
 </style>
 <style>
-#custom-1787662108853 .idle-fields textarea{font:inherit;font-size:13px;line-height:1.7;resize:vertical;width:100%;box-sizing:border-box}.cover-idle-lines{position:absolute;height:78px;overflow:hidden;transform:translate(-50%,-50%);pointer-events:none;text-align:center;font:inherit;letter-spacing:0;color:inherit}.cover-idle-lines span{position:absolute;inset:calc(50% - 12px) 0 auto;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px;line-height:24px;transition:transform .5s cubic-bezier(.22,.7,.26,1),opacity .45s}.cover-idle-lines[hidden],.cover-idle-lines span[hidden],.cover-clock-art[data-has-track=true] .cover-idle-lines{display:none}.wyr-night .cover-idle-lines{color:var(--night-ink)}@media(prefers-reduced-motion:reduce){.cover-idle-lines span{transition:none}}
+#custom-1787662108853 .idle-fields textarea{font:inherit;font-size:13px;line-height:1.7;resize:vertical;width:100%;box-sizing:border-box}.cover-idle-lines{position:absolute;height:78px;overflow:hidden;transform:translate(-50%,-50%) scale(var(--idle-scale,1));pointer-events:none;text-align:center;font:inherit;letter-spacing:0;color:inherit}.cover-idle-lines span{position:absolute;inset:calc(50% - 12px) 0 auto;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px;line-height:24px;transition:transform .5s cubic-bezier(.22,.7,.26,1),opacity .45s}.cover-idle-lines[hidden],.cover-idle-lines span[hidden]{display:none}.wyr-night .cover-idle-lines{color:var(--night-ink)}@media(prefers-reduced-motion:reduce){.cover-idle-lines span{transition:none}}
 </style>
 <dialog id="feedback-box" aria-labelledby="fb-title">
 <header><h2 id="fb-title">投信箱</h2><button type="button" data-cmd="close" aria-label="关闭" title="关闭"><span class="fb-desktop">×</span><svg class="fb-phone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="fb-phone" data-cmd="more" aria-label="更多" aria-expanded="false" aria-controls="fb-tools"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>

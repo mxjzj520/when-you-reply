@@ -47,6 +47,9 @@
     design: '<path d="M12 2.5c.7 5.7 3.8 8.8 9.5 9.5-5.7.7-8.8 3.8-9.5 9.5-.7-5.7-3.8-8.8-9.5-9.5 5.7-.7 8.8-3.8 9.5-9.5Z"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    select: '<path d="m4 7 1.5 1.5L8 6m3 1h9M4 14h4v4H4zm7 2h9"/>',
+    upload: '<path d="M12 16V4m-4 4 4-4 4 4M5 15v5h14v-5"/>',
+    download: '<path d="M12 4v12m-4-4 4 4 4-4M5 15v5h14v-5"/>',
     remove: '<path d="m6 6 12 12M18 6 6 18"/>',
     move: '<path d="M12 3v18M3 12h18m-12-6 3-3 3 3m-6 12 3 3 3-3m-9-9-3 3 3 3m12-6 3 3-3 3"/>',
     check: '<path d="m5 12 4.5 4.5L19 7"/>',
@@ -355,7 +358,7 @@
   async function loadPhoto(id) {
     if (!photoUrls.has(id)) {
       const file = await photoOperation(id);
-      if (file && !photoUrls.has(id)) photoUrls.set(id,URL.createObjectURL(file));
+      if (file && customItem(id) && !photoUrls.has(id)) photoUrls.set(id,URL.createObjectURL(file));
     }
     return photoUrls.get(id);
   }
@@ -1058,7 +1061,10 @@
     arrangement.className = 'widget-arrangement';
     const arrange=button('摆放组件',()=>showPreview(undefined,undefined,null,undefined,true),'move');
     arrange.append(element('span','摆放'));
-    arrangement.append(arrange);
+    const library = element('div');
+    library.className = 'widget-library-actions';
+    library.append(importControl(),action('多选组件',openSelection,'select'));
+    arrangement.append(arrange,library);
     body.append(arrangement);
     for (const [key, type] of Object.entries(types)) {
       const current = state.drafts.find(draft=>draft.id===state.active[key] && draft.kind===key);
@@ -1083,7 +1089,7 @@
       const line = element('div');
       line.className = 'widget-library-line';
       line.append(row(draft.name,state.active[kind]===draft.id ? activeText : '',()=>showPreview(kind,draft.values,draft)),
-        action('删除 '+draft.name,()=>removeDraft(draft), 'trash'));
+        action('删除 '+draft.name,()=>confirmRemoval([draft.id],()=>open(kind)),'trash'));
       library.append(line);
     }
   }
@@ -1197,6 +1203,11 @@
       detailOverview(body, item.id, customVisual(item), () => showPreview(item.id, item.spec), customVisible(item),
         '添加到主页', visible => updateCustom(item.id, {visible}));
     }
+    const controls = element('div');
+    controls.className = 'widget-library-actions widget-detail-actions';
+    controls.append(action('导出组件',()=>exportWidgets([item]),'download'),
+      action('删除组件',()=>confirmRemoval([item.id],()=>open()),'trash'));
+    body.append(controls);
     if (item.spec?.mode==='code') body.append(row('编辑代码','',()=>openCodeEditor(item)));
     if (item.spec) {
       if (item.spec.blocks?.some(block=>block.type==='photo')) {
@@ -1213,7 +1224,12 @@
             const url=URL.createObjectURL(file);
             const check=new Image();
             check.src=url;
-            try { await check.decode(); await photoOperation(item.id,file); }
+            try {
+              await check.decode();
+              if (!customItem(item.id)) { URL.revokeObjectURL(url); return; }
+              await photoOperation(item.id,file);
+              if (!customItem(item.id)) { URL.revokeObjectURL(url); return; }
+            }
             catch(error) { URL.revokeObjectURL(url); throw error; }
             if (photoUrls.has(item.id)) URL.revokeObjectURL(photoUrls.get(item.id));
             photoUrls.set(item.id,url);
@@ -1228,22 +1244,240 @@
       body.append(row('继续设计','',()=>launchStudio(item.id).catch(error=>{output.textContent=error.message})));
     }
   }
-  function removeDraft(draft) {
+  function libraryEntries() {
+    return [...state.custom,...state.drafts];
+  }
+  function importControl() {
+    const picker = element('input');
+    picker.type = 'file';
+    picker.accept = '.json,application/json';
+    picker.hidden = true;
+    const trigger = action('导入组件',()=>picker.click(),'upload');
+    picker.addEventListener('change',async()=>{
+      const file = picker.files[0];
+      picker.value = '';
+      if (!file || libraryBusy) return;
+      const status = output;
+      libraryBusy = true;
+      trigger.disabled = true;
+      try {
+        const count = await importWidgets(file);
+        if (manager.open && status===output) {
+          open();
+          output.textContent = `已导入 ${count} 项`;
+        }
+      } catch (error) {
+        if (status?.isConnected) status.textContent = error.message || '导入未完成';
+      } finally {
+        libraryBusy = false;
+        trigger.disabled = false;
+      }
+    });
+    const control = element('span');
+    control.append(trigger,picker);
+    return control;
+  }
+  function openSelection() {
+    const header = page(manager,'组件仓库',()=>open());
+    const chosen = new Set();
+    const rows = new Map();
+    const entries = libraryEntries();
+    const body = element('main');
+    body.className = 'widget-detail widget-selection';
+    output = element('output');
+    output.setAttribute('role','status');
+    const bar = element('div');
+    bar.className = 'widget-selection-bar';
+    const count = element('span');
+    count.setAttribute('aria-live','polite');
+    const toggleAll = button('全选',()=>{
+      if (chosen.size===entries.length) chosen.clear();
+      else for (const item of entries) chosen.add(item.id);
+      update();
+    });
+    const controls = element('div');
+    controls.className = 'widget-library-actions';
+    const download = action('导出所选组件',()=>exportWidgets(entries.filter(item=>chosen.has(item.id))),'download');
+    const remove = action('删除所选组件',()=>confirmRemoval([...chosen],openSelection),'trash');
+    controls.append(download,remove);
+    header.lastChild.replaceWith(controls);
+    function update() {
+      for (const [id,control] of rows) control.setAttribute('aria-pressed',String(chosen.has(id)));
+      count.textContent = `已选 ${chosen.size} 项`;
+      toggleAll.textContent = chosen.size && chosen.size===entries.length ? '取消全选' : '全选';
+      download.disabled = remove.disabled = !chosen.size;
+    }
+    bar.append(count,toggleAll);
+    body.append(bar);
+    for (const item of entries) {
+      const control = row(item.name,item.kind ? types[item.kind]?.name || '' : '',()=>{
+        if (chosen.has(item.id)) chosen.delete(item.id);
+        else chosen.add(item.id);
+        update();
+      });
+      const mark = element('span');
+      mark.className = 'widget-selection-mark';
+      mark.setAttribute('aria-hidden','true');
+      mark.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">${icons.check}</svg>`;
+      control.prepend(mark);
+      rows.set(item.id,control);
+      body.append(control);
+    }
+    if (!entries.length) body.append(element('p','仓库暂无可选组件'));
+    toggleAll.disabled = !entries.length;
+    update();
+    manager.append(body,output);
+  }
+  let libraryBusy = false;
+  const packageFormat = 'wyr-widget-library';
+  const imageType = /^image\/(png|jpeg|webp|gif|avif)$/;
+  const maxPhotoBytes = 20*1024*1024;
+  function photoData(blob) {
+    return new Promise((resolve,reject)=>{
+      const reader = new FileReader();
+      reader.onload = ()=>resolve(String(reader.result).split(',')[1]);
+      reader.onerror = ()=>reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+  async function exportWidgets(items) {
+    if (libraryBusy || !items.length) return;
+    const status = output;
+    libraryBusy = true;
+    try {
+      const entries = [];
+      for (const item of items) {
+        if (item.kind) {
+          entries.push({type:'style',name:item.name,kind:item.kind,values:sanitize(item.kind,item.values)});
+          continue;
+        }
+        const entry = {type:'widget',name:item.name,spec:item.spec ?? null};
+        if (item.spec?.blocks?.some(block=>block.type==='photo')) {
+          const blob = await photoOperation(item.id);
+          if (blob instanceof Blob) entry.photo = {type:blob.type,data:await photoData(blob)};
+        }
+        entries.push(entry);
+      }
+      const file = new Blob([JSON.stringify({format:packageFormat,version:1,entries})],{type:'application/json'});
+      const url = URL.createObjectURL(file);
+      const link = element('a');
+      link.href = url;
+      link.download = '当你回信-小组件-'+new Date().toISOString().slice(0,10)+'.json';
+      manager.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),10000);
+      if (status?.isConnected) status.textContent = `已导出 ${entries.length} 项`;
+    } finally { libraryBusy = false; }
+  }
+  async function packagePhoto(photo) {
+    if (!imageType.test(photo?.type || '') || typeof photo.data!=='string' || !photo.data.length || photo.data.length>Math.ceil(maxPhotoBytes/3)*4) {
+      throw Error('组件照片格式无效或超过 20 MB。');
+    }
+    let decoded;
+    try { decoded = atob(photo.data); }
+    catch { throw Error('组件照片内容无效。'); }
+    const bytes = Uint8Array.from(decoded,char=>char.charCodeAt(0));
+    if (bytes.length>maxPhotoBytes) throw Error('组件照片超过 20 MB。');
+    const file = new Blob([bytes],{type:photo.type});
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return file;
+    } catch { throw Error('组件照片无法显示。'); }
+    finally { URL.revokeObjectURL(url); }
+  }
+  async function importWidgets(file) {
+    let backup;
+    try { backup = JSON.parse(await file.text()); }
+    catch { throw Error('无法读取组件文件，请选择从组件仓库导出的 JSON。'); }
+    if (backup?.format!==packageFormat || backup.version!==1 || !Array.isArray(backup.entries) || !backup.entries.length) {
+      throw Error('请选择从组件仓库导出的 JSON。');
+    }
+    const custom = [], drafts = [], photos = new Map();
+    for (const entry of backup.entries) {
+      const name = cleanText(entry?.name,40);
+      if (entry?.type==='style' && Object.hasOwn(types,entry.kind)) {
+        drafts.push({id:crypto.randomUUID(),kind:entry.kind,name:name||types[entry.kind].name,values:sanitize(entry.kind,entry.values)});
+      } else if (entry?.type==='widget') {
+        const id = 'custom-'+crypto.randomUUID();
+        const spec = entry.spec===null ? null : customSpec(entry.spec);
+        if (entry.photo!==undefined) {
+          if (!spec?.blocks?.some(block=>block.type==='photo')) throw Error('组件文件的照片与区块不匹配。');
+          photos.set(id,await packagePhoto(entry.photo));
+        }
+        custom.push({id,name:name||spec?.name||'新组件',...(spec && {spec}),visible:false});
+      } else throw Error('组件文件中有不支持的项目。');
+    }
+    await updateLibraryMedia(photos);
+    try { store({...state,custom:[...state.custom,...custom],drafts:[...drafts,...state.drafts]}); }
+    catch (error) {
+      if (!custom.some(item=>customItem(item.id))) await updateLibraryMedia(new Map(),[...photos.keys()]).catch(()=>{});
+      throw error;
+    }
+    return backup.entries.length;
+  }
+  async function updateLibraryMedia(photos,removed=[]) {
+    if (!photos.size && !removed.length) return;
+    const db = await openPhotoDB();
+    await new Promise((resolve,reject)=>{
+      const tx = db.transaction(['photos','codeState'],'readwrite');
+      const images = tx.objectStore('photos');
+      const data = tx.objectStore('codeState');
+      for (const [id,photo] of photos) images.put(photo,id);
+      for (const id of removed) {
+        images.delete(id);
+        data.delete(IDBKeyRange.bound([id],[id,[]]));
+      }
+      tx.oncomplete = resolve;
+      tx.onabort = ()=>reject(tx.error || Error('组件文件无法保存'));
+    });
+  }
+  function confirmRemoval(ids,back) {
+    if (libraryBusy || !ids.length) return;
+    const keys = new Set(ids);
+    const items = libraryEntries().filter(item=>keys.has(item.id));
+    if (!items.length) return;
     const confirm = element('dialog');
     confirm.className = 'home-widget-confirm';
+    const title = element('p',items.length===1 ? `删除「${items[0].name}」？` : `删除所选 ${items.length} 项？`);
     const footer = element('footer');
-    confirm.append(element('p','删除「'+draft.name+'」？'),footer);
-    footer.append(button('取消',()=>confirm.close()),button('删除',()=>{
+    const cancel = button('取消',()=>confirm.close());
+    const submit = button('删除',async()=>{
+      if (libraryBusy) return;
+      libraryBusy = submit.disabled = cancel.disabled = true;
       try {
-        const active = {...state.active};
-        if (active[draft.kind]===draft.id) delete active[draft.kind];
-        store({...state,active,drafts:state.drafts.filter(x=>x.id!==draft.id)});
+        const removed = items.filter(item=>!item.kind).map(item=>item.id);
+        const keep = id=>!keys.has(id);
+        const positions = points=>Object.fromEntries(Object.entries(points||{}).filter(([id])=>keep(id)));
+        store({...state,
+          custom:state.custom.filter(item=>keep(item.id)),drafts:state.drafts.filter(item=>keep(item.id)),
+          active:Object.fromEntries(Object.entries(state.active).filter(([,id])=>keep(id))),
+          positions:positions(state.positions),
+          extraPages:state.extraPages.map(entry=>({...entry,customIds:(entry.customIds||[]).filter(keep),positions:positions(entry.positions)})),
+        });
+        for (const id of removed) {
+          if (photoUrls.has(id)) URL.revokeObjectURL(photoUrls.get(id));
+          photoUrls.delete(id);
+        }
+        const cleanup = await Promise.allSettled([
+          updateLibraryMedia(new Map(),removed),
+          window.wyrRemoveOpeningWidgets?.(removed),
+        ]);
         confirm.close();
-        open(draft.kind);
-      } catch (error) { confirm.querySelector('p').textContent = error.message || '操作未完成'; }
-    }));
+        if (preview.open) preview.close();
+        back();
+        if (cleanup.some(result=>result.status==='rejected')) output.textContent = '组件已移除，部分本地附件或开屏记录未能清理。';
+      } catch (error) { title.textContent = error.message || '删除未完成'; }
+      finally { libraryBusy = submit.disabled = cancel.disabled = false; }
+    });
+    confirm.addEventListener('cancel',event=>{ if (submit.disabled) event.preventDefault(); });
     confirm.addEventListener('close',()=>confirm.remove());
-    manager.append(confirm);
+    footer.append(cancel,submit);
+    confirm.append(title,footer);
+    (preview.open ? preview : manager).append(confirm);
     confirm.showModal();
   }
   function stage(kind, values, arrange=false) {
@@ -1581,6 +1815,10 @@
       });
       apply.disabled=current;
       tools.append(apply);
+      if (draft) {
+        const exportStyle = button('导出样式',()=>exportWidgets([draft]).catch(error=>{note.textContent=error.message}),'download');
+        tools.append(exportStyle,button('删除样式',()=>confirmRemoval([draft.id],()=>open(kind)),'trash'));
+      }
     }
     preview.append(area,tools,note);
     previewResize.observe(area);
