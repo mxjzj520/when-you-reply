@@ -170,4 +170,9 @@
 .page-bg.active{touch-action:none}
 .page-bg.active .cover-clock-art :is(.cover-clock-face,.cover-idle-lines,.cover-clock-keys){-webkit-touch-callout:none}
 
-.cover-clock-art [data-widget-off]{display:none!important}
+.cover-clock-art [data-widget-off]:not(.page-bg[data-extra-home] *){display:none!important}
+.page-bg[data-extra-home] .cover-clock-art [data-widget-off]{visibility:hidden!important;pointer-events:none!important}
+.home-page-edge{position:absolute;z-index:20;right:max(0px,env(safe-area-inset-right));top:50%;translate:0 -50%;display:grid;place-items:center;width:26px;height:46px;border-radius:12px 0 0 12px;background:rgba(255,255,255,.12);color:rgba(30,32,40,.38);pointer-events:none}
+.home-page-edge svg{width:16px;height:16px}
+.home-page-edge[hidden]{display:none}
+.wyr-night .home-page-edge{color:rgba(255,255,255,.46)}

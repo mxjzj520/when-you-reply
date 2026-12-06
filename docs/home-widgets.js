@@ -61,11 +61,30 @@
   } catch { state = blank(); }
   state.custom = Array.isArray(state.custom) ? state.custom : [];
   state.hiddenBuiltins = Object.fromEntries(Object.keys(types).filter(key=>state.hiddenBuiltins?.[key]===true).map(key=>[key,true]));
-  const builtinVisible = kind => !state.hiddenBuiltins[kind];
-  function setBuiltinVisible(kind, visible) {
-    const hiddenBuiltins={...state.hiddenBuiltins};
+  state.extraPages = Array.isArray(state.extraPages) ? state.extraPages : [];
+  let pageIndex = Number.isInteger(state.pageIndex) && state.pageIndex > 0 && state.pageIndex <= state.extraPages.length ? state.pageIndex : 0;
+  const layout = () => pageIndex ? state.extraPages[pageIndex-1] : state;
+  const builtinVisible = kind => pageIndex ? layout().builtins.includes(kind) : !state.hiddenBuiltins[kind];
+  const customVisible = item => !!item && (pageIndex ? layout().customIds.includes(item.id) : !!item.visible);
+  const pageTarget = homeLabel => pageIndex ? homeLabel.replace('主页','本页') : homeLabel;
+  function withLayout(next, patch) {
+    if (!pageIndex) return {...next,...patch};
+    const extraPages = next.extraPages.slice();
+    extraPages[pageIndex-1] = {...extraPages[pageIndex-1],...patch};
+    return {...next,extraPages};
+  }
+  function withBuiltin(next, kind, visible) {
+    if (pageIndex) {
+      const builtins = layout().builtins.filter(key=>key!==kind);
+      if (visible) builtins.push(kind);
+      return withLayout(next,{builtins});
+    }
+    const hiddenBuiltins={...next.hiddenBuiltins};
     if(visible) delete hiddenBuiltins[kind]; else hiddenBuiltins[kind]=true;
-    store({...state,hiddenBuiltins});
+    return {...next,hiddenBuiltins};
+  }
+  function setBuiltinVisible(kind, visible) {
+    store(withBuiltin(state,kind,visible));
   }
   state.positions = Object.fromEntries(state.custom.map(item=>[item.id,state.positions?.[item.id]]).filter(([,point])=>point));
   state.shifts = Object.fromEntries(Object.keys(types).flatMap(key=>{
@@ -75,6 +94,10 @@
   function store(next) {
     localStorage.setItem(storage, JSON.stringify(next));
     state = next;
+    renderHome();
+  }
+  function renderHome() {
+    cover.toggleAttribute('data-extra-home', pageIndex>0);
     paint(art);
     renderCustom(art);
     placeAll(art);
@@ -447,7 +470,7 @@
     const previous=new Map([...layer.children].map(node=>[node.dataset.widgetKey,node]));
     const items = sampleId && sampleSpec && !customItem(sampleId) ? [...state.custom, {id:sampleId}] : state.custom;
     for (const item of items) {
-      const spec = item.id === sampleId ? sampleSpec : item.visible && item.spec;
+      const spec = item.id === sampleId ? sampleSpec : customVisible(item) && item.spec;
       if(!spec) continue;
       const mode=root===art?'home': root.dataset.previewSingle && root.dataset.previewSingle!==item.id?'measure':'preview';
       const current=previous.get(item.id);
@@ -611,7 +634,7 @@
     }
     return null;
   }
-  function placeAll(root, scale=1, candidateId, positions=state.positions, shifts=state.shifts) {
+  function placeAll(root, scale=1, candidateId, positions=layout().positions, shifts=layout().shifts) {
     const bounds = root.getBoundingClientRect();
     if (!bounds.width || !bounds.height || root===art && drag?.active) return;
     for (const key of Object.keys(types)) applyShift(root,key,shifts[key]);
@@ -626,7 +649,7 @@
     }
   }
   function positionFor(id, spec) {
-    if(state.positions[id]) return state.positions[id];
+    if(layout().positions[id]) return layout().positions[id];
     const bounds = art.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return null;
     const occupied = occupiedLayout(art,bounds);
@@ -656,7 +679,7 @@
     if (save && held.point) {
       try {
         const field=types[held.key]?'shifts':'positions';
-        const next={...state,[field]:{...state[field],[held.key]:held.point}};
+        const next=withLayout(state,{[field]:{...layout()[field],[held.key]:held.point}});
         localStorage.setItem(storage,JSON.stringify(next));
         state = next;
       } catch { showHomeNotice('位置保存失败'); }
@@ -685,7 +708,7 @@
         drag.box=box;
         drag.dx=drag.x-box.left-box.width/2;
         drag.dy=drag.y-box.top-box.height/2;
-        drag.shift=state.shifts[key]||{x:0,y:0};
+        drag.shift=layout().shifts[key]||{x:0,y:0};
         drag.active=true;
         art.classList.add('widget-dragging');
         node.classList.add('widget-grabbed');
@@ -727,7 +750,8 @@
   art.addEventListener('lostpointercapture',event=>{ if(drag?.id===event.pointerId) finishDrag(false); });
   for (const type of ['click','dblclick']) {
     cover.addEventListener(type,event=>{
-      if (performance.now()<ignoreClicksUntil) {
+      if (event.target.closest('.home-star-menu,.nav-to-write,.cover-tools')) return;
+      if (performance.now()<ignoreClicksUntil || performance.now()<ignoreSwipeClicksUntil) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
@@ -747,6 +771,118 @@
     clearTimeout(noticeTimer);
     noticeTimer=setTimeout(()=>{ notice.hidden=true; },2400);
   }
+
+  const edgeHint = element('output');
+  edgeHint.className = 'home-page-edge';
+  edgeHint.setAttribute('aria-hidden','true');
+  edgeHint.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m10 7 5 5-5 5"/></svg>';
+  edgeHint.hidden = true;
+  cover.append(edgeHint);
+  let swipe, edgeReadyUntil = 0, edgeTimer, pageMotion;
+  let ignoreSwipeClicksUntil = 0;
+  const canSwipe = () => cover.matches('.active.immersive') && !document.querySelector('dialog[open]');
+  const pageControl = '.glass-circle,.glass-bar,.glass-bar-h,.bar-icon,.home-star-menu,.cover-tools,.custom-home-widget,button,input,select,textarea,a,[contenteditable]';
+  function clearEdge() {
+    clearTimeout(edgeTimer);
+    edgeReadyUntil = 0;
+    edgeHint.hidden = true;
+  }
+  function hintNewPage() {
+    edgeReadyUntil = performance.now()+1600;
+    edgeHint.hidden = false;
+    edgeTimer = setTimeout(clearEdge,1600);
+  }
+  function animateArt(from) {
+    pageMotion?.cancel();
+    art.style.removeProperty('translate');
+    if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    pageMotion = art.animate([{translate:`${from}px 0`},{translate:'0 0'}],{duration:230,easing:'cubic-bezier(.2,.72,.3,1)'});
+  }
+  function showHomePage(index, direction, create=false) {
+    const next = {...state,pageIndex:index};
+    if (create) next.extraPages = [...state.extraPages,{builtins:[],customIds:[],positions:{},shifts:{}}];
+    try { localStorage.setItem(storage,JSON.stringify(next)); }
+    catch { animateArt(0); showHomeNotice('页面保存失败'); return; }
+    state = next;
+    pageIndex = index;
+    art.style.removeProperty('translate');
+    renderHome();
+    animateArt(direction*Math.min(cover.clientWidth*.35,150));
+  }
+  function startSwipe(event) {
+    if (!canSwipe() || !event.isPrimary || event.button!==0 || event.target.closest(pageControl)) return;
+    pageMotion?.cancel();
+    swipe = {id:event.pointerId,x:event.clientX,y:event.clientY,offset:0,horizontal:false};
+  }
+  function moveSwipe(event) {
+    if (swipe?.id!==event.pointerId) return;
+    if (drag?.active || !canSwipe()) { endSwipe(event,false); return; }
+    const dx=event.clientX-swipe.x, dy=event.clientY-swipe.y;
+    if (!swipe.horizontal) {
+      if (Math.abs(dy)>11 && Math.abs(dy)>=Math.abs(dx)) { swipe=null; clearEdge(); return; }
+      if (Math.abs(dx)<12 || Math.abs(dx)<Math.abs(dy)*1.25) return;
+      swipe.horizontal = true;
+      finishDrag(false);
+      try { cover.setPointerCapture(event.pointerId); } catch {}
+      window.getSelection()?.removeAllRanges();
+    }
+    event.preventDefault();
+    const neighbor = dx<0 ? pageIndex<state.extraPages.length : pageIndex>0;
+    swipe.offset = dx*(neighbor ? .82 : .23);
+    art.style.translate = `${swipe.offset}px 0`;
+  }
+  function endSwipe(event, allowSwitch) {
+    if (swipe?.id!==event.pointerId) return;
+    const current = swipe;
+    swipe = null;
+    if (cover.hasPointerCapture(event.pointerId)) cover.releasePointerCapture(event.pointerId);
+    if (!current.horizontal) return;
+    ignoreSwipeClicksUntil = performance.now()+240;
+    const dx = event.clientX-current.x;
+    const threshold = Math.max(44,Math.min(76,cover.clientWidth*.15));
+    if (!allowSwitch || !canSwipe() || Math.abs(dx)<threshold) {
+      clearEdge();
+      animateArt(current.offset);
+      return;
+    }
+    const direction = dx<0 ? 1 : -1;
+    const index = pageIndex+direction;
+    const create = index>state.extraPages.length && performance.now()<edgeReadyUntil;
+    clearEdge();
+    if (index>=0 && (index<=state.extraPages.length || create)) showHomePage(index,direction,create);
+    else {
+      animateArt(current.offset);
+      if (direction>0) hintNewPage();
+    }
+  }
+  let tapStart, previousTap;
+  cover.addEventListener('pointerdown',event=>{
+    tapStart = event.isPrimary && event.button===0 && !event.target.closest(pageControl)
+      ? {id:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now()} : null;
+    if (!tapStart) previousTap = null;
+    startSwipe(event);
+  });
+  cover.addEventListener('pointerup',event=>{
+    const tap = tapStart;
+    tapStart = null;
+    const now = performance.now();
+    if (!tap || event.pointerId!==tap.id || event.target.closest(pageControl) ||
+        swipe?.horizontal || now-tap.at>350 || Math.hypot(event.clientX-tap.x,event.clientY-tap.y)>12) {
+      previousTap = null;
+      return;
+    }
+    if (previousTap && now-previousTap.at<400 && Math.hypot(tap.x-previousTap.x,tap.y-previousTap.y)<32) {
+      previousTap = null;
+      cover.classList.toggle('immersive');
+    } else previousTap = {...tap,at:now};
+  });
+  cover.addEventListener('pointercancel',()=>{ tapStart=null; previousTap=null; });
+  cover.setAttribute('data-home-gestures','');
+  document.addEventListener('pointermove',moveSwipe,{passive:false});
+  document.addEventListener('pointerup',event=>endSwipe(event,true));
+  document.addEventListener('pointercancel',event=>endSwipe(event,false));
+  cover.addEventListener('lostpointercapture',event=>endSwipe(event,false));
+  cover.addEventListener('click',()=>{ if (!swipe) clearEdge(); });
 
   const menu = element('div');
   menu.className = 'home-star-menu';
@@ -775,8 +911,20 @@
   });
   new MutationObserver(() => {
     if (!cover.classList.contains('active') || cover.classList.contains('immersive')) toggle(false);
+    if (!canSwipe()) {
+      clearEdge();
+      if (swipe) {
+        const id=swipe.id;
+        swipe=null;
+        if (cover.hasPointerCapture(id)) cover.releasePointerCapture(id);
+        animateArt(0);
+      }
+    }
   }).observe(cover, { attributes: true, attributeFilter: ['class'] });
 
+  const writeButton = cover.querySelector('.nav-to-write');
+  writeButton?.setAttribute('aria-label','下一页，写信');
+  if (writeButton) writeButton.title = '下一页 · 写信';
   const manager = element('dialog');
   manager.className = 'home-widget-dialog';
   manager.setAttribute('aria-label','主页小组件');
@@ -868,9 +1016,9 @@
     sample.append(visual);
     const toggleRow = element('div');
     toggleRow.className = 'widget-detail-toggle';
-    const status = element('span', visible ? '主页显示中' : '未在主页显示');
+    const status = element('span', pageTarget(visible ? '主页显示中' : '未在主页显示'));
     status.dataset.visible = String(visible);
-    const change = button(visible ? '从主页移下' : enableLabel, () => {
+    const change = button(pageTarget(visible ? '从主页移下' : enableLabel), () => {
       try {
         toggle(!visible);
         open(kind, true);
@@ -883,7 +1031,7 @@
   }
   function open(kind, focusToggle = false) {
     const custom = kind && customItem(kind);
-    const title = custom ? custom.name : kind ? types[kind].name : '主页小组件';
+    const title = custom ? custom.name : kind ? types[kind].name : pageIndex ? '第 '+(pageIndex+1)+' 页小组件' : '主页小组件';
     const header = page(manager,title,()=>kind ? open() : manager.close());
     const assistant = action('设计助手', () => launchStudio(kind), 'design');
     assistant.className = 'widget-assistant';
@@ -911,7 +1059,7 @@
     const arrange=button('摆放组件',()=>showPreview(undefined,undefined,null,undefined,true),'move');
     arrange.append(element('span','摆放'));
     arrangement.append(arrange);
-    if (Object.keys(state.positions).length || Object.keys(state.shifts).length) arrangement.append(action('恢复默认位置',()=>{
+    if (Object.keys(layout().positions).length || Object.keys(layout().shifts).length) arrangement.append(action('恢复默认位置',()=>{
       layoutReset();
     }));
     if (arrangement.childElementCount) body.append(arrangement);
@@ -949,7 +1097,7 @@
     const note=element('p','恢复所有组件的默认位置？');
     box.append(note,footer);
     footer.append(button('取消',()=>box.close()),button('恢复',()=>{
-      try { store({...state,positions:{},shifts:{}}); box.close(); open(); }
+      try { store(withLayout(state,{positions:{},shifts:{}})); box.close(); open(); }
       catch (error) { note.textContent=error.message; }
     }));
     box.addEventListener('close',()=>box.remove());
@@ -1048,17 +1196,22 @@
   }
   function updateCustom(id, patch) {
     const item=customItem(id);
-    const next={...item,...patch};
-    const positions={...state.positions};
-    if (patch.visible) {
-      const point=positionFor(id,next.spec)||{x:.5,y:.5};
-      positions[id]=point;
+    const next={...item,id,...patch};
+    const positions={...layout().positions};
+    if (patch.visible) positions[id]=positionFor(id,next.spec)||{x:.5,y:.5};
+    if (pageIndex) next.visible=!!item?.visible;
+    const custom=item ? state.custom.map(entry=>entry.id===id ? next : entry) : [...state.custom,next];
+    let pagePatch={positions};
+    if (pageIndex && patch.visible!==undefined) {
+      const customIds=layout().customIds.filter(key=>key!==id);
+      if (patch.visible) customIds.push(id);
+      pagePatch={positions,customIds};
     }
-    store({...state,positions,custom:state.custom.map(item=>item.id===id ? next : item)});
+    store(withLayout({...state,custom},pagePatch));
   }
   function showCustomLibrary(body,item) {
     if (item.spec) {
-      detailOverview(body, item.id, customVisual(item), () => showPreview(item.id, item.spec), item.visible,
+      detailOverview(body, item.id, customVisual(item), () => showPreview(item.id, item.spec), customVisible(item),
         '添加到主页', visible => updateCustom(item.id, {visible}));
     }
     if (item.spec?.mode==='code') body.append(row('编辑代码','',()=>openCodeEditor(item)));
@@ -1154,19 +1307,19 @@
     status.setAttribute('role','status');
     status.hidden=true;
     area.append(status);
-    const positions={...state.positions}, shifts={...state.shifts};
+    const positions={...layout().positions}, shifts={...layout().shifts};
     const changed=new Set();
     let fullscreen=false;
     const apply=arrange ? button('应用位置',()=>{
       try {
-        const nextPositions={...state.positions}, nextShifts={...state.shifts};
+        const nextPositions={...layout().positions}, nextShifts={...layout().shifts};
         for (const key of changed) {
           if (types[key]) {
             if (shifts[key].x || shifts[key].y) nextShifts[key]=shifts[key];
             else delete nextShifts[key];
           } else nextPositions[key]=positions[key];
         }
-        store({...state,positions:nextPositions,shifts:nextShifts});
+        store(withLayout(state,{positions:nextPositions,shifts:nextShifts}));
         changed.clear();
         apply.hidden=true;
         if (manager.open && manager.querySelector('.widget-grid')) open();
@@ -1362,7 +1515,7 @@
   });
   function showPreview(kind, values, draft, suggestedName, arrange=false) {
     previewResize?.disconnect();
-    const header = page(preview,'主页预览',()=>preview.close());
+    const header = page(preview,pageTarget('主页预览'),()=>preview.close());
     preview.classList.remove('widget-full');
     const area = stage(kind,values,arrange);
     let full;
@@ -1397,8 +1550,7 @@
           try {
             const title=name.value.trim()||values.name;
             const patch={name:title,spec:{...values,name:title},visible};
-            if (item) updateCustom(kind,patch);
-            else store({...state,custom:[...state.custom,{id:kind,...patch}]});
+            updateCustom(kind,patch);
             if (manager.open) open(kind);
             note.textContent=visible?'已应用':'已保存';
             if (visible) { add.textContent='使用中'; add.disabled=true; }
@@ -1407,13 +1559,13 @@
           } catch (error) { note.textContent=error.message; }
         }
         const save=button('仅保存',()=>commit(false));
-        const add=button(item?.visible?'更新主页':'添加到主页',()=>commit(true));
+        const add=button(pageTarget(customVisible(item)?'更新主页':'添加到主页'),()=>commit(true));
         tools.classList.add('custom-widget-save');
         tools.append(name);
-        if (!item?.visible) tools.append(save);
+        if (!customVisible(item)) tools.append(save);
         tools.append(add);
-      } else if (!item.visible) {
-        tools.append(button('添加到主页',()=>{
+      } else if (!customVisible(item)) {
+        tools.append(button(pageTarget('添加到主页'),()=>{
           try { updateCustom(kind,{visible:true}); open(kind); preview.close(); }
           catch(error) { note.textContent=error.message; }
         }));
@@ -1435,13 +1587,11 @@
       }));
     } else {
       const current=builtinVisible(kind)&&(state.active[kind]||null)===(draft?.id||null);
-      const apply=button(current?'使用中':'应用到主页',()=>{
+      const apply=button(current?'使用中':pageTarget('应用到主页'),()=>{
         try {
           const active={...state.active};
           if (draft) active[kind]=draft.id; else delete active[kind];
-          const hiddenBuiltins={...state.hiddenBuiltins};
-          delete hiddenBuiltins[kind];
-          store({...state,active,hiddenBuiltins});
+          store(withBuiltin({...state,active},kind,true));
           if (manager.open) open(kind);
           apply.textContent='使用中';apply.disabled=true;
         } catch(e){note.textContent=e.message;}
@@ -1555,8 +1705,7 @@ ${JSON.stringify(codeExample,null,2)}`;
       draw(html){const {key,values}=resolve(html);return stage(key,values);},
     };
   }
-  paint(art);
-  renderCustom(art);
+  renderHome();
   new ResizeObserver(()=>placeAll(art)).observe(art);
   new MutationObserver(()=>{
     if(!cover.classList.contains('active')) finishDrag(false);
@@ -1567,7 +1716,7 @@ ${JSON.stringify(codeExample,null,2)}`;
   const refresh = () => {
     if(document.hidden) return;
     for(const stage of document.querySelectorAll('dialog[open] .widget-preview-stage')) refreshWidgetTime(stage);
-    if(cover.classList.contains('active') && state.custom.some(item=>item.visible)) {
+    if(cover.classList.contains('active') && state.custom.some(customVisible)) {
       refreshWidgetTime(art);
       art.querySelectorAll('iframe.custom-widget-script').forEach(themeFrame);
     }
