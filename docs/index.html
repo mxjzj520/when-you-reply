@@ -975,7 +975,7 @@ on('.nav-draft-edit-back','click',function(){var ta=$('.letter-input');if(ta)sav
 on('.nav-to-reply','click',function(){show('reply')});
 on('.nav-reply-back','click',function(){if(readingLetter?.from==='history'){renderH();show('history')}else show('write')});
 on('.nav-to-history','click',function(){if(rP)rP.classList.add('hidden');renderH();show('history')});
-on('.nav-history-back','click',function(){restoreSnapshot();lastP=currentReply?.q || '';lastResp=currentReply?.a || '';if(!lR.classList.contains('loading'))renderAndApplyFonts(lR,lastResp,'char');show('reply')});
+on('.nav-history-back','click',function(){restoreSnapshot();lastP=currentReply?.q || '';lastResp=currentReply?.a || '';lastReplyTurn=currentReply?.turn || null;if(!lR.classList.contains('loading'))renderAndApplyFonts(lR,lastResp,'char');show('reply')});
 on('.nav-clear-history','click',function(){showConfirmModal('\u786e\u5b9a\u6e05\u7a7a\u6240\u6709\u5386\u53f2\uff1f',function(ok){if(ok){saveH([]);renderH()}})});
 on('.nav-to-inbox','click',function(){if(rP)rP.classList.add('hidden');renderInbox();show('inbox')});
 on('.nav-inbox-back','click',function(){show('reply')});
@@ -1091,6 +1091,7 @@ function showArchivedReply(item){
   lR.classList.remove('loading');
   lastP = item.q;
   lastResp = item.a;
+  lastReplyTurn = item.turn || {id:crypto.randomUUID(), startedAt:item.ts, legacy:true};
   applySnapshot('reply',item.snapshot,'history');
   renderAndApplyFonts(lR,item.a,'char',item.snapshot);
   lR.scrollTop = 0;
@@ -1121,7 +1122,7 @@ function switchCharacter(role) {
   restoreSnapshot();
   ++replyViewToken;
   lastP = lastResp = '';
-  currentReply = null;
+  currentReply = lastReplyTurn = null;
   lR.replaceChildren();
   lR.classList.remove('loading');
   setCurCharId(role.charId);
@@ -1145,14 +1146,31 @@ function switchCharacter(role) {
 }
 
 var lR=$('.letter-response'),lastP='',lastResp='';
-let replyViewToken = 0, currentReply = null;
+let replyViewToken = 0, currentReply = null, lastReplyTurn = null;
 const DEFAULT_REPLY_SYSTEM = '你是一位擅于写信的角色。以角色身份回信。';
 const DEFAULT_REPLY_FORMAT = '【格式要求】回复第一行用【标题：xxx】为回信起名，然后换行正文。标题要有意境。\n正文可按需要使用：「重点」、（旁白）、[time:时间]、行首 # 标题、独占一行的 ---。也可用 Markdown 的 **加粗**、*斜体*、列表、引用和代码。';
 on('.reply-format-reset','click',()=>{$('.config-reply-format').value = DEFAULT_REPLY_FORMAT});
-function bCtx(p){var c=getCtx(),n=parseInt(c.letterCount)||0,hs=new Set((c.letterHidden||'').split(',').filter(value=>value.trim()).map(Number).filter(function(x){return!isNaN(x)})),h=getH(),m=[];if(n>0){var r=h.slice(0,n);for(var i=r.length-1;i>=0;i--){if(hs.has(i)||r[i].hidden)continue;m.push({role:'user',content:stripForAI(r[i].q)});m.push({role:'assistant',content:r[i].a})}}return m}
+function bCtx(turn, retry) {
+  const config = getCtx();
+  const count = Math.max(0, parseInt(config.letterCount, 10) || 0);
+  const hiddenIndexes = new Set(String(config.letterHidden || '').split(',').filter(value=>value.trim()).map(Number));
+  if (!count) return [];
+  const turns = new Map();
+  getH().forEach((entry,index)=>{
+    if (entry.hidden || hiddenIndexes.has(index)) return;
+    if (entry.turn?.id === turn.id || (retry && entry.ts >= turn.startedAt)) return;
+    const key = entry.turn?.id ?? index;
+    if (!turns.has(key)) turns.set(key,entry);
+  });
+  const recent = Array.from(turns.values()).sort((a,b)=>(b.turn?.startedAt ?? b.ts ?? 0)-(a.turn?.startedAt ?? a.ts ?? 0)).slice(0,count);
+  return recent.reverse().flatMap(entry=>[
+    {role:'user', content:stripForAI(entry.q)},
+    {role:'assistant', content:entry.a},
+  ]);
+}
 
 on('.send-new-btn','click',function(){if(roleCacheId!==getCurCharId())return;if(rP)rP.classList.add('hidden');var p=getCurrentLetterText().trim();if(!p)return;var c=L(K.cfg,{});if(!c.url||!c.key){if(lR)lR.textContent='\u8bf7\u5148\u914d\u7f6eAPI';return}lastP=p;restoreSnapshot();addToInbox(p);if(lR){lR.textContent='';lR.classList.add('loading')}doReq(c,p);if(PluginAPI.onLetterSend)try{PluginAPI.onLetterSend(p)}catch(e){}});
-on('.regen-btn','click',function(){if(roleCacheId!==getCurCharId())return;if(rP)rP.classList.add('hidden');if(!lastP)return;var c=L(K.cfg,{});if(!c.url||!c.key)return;restoreSnapshot();if(lR){lR.textContent='';lR.classList.add('loading')}doReq(c,lastP)});
+on('.regen-btn','click',function(){if(roleCacheId!==getCurCharId())return;if(rP)rP.classList.add('hidden');if(!lastP)return;var c=L(K.cfg,{});if(!c.url||!c.key)return;restoreSnapshot();if(lR){lR.textContent='';lR.classList.add('loading')}doReq(c,lastP,lastReplyTurn)});
 on('.letter-input','keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();clearTimeout(_dsT);saveCurrentLetterText(this.value);show('reply');$('.send-new-btn')?.click()}});
 
 const bookKey='wyr.prompt-blocks.v1';
@@ -1168,8 +1186,10 @@ presetButton.onclick=()=>{if(!presetList.hidden)return closeBookPresets();preset
 function bookRow(x={}){const el=document.createElement('details');el.className='book-row';el.innerHTML='<summary><span class="book-title"></span><small></small></summary><div class="book-body"><input class="book-name" type="text" aria-label="区块名称" placeholder="区块名称"><div class="book-level-line"><span>优先级</span><div class="book-levels" role="group" aria-label="优先级"></div></div><textarea class="book-text" aria-label="区块内容" placeholder="区块内容"></textarea><div class="book-actions"><button type="button" class="book-import">导入文档</button><button type="button" class="book-remove">移除</button></div></div>';const q=s=>el.querySelector(s);q('.book-name').value=x.name||'';q('.book-text').value=x.text||'';const title=()=>q('.book-title').textContent=q('.book-name').value||'未命名区块';title();q('.book-name').oninput=title;function choose(v){el.dataset.priority=v;q('small').textContent=levelText[v];el.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.level===v)))}for(const v of levels){const b=document.createElement('button');b.type='button';b.dataset.level=v;b.textContent=levelText[v];b.onclick=()=>choose(v);q('.book-levels').append(b)}choose(level(x.priority));q('.book-remove').onclick=()=>el.remove();q('.book-import').onclick=()=>importPrompt(t=>q('.book-text').value=t);$('.world-rows').append(el);return el}
 on('.world-add','click',()=>{const el=bookRow();el.open=true;el.querySelector('input').focus()});
 function readBookForm(){return Array.from($$('.book-row'),el=>({name:el.querySelector('.book-name').value.trim(),priority:el.dataset.priority,text:el.querySelector('.book-text').value}))}
-function doReq(c,p){
+function doReq(c,p,previousTurn = null){
   const roleId = getCurCharId(), view = ++replyViewToken;
+  const turn = previousTurn || {id:crypto.randomUUID(), startedAt:Date.now()};
+  lastReplyTurn = turn;
   const belongsToView = ()=>roleId === getCurCharId() && view === replyViewToken;
   const replySnapshot = takeSnapshot('reply');
   const format = (typeof c.replyFormat === 'string' ? c.replyFormat : DEFAULT_REPLY_FORMAT).trim();
@@ -1178,7 +1198,7 @@ function doReq(c,p){
   var up=localStorage.getItem(K.userP);if(up)sys.push({role:'system',content:'[\u7528\u6237\u4fe1\u606f]\n'+up});
   const rolePrompt = getRolePrompt(roleId).trim();
   if (rolePrompt) sys.push({role:'system', content:'[角色提示词]\n'+rolePrompt});
-  var cleanText=stripForAI(p);var imgUrls=extractImgUrls(p);var ctx=bCtx(p);
+  var cleanText=stripForAI(p);var imgUrls=extractImgUrls(p);var ctx=bCtx(turn,Boolean(previousTurn));
   async function sendReq(userContent) {
     ctx.push({role:'user',content:userContent});
     let endpoint = c.url.replace(/\/+$/,'');
@@ -1189,8 +1209,8 @@ function doReq(c,p){
       const data = await response.json();
       const result = pT(stripThinking(data.choices?.[0]?.message?.content || ''));
       const snapshot = await replySnapshot;
-      await addH(roleId,p,result.body,result.title,snapshot);
-      if (roleId === getCurCharId() && (!currentReply || currentReply.view < view)) currentReply = {q:p,a:result.body,view};
+      await addH(roleId,p,result.body,result.title,snapshot,turn);
+      if (roleId === getCurCharId() && (!currentReply || currentReply.view < view)) currentReply = {q:p,a:result.body,view,turn};
       if (belongsToView()) {
         lR.classList.remove('loading');
         lastResp = result.body;
@@ -1205,13 +1225,16 @@ function doReq(c,p){
   }
   if(imgUrls.length>0){Promise.all(imgUrls.slice(0,4).map(function(u){return imgUrlToBase64(u).catch(function(){return null})})).then(function(b64s){var parts=[{type:'text',text:cleanText}];b64s.forEach(function(b){if(b)parts.push({type:'image_url',image_url:{url:b}})});sendReq(parts)}).catch(function(){sendReq(cleanText)})}else{sendReq(cleanText)}
 }
-function addH(roleId,q,a,title,snapshot){
+function addH(roleId,q,a,title,snapshot,turn){
   return runRoleTask(async ()=>{
     if (roleId === 'default' && namedDefaultRole) roleId = namedDefaultRole;
     const key = charDK('hist',roleId);
     const current = roleCacheId === roleId && roleId === getCurCharId();
     const previous = current ? getH() : (await dbG(DT,key) || []);
-    const history = [{q,a,title:title || '',ts:Date.now(),pinned:false,hidden:false,snapshot},...previous].slice(0,200);
+    const entries = turn.legacy ? previous.map(entry=>
+      !entry.turn && entry.ts === turn.startedAt && entry.q === q ? {...entry,turn} : entry
+    ) : previous;
+    const history = [{q,a,title:title || '',ts:Date.now(),pinned:false,hidden:false,snapshot,turn},...entries].slice(0,200);
     if (current) _cache.hist = history;
     await dbP(DT,key,history);
     if (roleCacheId === roleId && roleId === getCurCharId() && curPage === 'history') renderH();
@@ -1503,7 +1526,7 @@ on('.char-import-trigger','click',function(e){e.preventDefault();impJ(function(d
 
 on('.export-all-btn','click',function(e){e.preventDefault();toast('\u6b63\u5728\u5bfc\u51fa...');var curCid=getCurCharId();roleTasks.then(function(){return dbAll(DT)}).then(function(allItems){var cids=[];var prefix1='hist_custom-1787662108853_',prefix2='inbox_custom-1787662108853_';allItems.forEach(function(item){var k=item.key;if(typeof k==='string'){var cid=null;if(k.indexOf(prefix1)===0)cid=k.slice(prefix1.length);else if(k.indexOf(prefix2)===0)cid=k.slice(prefix2.length);if(cid&&cids.indexOf(cid)===-1)cids.push(cid)}});getP(K.preChar).forEach(p=>{if(p.charId&&!cids.includes(p.charId))cids.push(p.charId)});if(cids.indexOf(curCid)===-1)cids.push(curCid);if(cids.indexOf('default')===-1)cids.push('default');return Promise.all(cids.map(function(cid){return Promise.all([dbG(DT,'hist_custom-1787662108853_'+cid).catch(function(){return []}),dbG(DT,'inbox_custom-1787662108853_'+cid).catch(function(){return []})]).then(function(r){return{charId:cid,hist:r[0]||[],inbox:r[1]||[],curLetter:localStorage.getItem(K.curLetter+'_'+cid)||'',replyPrompt:getRolePrompt(cid),charApi:L(K.charApi+'_'+cid,{})}})}))}).then(async function(charData){const fb64={};const usedAssets=new Set(charData.flatMap(role=>[...role.hist,...role.inbox].flatMap(({snapshot:s})=>s?[s.day,s.night,s.font?.file,s.mainFont?.file]:[])));for(const entry of await dbAll(SF)){if(/^letter-/.test(entry.key)&&!usedAssets.has(entry.key))continue;const arr=new Uint8Array(entry.data),chunks=[];for(let i=0;i<arr.length;i+=8192)chunks.push(String.fromCharCode(...arr.subarray(i,i+8192)));fb64[entry.key]=btoa(chunks.join(''))}dlJ({materialFontFiles:Object.fromEntries(Object.entries(fb64).filter(([k])=>/^(?:font:[0-9a-f-]{36}|letter-(?:bg|font):[0-9a-f]{64})$/.test(k))),type:'full_config',version:23,curCharId:getCurCharId(),charData:charData,cfg:L(K.cfg,{}),theme:L(K.theme,{}),chara:localStorage.getItem(K.chara)||'',userP:localStorage.getItem(K.userP)||'',fontUrl:localStorage.getItem(K.fontUrl)||'',fontName:localStorage.getItem(K.fontName)||'',fontB64:fb64['custom']||'',fontUrlU:localStorage.getItem(K.fontUrlU)||'',fontNameU:localStorage.getItem(K.fontNameU)||'',fontB64U:fb64['custom-user']||'',fontUrlC:localStorage.getItem(K.fontUrlC)||'',fontNameC:localStorage.getItem(K.fontNameC)||'',fontB64C:fb64['custom-char']||'',promptBlocks:blocks(),ctx:getCtx(),materials:getMats(),matFonts:getMatFonts(),overlayConfig:getOvConfig(),styleAssign:getStyAssign(),preConn:getP(K.preConn),preSys:getP(K.preSys),preTheme:getP(K.preTheme),preChar:getP(K.preChar),asstCfg:L(K.asstCfg,{}),asstPre:getP(K.asstPre),asstConPre:getP(K.asstConPre),charApiPre:getP(K.charApiPre)},'\u56de\u4fe1_\u5907\u4efd.json');toast('\u5bfc\u51fa\u6210\u529f')}).catch(function(){toast('\u5bfc\u51fa\u5931\u8d25')})});
 
-on('.import-all-btn','click',function(e){e.preventDefault();impJ(function(d){if(!d||d.type!=='full_config')return toast('\u4e0d\u5339\u914d');const assetWrites=[];for(const [id,b64] of Object.entries(d.materialFontFiles||{}))if(/^(?:font:[0-9a-f-]{36}|letter-(?:bg|font):[0-9a-f]{64})$/.test(id)&&typeof b64==='string')assetWrites.push(dbP(SF,id,Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer));if(Array.isArray(d.promptBlocks))SV(bookKey,d.promptBlocks);if(d.cfg)SV(K.cfg,d.cfg);if(d.theme)SV(K.theme,d.theme);if(d.chara!=null)localStorage.setItem(K.chara,d.chara);if(d.userP!=null)localStorage.setItem(K.userP,d.userP);if(d.fontUrl!=null)localStorage.setItem(K.fontUrl,d.fontUrl);if(d.fontName)localStorage.setItem(K.fontName,d.fontName);if(d.fontB64){localStorage.removeItem(K.fontB64);dbP(SF,'custom',Uint8Array.from(atob(d.fontB64),function(c){return c.charCodeAt(0)}).buffer)}if(d.fontUrlU!=null)localStorage.setItem(K.fontUrlU,d.fontUrlU);if(d.fontNameU)localStorage.setItem(K.fontNameU,d.fontNameU);if(d.fontB64U){localStorage.removeItem(K.fontB64U);dbP(SF,'custom-user',Uint8Array.from(atob(d.fontB64U),function(c){return c.charCodeAt(0)}).buffer)}if(d.fontUrlC!=null)localStorage.setItem(K.fontUrlC,d.fontUrlC);if(d.fontNameC)localStorage.setItem(K.fontNameC,d.fontNameC);if(d.fontB64C){localStorage.removeItem(K.fontB64C);dbP(SF,'custom-char',Uint8Array.from(atob(d.fontB64C),function(c){return c.charCodeAt(0)}).buffer)}if(d.ctx)SV(K.ctx,d.ctx);if(d.materials)saveMats(d.materials);if(d.matFonts)saveMatFonts(d.matFonts);if(d.overlayConfig)saveOvConfig(d.overlayConfig);if(d.styleAssign)saveStyAssign(d.styleAssign);if(d.preConn)saveP(K.preConn,d.preConn);if(d.preSys)saveP(K.preSys,d.preSys);if(d.preTheme)saveP(K.preTheme,d.preTheme);if(d.preChar)saveP(K.preChar,d.preChar);if(d.asstCfg)SV(K.asstCfg,d.asstCfg);if(d.asstPre)saveP(K.asstPre,d.asstPre);if(d.asstConPre)saveP(K.asstConPre,d.asstConPre);if(d.charApiPre)saveP(K.charApiPre,d.charApiPre);restoreSnapshot();++replyViewToken;currentReply=null;if(d.curCharId)setCurCharId(d.curCharId);roleCacheId=null;var ps=assetWrites;if(d.charData&&Array.isArray(d.charData)){d.charData.forEach(function(cd){if(!cd.charId)return;if(cd.hist&&cd.hist.length)ps.push(dbP(DT,'hist_custom-1787662108853_'+cd.charId,cd.hist));if(cd.inbox&&cd.inbox.length)ps.push(dbP(DT,'inbox_custom-1787662108853_'+cd.charId,cd.inbox));if(cd.curLetter){try{localStorage.setItem(K.curLetter+'_'+cd.charId,cd.curLetter)}catch(e){}}if(typeof cd.replyPrompt==='string')setRolePrompt(cd.charId,cd.replyPrompt);if(cd.charApi)SV(K.charApi+'_'+cd.charId,cd.charApi)})}else if(d.charApi){SV(K.charApi+'_'+getCurCharId(),d.charApi)}applyTheme(L(K.theme,{}));applyOverlay();applyFont();Promise.all(ps).then(function(){return loadCharCache()}).then(function(){lastP='';lastResp='';renderWritePage();if(lR){lR.innerHTML='';lR.classList.remove('loading')}toast('\u5bfc\u5165\u6210\u529f')}).catch(function(){toast('\u5bfc\u5165\u6210\u529f')})})});
+on('.import-all-btn','click',function(e){e.preventDefault();impJ(function(d){if(!d||d.type!=='full_config')return toast('\u4e0d\u5339\u914d');const assetWrites=[];for(const [id,b64] of Object.entries(d.materialFontFiles||{}))if(/^(?:font:[0-9a-f-]{36}|letter-(?:bg|font):[0-9a-f]{64})$/.test(id)&&typeof b64==='string')assetWrites.push(dbP(SF,id,Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer));if(Array.isArray(d.promptBlocks))SV(bookKey,d.promptBlocks);if(d.cfg)SV(K.cfg,d.cfg);if(d.theme)SV(K.theme,d.theme);if(d.chara!=null)localStorage.setItem(K.chara,d.chara);if(d.userP!=null)localStorage.setItem(K.userP,d.userP);if(d.fontUrl!=null)localStorage.setItem(K.fontUrl,d.fontUrl);if(d.fontName)localStorage.setItem(K.fontName,d.fontName);if(d.fontB64){localStorage.removeItem(K.fontB64);dbP(SF,'custom',Uint8Array.from(atob(d.fontB64),function(c){return c.charCodeAt(0)}).buffer)}if(d.fontUrlU!=null)localStorage.setItem(K.fontUrlU,d.fontUrlU);if(d.fontNameU)localStorage.setItem(K.fontNameU,d.fontNameU);if(d.fontB64U){localStorage.removeItem(K.fontB64U);dbP(SF,'custom-user',Uint8Array.from(atob(d.fontB64U),function(c){return c.charCodeAt(0)}).buffer)}if(d.fontUrlC!=null)localStorage.setItem(K.fontUrlC,d.fontUrlC);if(d.fontNameC)localStorage.setItem(K.fontNameC,d.fontNameC);if(d.fontB64C){localStorage.removeItem(K.fontB64C);dbP(SF,'custom-char',Uint8Array.from(atob(d.fontB64C),function(c){return c.charCodeAt(0)}).buffer)}if(d.ctx)SV(K.ctx,d.ctx);if(d.materials)saveMats(d.materials);if(d.matFonts)saveMatFonts(d.matFonts);if(d.overlayConfig)saveOvConfig(d.overlayConfig);if(d.styleAssign)saveStyAssign(d.styleAssign);if(d.preConn)saveP(K.preConn,d.preConn);if(d.preSys)saveP(K.preSys,d.preSys);if(d.preTheme)saveP(K.preTheme,d.preTheme);if(d.preChar)saveP(K.preChar,d.preChar);if(d.asstCfg)SV(K.asstCfg,d.asstCfg);if(d.asstPre)saveP(K.asstPre,d.asstPre);if(d.asstConPre)saveP(K.asstConPre,d.asstConPre);if(d.charApiPre)saveP(K.charApiPre,d.charApiPre);restoreSnapshot();++replyViewToken;currentReply=lastReplyTurn=null;if(d.curCharId)setCurCharId(d.curCharId);roleCacheId=null;var ps=assetWrites;if(d.charData&&Array.isArray(d.charData)){d.charData.forEach(function(cd){if(!cd.charId)return;if(cd.hist&&cd.hist.length)ps.push(dbP(DT,'hist_custom-1787662108853_'+cd.charId,cd.hist));if(cd.inbox&&cd.inbox.length)ps.push(dbP(DT,'inbox_custom-1787662108853_'+cd.charId,cd.inbox));if(cd.curLetter){try{localStorage.setItem(K.curLetter+'_'+cd.charId,cd.curLetter)}catch(e){}}if(typeof cd.replyPrompt==='string')setRolePrompt(cd.charId,cd.replyPrompt);if(cd.charApi)SV(K.charApi+'_'+cd.charId,cd.charApi)})}else if(d.charApi){SV(K.charApi+'_'+getCurCharId(),d.charApi)}applyTheme(L(K.theme,{}));applyOverlay();applyFont();Promise.all(ps).then(function(){return loadCharCache()}).then(function(){lastP='';lastResp='';renderWritePage();if(lR){lR.innerHTML='';lR.classList.remove('loading')}toast('\u5bfc\u5165\u6210\u529f')}).catch(function(){toast('\u5bfc\u5165\u6210\u529f')})})});
 
 
 function exportPrompt(text,name){dlTxt(text,(name||'\u6307\u4ee4')+'.txt')}
