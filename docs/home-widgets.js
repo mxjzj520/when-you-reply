@@ -165,8 +165,8 @@
       const data=event.data;
       if(event.source!==parent || data?.channel!==channel) return;
       if(data.type==='theme') {
-        document.documentElement.style.setProperty('--widget-font',data.theme.font);
-        document.documentElement.style.setProperty('--widget-color',data.theme.color);
+        applyTheme(data.theme);
+        if(Object.hasOwn(data,'fontAsset')) loadFont(data.fontAsset);
         return;
       }
       const job=pending.get(data.requestId);
@@ -175,11 +175,27 @@
       clearTimeout(job.timer);
       if(data.error) job.reject(Error(data.error)); else job.resolve(data.value);
     });
-    function applyTheme() {
-      document.documentElement.style.setProperty('--widget-font',theme.font);
-      document.documentElement.style.setProperty('--widget-color',theme.color);
+    let activeFace=null,fontRequest=0;
+    async function loadFont(asset){
+      const request=++fontRequest;
+      if(!asset){
+        if(activeFace) document.fonts.delete(activeFace);
+        activeFace=null;
+        return;
+      }
+      try {
+        const face=await new FontFace(asset.family,asset.bytes).load();
+        if(request!==fontRequest) return;
+        if(activeFace) document.fonts.delete(activeFace);
+        document.fonts.add(face);
+        activeFace=face;
+      } catch {}
     }
-    applyTheme();
+    function applyTheme(look) {
+      document.documentElement.style.setProperty('--widget-font',look.font);
+      document.documentElement.style.setProperty('--widget-color',look.color);
+    }
+    applyTheme(theme);
     window.Widget=Object.freeze({config:Object.freeze(config),preview:inPreview,store:Object.freeze({
       get:key=>request('get',key),set:(key,value)=>request('set',key,value),remove:key=>request('remove',key),
     })});
@@ -237,13 +253,28 @@
       `<style>html,body{margin:0;background:transparent;color:var(--widget-color,#303030);font:13px var(--widget-font,system-ui)}html{scrollbar-width:none;touch-action:none}*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}button,input,textarea,select{font:inherit}</style>`+
       `<script>(${widgetScript.toString()})(${sourceLiteral(spec.config)},${mode==='preview'},${theme});${extra}<\/script>`+spec.html;
     scriptFrames.set(frame,{id,mode,changes:new Map()});
-    frame.addEventListener('load',()=>themeFrame(frame));
+    frame.addEventListener('load',()=>{
+      scriptFrames.get(frame).fontRevision=undefined;
+      themeFrame(frame);
+    });
     return frame;
   }
   function themeFrame(frame) {
-    const root=frame.closest('.cover-clock-art');
-    if(root) frame.contentWindow?.postMessage({channel:'wyr-code-widget',type:'theme',theme:widgetTheme(root)},'*');
+    const runtime=scriptFrames.get(frame);
+    if(!runtime||!frame.contentWindow) return;
+    const root=frame.closest('.cover-clock-art,.opening-widget-slot')||art;
+    const data={channel:'wyr-code-widget',type:'theme',theme:{...widgetTheme(root),font:widgetTheme(art).font}};
+    const fontAsset=window.wyrGetWidgetFont?.()||null;
+    const revision=fontAsset?.revision??null;
+    if(runtime.fontRevision!==revision){
+      data.fontAsset=fontAsset;
+      runtime.fontRevision=revision;
+    }
+    frame.contentWindow.postMessage(data,'*');
   }
+  window.addEventListener('wyr-system-font-change',()=>{
+    document.querySelectorAll('iframe.custom-widget-script').forEach(themeFrame);
+  });
   window.addEventListener('message',async event=>{
     const data=event.data;
     if(event.origin!=='null'||data?.channel!=='wyr-code-widget') return;

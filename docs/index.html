@@ -1614,7 +1614,36 @@ function toolMask(n){const v=Number.isFinite(Number(n))?Math.max(0,Math.min(100,
 on('.tool-mask','input',function(){toolMask(this.value)});
 function applyTheme(t){paintLook(t);toolMask(t.toolMask);W.classList.toggle('default-ink',!t.text||t.text==='#2c2c2c');W.classList.toggle('default-accent',!t.accent||t.accent==='#1a1a1a');W.style.setProperty('--bg',t.bg||'#fff');W.style.setProperty('--text',t.text||'#2c2c2c');W.style.setProperty('--accent',t.accent||'#1a1a1a');W.style.setProperty('--fsize',(t.fsize||14)+'px')}
 function applyFont(){applyFontMain();applyFontUser();applyFontChar()}
-function applyFontMain(){var u=localStorage.getItem(K.fontUrl);if(u){try{var f=new FontFace('LF_custom-1787662108853','url('+u+')');f.load().then(function(l){document.fonts.add(l);W.style.fontFamily='"LF_custom-1787662108853","\u6977\u4f53",serif'}).catch(function(){lfl()})}catch(e){lfl()}}else lfl();function lfl(){dbG(SF,'custom').then(function(d){if(d){try{var f2=new FontFace('LF_custom-1787662108853',d);f2.load().then(function(l){document.fonts.add(l);W.style.fontFamily='"LF_custom-1787662108853","\u6977\u4f53",serif'}).catch(function(){W.style.fontFamily='"\u6977\u4f53","KaiTi","STKaiti",serif'})}catch(e){W.style.fontFamily='"\u6977\u4f53","KaiTi","STKaiti",serif'}}else W.style.fontFamily='"\u6977\u4f53","KaiTi","STKaiti",serif'}).catch(function(){W.style.fontFamily='"\u6977\u4f53","KaiTi","STKaiti",serif'})}}
+const mainFontFamily='LF_custom-1787662108853';
+let mainFontRequest=0,mainFontAsset=null,mainFontFace=null;
+window.wyrGetWidgetFont=()=>mainFontAsset;
+async function applyFontMain(){
+  const request=++mainFontRequest;
+  const url=localStorage.getItem(K.fontUrl);
+  async function load(bytes){
+    if(!bytes) return null;
+    const face=await new FontFace(mainFontFamily,bytes).load();
+    return {face,bytes};
+  }
+  let loaded;
+  if(url){
+    try {
+      const response=await fetch(url);
+      if(!response.ok) throw Error('Font download failed');
+      loaded=await load(await response.arrayBuffer());
+    } catch {}
+  }
+  if(!loaded){
+    try { loaded=await load(await dbG(SF,'custom')); } catch {}
+  }
+  if(request!==mainFontRequest) return;
+  if(mainFontFace) document.fonts.delete(mainFontFace);
+  mainFontFace=loaded?.face||null;
+  mainFontAsset=loaded ? {family:mainFontFamily,bytes:loaded.bytes,revision:request} : null;
+  if(mainFontFace) document.fonts.add(mainFontFace);
+  W.style.fontFamily=mainFontFace ? '"LF_custom-1787662108853","楷体",serif' : '"楷体","KaiTi","STKaiti",serif';
+  window.dispatchEvent(new Event('wyr-system-font-change'));
+}
 function applyFontUser(){var u=localStorage.getItem(K.fontUrlU);if(u){try{var f=new FontFace('LFU_custom-1787662108853','url('+u+')');f.load().then(function(l){document.fonts.add(l);W.style.setProperty('--font-user','"LFU_custom-1787662108853","\u6977\u4f53",serif')}).catch(function(){lfu()})}catch(e){lfu()}}else lfu();function lfu(){dbG(SF,'custom-user').then(function(d){if(d){try{var f2=new FontFace('LFU_custom-1787662108853',d);f2.load().then(function(l){document.fonts.add(l);W.style.setProperty('--font-user','"LFU_custom-1787662108853","\u6977\u4f53",serif')}).catch(function(){W.style.setProperty('--font-user','var(--font)')})}catch(e){W.style.setProperty('--font-user','var(--font)')}}else W.style.setProperty('--font-user','var(--font)')}).catch(function(){W.style.setProperty('--font-user','var(--font)')})}}
 function applyFontChar(){var u=localStorage.getItem(K.fontUrlC);if(u){try{var f=new FontFace('LFC_custom-1787662108853','url('+u+')');f.load().then(function(l){document.fonts.add(l);W.style.setProperty('--font-char','"LFC_custom-1787662108853","\u6977\u4f53",serif')}).catch(function(){lfc()})}catch(e){lfc()}}else lfc();function lfc(){dbG(SF,'custom-char').then(function(d){if(d){try{var f2=new FontFace('LFC_custom-1787662108853',d);f2.load().then(function(l){document.fonts.add(l);W.style.setProperty('--font-char','"LFC_custom-1787662108853","\u6977\u4f53",serif')}).catch(function(){W.style.setProperty('--font-char','var(--font)')})}catch(e){W.style.setProperty('--font-char','var(--font)')}}else W.style.setProperty('--font-char','var(--font)')}).catch(function(){W.style.setProperty('--font-char','var(--font)')})}}
 

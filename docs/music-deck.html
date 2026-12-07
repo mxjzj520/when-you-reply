@@ -552,7 +552,7 @@ function restorePlayback(){
   try { saved=JSON.parse(localStorage.getItem(playbackKey)); } catch {}
   const known=playlist.find(([song])=>identity(song)===saved?.track);
   const last=known || playlist.find(([song])=>identity(song)===recent[0]);
-  if(last) selectGroup(last,'recent',known&&Number.isFinite(saved.time)?Math.max(0,saved.time):0);
+  if(last) selectGroup(last,'recent',0);
 }
 function saveLibrary(){try{localStorage.setItem('wyr.library.v1',JSON.stringify({tracks:playlist,recent,lists,art:[...artMap].slice(-200)}));return true}catch{statusText('设备空间不足，歌单未能保存');return false}}
 function statusText(text){const el=document.createElement('p');el.className='empty';el.setAttribute('role','status');el.textContent=text;$('#queued').append(el)}

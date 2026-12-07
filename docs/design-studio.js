@@ -280,7 +280,9 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       widgetPicker.append(pick);
     }
   }
-  function render(){clean();body.previewSource=tab==='预览'?ws.html:null;header.insertBefore(nav,more);const title=$('header b');title.textContent=widget?.custom?widget.name:widget?'设计助手':'UI 设计';title.hidden=!widget;f('name').hidden=!!widget;renderWidgetPicker();a('new').hidden=true;a('sendMail').hidden=!!widget;foot.hidden=tab!=='对话';const panes=widget?['对话','预览','素材']:['对话','预览','源码','素材','预览收藏'];for(const t of panes){const b=button(t,()=>{if(t==='预览收藏')return gallery();tab=t;render()});b.setAttribute('aria-current',String(t===tab));if(t==='对话'||t==='预览')nav.append(b);else{b.dataset.viewTool=t;tools.append(b)}}if(tab==='预览'&&ws.html){const full=button('全屏预览',()=>reading(true));full.dataset.viewTool='全屏';tools.append(full)}sendIcon(!!run);if(tab==='对话'){for(const m of ws.messages){const row=node('article',null,'turn');row.dataset.role=m.role;displayTurn(row,m);if(m.version){const b=button('预览此稿',()=>version(m.version));b.className='preview-link';row.append(b)}if(m.failed){const actions=node('div',null,'error-actions');actions.append(iconAction('查看错误详情','info',()=>errorDetails(m.failed)),iconAction('放回输入栏','restore',()=>{if(ws.draft.trim()){status('请先处理输入栏中的文字');return}ws.draft=m.text;f('draft').value=m.text;ws.files.forEach(x=>x.ai=m.files.includes(x.id));save();render();f('draft').focus()}));row.append(actions)}addTurnAction(row,m);body.append(row)}if(run)body.append(node('p',liveText||'正在连接…','typing'));if(!ws.messages.length)body.append(node('p',widget?.custom?'描述组件要显示什么、怎么操作':widget?'描述想要的组件样式':'从一个界面想法开始','empty'));$('.pending').textContent=ws.files.filter(x=>x.ai).map(x=>x.name).join(' · ');body.scrollTop=body.scrollHeight}
+  function render(){clean();body.previewSource=tab==='预览'?ws.html:null;header.insertBefore(nav,more);const title=$('header b');title.textContent=widget?.custom?widget.name:widget?'设计助手':'UI 设计';title.hidden=!widget;f('name').hidden=!!widget;renderWidgetPicker();a('new').hidden=true;a('sendMail').hidden=!!widget;foot.hidden=tab!=='对话';const panes=widget?['对话','预览','素材']:['对话','预览','源码','素材','预览收藏'];for(const t of panes){const b=button(t,()=>{if(t==='预览收藏')return gallery();tab=t;render()});b.setAttribute('aria-current',String(t===tab));if(t==='对话'||t==='预览')nav.append(b);else{b.dataset.viewTool=t;tools.append(b)}}if(tab==='预览'&&ws.html){const full=button('全屏预览',()=>reading(true));full.dataset.viewTool='全屏';tools.append(full)}sendIcon(!!run);if(tab==='对话'){for(const [index,m] of ws.messages.entries()){
+      if(run&&index===retryIndex){body.append(node('p',liveText||'正在连接…','typing'));continue}
+      const row=node('article',null,'turn');row.dataset.role=m.role;displayTurn(row,m);if(m.version){const b=button('预览此稿',()=>version(m.version));b.className='preview-link';row.append(b)}if(m.failed){const actions=node('div',null,'error-actions');actions.append(iconAction('查看错误详情','info',()=>errorDetails(m.failed)),iconAction('放回输入栏','restore',()=>{if(ws.draft.trim()){status('请先处理输入栏中的文字');return}ws.draft=m.text;f('draft').value=m.text;ws.files.forEach(x=>x.ai=m.files.includes(x.id));save();render();f('draft').focus()}));row.append(actions)}addTurnAction(row,m);body.append(row)}if(run&&retryIndex===null)body.append(node('p',liveText||'正在连接…','typing'));if(!ws.messages.length)body.append(node('p',widget?.custom?'描述组件要显示什么、怎么操作':widget?'描述想要的组件样式':'从一个界面想法开始','empty'));$('.pending').textContent=ws.files.filter(x=>x.ai).map(x=>x.name).join(' · ');body.scrollTop=body.scrollHeight}
     if(tab==='预览'&&widget&&ws.html){
       const stage = widget.draw(ws.html);
       widgetResize = new ResizeObserver(stage.alignWidgets);
@@ -332,7 +334,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   a('models').onclick=guard(async()=>{const c=formConfig();const res=await request(c,'models',{signal:AbortSignal.timeout(20000)});if(!res.ok)throw Error('获取模型失败：'+res.status);const j=await res.json();f('models').replaceChildren(...(j.data||[]).map(x=>button(x.id,()=>{f('model').value=x.id})));if(!j.data?.length)f('settingMsg').textContent='未返回模型，可手动填写'});a('styleFile').onclick=()=>f('styleFile').click();f('styleFile').onchange=guard(async()=>{if(f('styleFile').files[0])f('style').value=await f('styleFile').files[0].text()});
   const dataURL=file=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(file)});
   async function content(m){if(!m.files?.length)return m.text;const parts=[{type:'text',text:m.text||'参考这些文件'}];for(const k of m.files){const file=await op('files','get',k);if(!file)throw Error('缺少对话引用的文件');if(/^image\/(png|jpeg|webp|gif)$/.test(file.type))parts.push({type:'image_url',image_url:{url:await dataURL(file)}});else if(file.type.startsWith('text/')||/\.(txt|html?|css|js|jsx|tsx|md|json|svg)$/i.test(file.name))parts.push({type:'text',text:file.name+'\n'+await file.text()});else throw Error(file.name+' 无法作为模型输入，请在素材中取消选给 AI，仍可交稿')}return parts}
-  let liveText='',paint=0;
+  let liveText='',paint=0,retryIndex=null;
   function live(raw){raw=publicNote(raw).text;const cut=raw.search(/```|<!doctype|<html\b/i);liveText=(cut<0?raw:raw.slice(0,cut)).trim()||(cut>=0?'正在绘制界面…':'正在回复…');if(!paint)paint=requestAnimationFrame(()=>{paint=0;const line=body.querySelector('.typing');if(!line)return;const follow=body.scrollHeight-body.scrollTop-body.clientHeight<48;line.textContent=liveText;if(follow)body.scrollTop=body.scrollHeight})}
   async function answer(res,onActivity,onText){
     if(!res.ok){const hint=({401:'请检查密钥',403:'当前密钥无权使用该模型',413:'请求过大，请减少参考材料',429:'限流或额度不足'})[res.status]||'请检查接口与模型';throw Error('接口返回 '+res.status+'：'+hint+'，未自动重试')}
@@ -352,7 +354,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     if(ws.messages[userIndex]?.role!=='user') return;
     const control=userMessage
       ? iconAction('编辑并重新发送','edit',()=>editMessage(index))
-      : iconAction('重新回复','retry',()=>generate({source:userIndex,retry:true}));
+      : iconAction('重新回复','retry',()=>generate({source:userIndex,replaceReply:index}));
     control.disabled=!!run;
     const content=node('div',null,'turn-content');
     content.append(...row.childNodes);
@@ -388,7 +390,8 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     const version=work.messages.slice(0,source).findLast(m=>m.role==='assistant'&&m.version)?.version;
     return work.versions.find(v=>v.no===version)?.html||'';
   }
-  async function generate({source=null,text,retry=false}={}) {
+  async function generate({source=null,text,replaceReply=null}={}) {
+    const retry=replaceReply!==null;
     if(run||!ws) return;
     if(!cfg.url||!cfg.model) { settings(); return; }
     const work=ws, context=widget, config={...cfg};
@@ -409,6 +412,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     else if(draft) message.baseDraft=draft;
     const history=work.messages.slice(0,origin??work.messages.length).filter(m=>!m.failed&&m.state!=='waiting');
     const controller=run=new AbortController();
+    retryIndex=replaceReply;
     const userIndex=retry ? source : work.messages.push(message)-1;
     if(!existing) {
       chosen.forEach(file=>file.ai=false);
@@ -444,7 +448,9 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       if(html&&context) context.previewHTML(html);
       const version=html?setVersion(html):0;
       message.state='sent';
-      work.messages.push({role:'assistant',text:raw,label:label||(version?'第 '+version+' 稿':raw),version,replyTo:userIndex});
+      const response={role:'assistant',text:raw,label:label||(version?'第 '+version+' 稿':raw),version,replyTo:userIndex};
+      if(retry) work.messages[replaceReply]=response;
+      else work.messages.push(response);
       await save();
     } catch(error) {
       const failure=expired ? expired+'超时：连续 3 分钟没有收到新数据。当前稿已保留，未自动重试。'
@@ -454,6 +460,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     } finally {
       clearTimeout(timeout);
       run=null;
+      retryIndex=null;
       sendIcon(false);
       a('sendMail').disabled=false;
       if(tab==='对话') render();
