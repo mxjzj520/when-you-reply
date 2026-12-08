@@ -46,11 +46,57 @@ async function start(){books=await WYR.store.get('books',[]);render();}
 const ready=start().catch(error=>{status.textContent=error.message;throw error});
 form.addEventListener('submit',async event=>{event.preventDefault();const title=input.value.trim();if(!title)return;const add=form.querySelector('button');add.disabled=true;try{await ready;const next=[title,...books];await WYR.store.set('books',next);books=next;render();input.value='';status.textContent='';}catch(error){status.textContent=error.message;}finally{add.disabled=false;}});`,
   };
-  const defaultPrompt = `你是「当你回信」的 App 助手。把用户的想法做成可实际使用的全屏小应用。用户想要讨论或询问时正常对话。用户要求制作或修改时，先简短说明做了什么，再输出一份完整、可独立运行的 App。你可以做多个页面、表单、离线工具、图表、游戏、编辑器或互动作品。根据用户真正需要的流程设计界面和交互。每个操作都要有实际行为。照顾手机触控、键盘输入、空状态、读写失败及窄屏滚动。保留现稿中未要求修改的行为，以及已有数据。`;
-  const instruction = `输出契约：用一个闭合的 json 代码块交付一个 JSON 对象，字段是 name、html、css、js，值都是字符串。html 是 body 内的片段，css 是完整样式，js 是完整脚本。直接在 JS 里用 DOM、Canvas、事件和定时器，无需外部库或在线资源。App 运行在独立页面中。需要多个视图时在 App 内切换，不要跳转外站。图像可使用内联 SVG、data 或 blob。用 CSS 变量 --app-ink、--app-paper、--app-wash、--app-rule 和继承字体兼容日夜主题。宿主已经提供关闭入口和手机安全区。
-保存数据时使用 await WYR.store.get(key, fallback)、await WYR.store.set(key, value)、await WYR.store.remove(key)。值必须是 JSON 可表示的数据。先读数据再渲染，写入成功后再更新界面。修改旧应用时复用原有存储键与数据结构，如有必要，兼容读取旧值。预览里的保存只作用于当次预览。不要使用 localStorage、IndexedDB、fetch 或宿主登录凭据。需要设置页时可在 App 内制作表单并用同样的接口保存。
-可运行示例：
-${JSON.stringify(example,null,2)}`;
+  // App 创作规范参考「梦想家」的 SYS_PROMPT，运行约定与示例按本站重写。
+  const taskExample = {
+    name:'待办清单',
+    html:
+      '<div class="tasks"><header><h1>待办清单</h1><nav aria-label="页面"><button type="button" data-view="list" aria-pressed="true">清单</button><button type="button" data-view="settings" aria-pressed="false">设置</button></nav></header>'+
+      '<main><section id="list"><form id="add"><label for="task">新事项</label><div class="entry"><input id="task" maxlength="100" required placeholder="写下要做的事"><button>添加</button></div></form><p id="empty">还没有事项</p><ul id="items"></ul></section>'+
+      '<section id="settings" hidden><form id="options"><label for="accent">强调色</label><input id="accent" type="text" value="#52627c" maxlength="7" pattern="#[A-Fa-f0-9]{6}" required><label for="size">字号 <span id="size-value">13 px</span></label><input id="size" type="range" min="13" max="20" value="13"><label class="check"><input id="hide-done" type="checkbox">隐藏已完成</label><button>保存设置</button></form></section></main><output role="status"></output></div>',
+    css:[
+      '.tasks{--accent:var(--app-ink);--text-size:13px;width:min(100%,540px);min-height:100dvh;margin:auto;display:flex;flex-direction:column;font-size:var(--text-size)}',
+      'header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;background:var(--app-paper);border-bottom:1px solid var(--app-rule);z-index:1}h1{margin:0;font-size:1.15em}nav,.entry{display:flex;gap:8px}',
+      'main{width:100%;padding:22px 16px;flex:1}form{display:grid;gap:10px;max-width:420px}ul{list-style:none;padding:0;margin:14px 0}li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--app-rule)}li label{overflow-wrap:anywhere}li label:has(:checked){text-decoration:line-through}',
+      'button,input:not([type=checkbox]){min-height:44px;font:inherit;color:inherit}button{border:0;border-radius:8px;background:transparent;padding:0 10px;cursor:pointer}button[aria-pressed=true]{box-shadow:inset 0 -2px var(--accent)}button:active{opacity:.7}button:disabled{opacity:.5}button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:2px}',
+      'input:not([type=checkbox]){width:100%;min-width:0;border:0;border-radius:8px;padding:0 10px;background:var(--app-wash)}input{accent-color:var(--accent)}.check{display:flex;gap:8px;align-items:center;min-height:44px}.entry input{flex:1}.entry button,#options button{background:var(--app-wash)}output{min-height:1.5em;padding:0 16px 8px}',
+    ].join('\n'),
+    js:[
+      'const root=document.querySelector(".tasks"), list=document.querySelector("#items"), empty=document.querySelector("#empty"), status=document.querySelector("output");',
+      'const add=document.querySelector("#add"), options=document.querySelector("#options"), title=document.querySelector("#task"), accent=document.querySelector("#accent"), size=document.querySelector("#size"), hideDone=document.querySelector("#hide-done");',
+      'const defaults={accent:"#52627c",size:13,hideDone:false}; let data={tasks:[],settings:defaults}; let busy=false;',
+      'function view(id){for(const tab of root.querySelectorAll("[data-view]")) tab.setAttribute("aria-pressed",String(tab.dataset.view===id)); for(const panel of root.querySelectorAll("main section")) panel.hidden=panel.id!==id;}',
+      'function render(){const {settings}=data;root.style.setProperty("--accent",settings.accent);root.style.setProperty("--text-size",settings.size+"px");const tasks=data.tasks.filter(item=>!settings.hideDone||!item.done);empty.hidden=tasks.length>0;empty.textContent=data.tasks.length?"没有未完成的事项":"还没有事项";list.replaceChildren(...tasks.map(item=>{const row=document.createElement("li"),label=document.createElement("label"),tick=document.createElement("input");label.className="check";tick.type="checkbox";tick.checked=item.done;label.append(tick,document.createTextNode(item.title));tick.onchange=()=>update({tasks:data.tasks.map(task=>task.id===item.id?{...task,done:tick.checked}:task)});row.append(label);return row}));}',
+      'function lock(value){busy=value;for(const control of root.querySelectorAll("form button,#items input"))control.disabled=value;}',
+      'async function update(patch,after){if(busy)return;lock(true);try{await ready;const next={...data,...patch};await WYR.store.set("todo-app-v1",next);data=next;after?.();status.textContent="已保存";}catch(error){status.textContent=error.message||"保存失败";}finally{render();lock(false);}}',
+      'for(const tab of root.querySelectorAll("[data-view]"))tab.onclick=()=>view(tab.dataset.view);',
+      'size.oninput=()=>{document.querySelector("#size-value").textContent=size.value+" px";};',
+      'lock(true);const ready=WYR.store.get("todo-app-v1",data).then(saved=>{data={tasks:Array.isArray(saved?.tasks)?saved.tasks:[],settings:{...defaults,...saved?.settings}};accent.value=data.settings.accent;size.value=data.settings.size;hideDone.checked=data.settings.hideDone;size.oninput();render();lock(false);});ready.catch(error=>{status.textContent=error.message||"读取失败";});',
+      'add.onsubmit=event=>{event.preventDefault();const value=title.value.trim();if(!value||busy)return;update({tasks:[{id:crypto.randomUUID(),title:value,done:false},...data.tasks]},()=>{title.value="";title.focus()});};',
+      'options.onsubmit=event=>{event.preventDefault();update({settings:{accent:accent.value,size:Number(size.value),hideDone:hideDone.checked}});};',
+    ].join('\n'),
+  };
+  const defaultPrompt = [
+    '你是「当你回信」的 App 助手。把用户的想法做成可日常使用的完整站内 App。用用户的语言沟通。讨论需求时正常回答。要求制作或修改时，简短说清完成的功能，再交付完整代码。常规细节直接决定，只有选择会改变核心流程且用户未说明时才提问。',
+    '## 先把功能做完整\n明确用户进入后怎样开始、怎样完成任务、怎样确认结果。按需求做真正可用的多页面、列表、表单、设置、筛选、编辑器、离线工具或游戏。为每个显示出来的按钮接好事件。处理空列表、无结果、非法输入、取消、重复提交、加载和读写失败。删除或覆盖重要内容前给确认或撤销。输入失败时保留用户填的内容，并给出下一步。',
+    '## 全屏与导航\nApp 在独立的全屏内容区运行。先适配 320px 窄屏，再用 max-width 和弹性布局适配宽屏。页内使用 100% 宽度，需铺满时使用容器高度或 100dvh。可用 flex、grid、minmax(0,1fr)、clamp 和相对单位。只有内容区域滚动，顶栏或底栏确实需常驻时再固定。避免固定像素宽度、100vw 引起的横向溢出、双重滚动，以及软键盘挡住当前输入或提交按钮。宿主负责外层安全区和退出。页内贴边的浮层或底栏按需留出安全距离，不叠加宿主顶栏留白。',
+    '用一个根节点和语义化区域组织结构。多视图用 hidden 或条件渲染搭配 data-view 管理。切页时同步当前标签状态、标题和焦点。子页返回上一级时保留原有筛选、表单和必要的滚动位置。底部导航只在有多个主要入口时使用，通常放 3–5 项。减少重复标题、解释和装饰。',
+    '## 界面和手感\n用户指定风格时按要求执行。默认参考本站小组件助手和清淡的 iOS 界面。用白色系页面、轻微的冷灰分隔和少量强调色。以 8px 间距网格为基准，正文跟随宿主默认的 13px 字体。输入和常用按钮可用 8–10px 圆角，重点卡片约 12–16px，圆形留给确实需要的图标或交互。阴影和模糊只给浮层或确有需要的层级，保持边缘干净。重要文字可读，状态不只靠颜色区别。',
+    '操作图标使用同一套线宽的内联 SVG，用 currentColor 跟随主题。图标可以小，点击区至少 44×44px。只显示图标时补 aria-label。保留键盘可见焦点，去掉浏览器蓝色触摸高光。触摸有轻微按压反馈，过渡指定属性并尊重 prefers-reduced-motion。可以隐藏滚动条，滚动要保留。长按、拖动和画布操作响应 Pointer Events，只在对应操作区禁用系统手势，不影响页面滚动和正常点击。',
+    '## 日间和夜间\n两种模式都要可用。背景、正文、输入、浮层和细线使用运行器提供的 CSS 变量或由它们派生的语义变量。定制色通过 :root[data-night=true] 调整。若 App 提供自己的强调色设置，保证两种模式都看得清。Canvas 等必须在 JS 中取色的内容，读取计算后的 CSS 变量，监听根节点 data-night 或样式的变化并重绘。',
+    '## 设置和本地数据\n用户要调节颜色、文字、尺寸、排序或开关时，用设置图标或设置页收纳。按需用可输入的色号、带数值的滑杆和有标签的开关，设置页跟随日夜主题。初始化时以默认值为底合并已保存设置。颜色、字号等用 CSS 变量更新。表单先验证再保存，确认成功后再更新界面。写入失败时保留旧值和输入。',
+    '优先保持旧项目的存储键和字段。增加字段时补默认值。改结构时兼容旧记录并做一次明确的数据迁移。草稿、记录和设置按需求分别持久化。重开 App 应能恢复。避免每帧保存，防止未完成的异步读取覆盖用户刚做的修改。滚动列表、弹层、提示和键盘操作用真实交互自查。',
+    '## 继续改稿和交付前自查\n以本轮提供的完整 App 稿为基准，保留用户未点名要改的页面、交互、个性化设置和已有记录。逐项核对首次打开、完成主要操作、空状态与错误、退出重开、窄屏触控和夜间显示，然后按下方运行说明输出全部源码。禁止占位、省略号、伪代码和“同上一版”。',
+  ].join('\n\n');
+  const instruction = [
+    '## 输出约定\n先用一两句用户语言说明完成了什么。需要出稿时附一个有闭合标记的 json 代码块，包含一个合法 JSON 对象。name、html、css、js 四个字段都是字符串。HTML 写 body 片段，CSS 和 JS 分别放入各自字段。字符串内的换行和引号按 JSON 转义。使用独立根节点和事件监听器。运行器先挂载 HTML，再运行 JS。每次交付完整四项，不输出额外的替换片段或单独 SVG 代码块。App 图标在仓库里单独选择。App 内图标直接写在 HTML 里。',
+    '## 可用能力\n使用原生 HTML、CSS 和 JS。可用 DOM、MutationObserver、ResizeObserver、定时器、requestAnimationFrame、CSS 动画、自定义属性、SVG、Canvas 2D、设备支持时的 WebGL，以及触控、键盘、拖拽与 contenteditable。表单可用文件、范围、日期、时间等原生输入。导入本地文件用 File.text() 或 FileReader 并校验格式。导出用 Blob、URL.createObjectURL 和 a.download，导出后释放 URL。图片和音视频可用 data: 或 blob:。Web Worker 使用本地 Blob。可用能力以浏览器支持为准，给无法使用的控件准备回退。',
+    '## 宿主提供的接口\nWYR.store.get(key, fallback) 读取本 App 的一个值，缺少时返回 fallback。WYR.store.set(key, value) 保存一个可 JSON 序列化的值，WYR.store.remove(key) 删除一个键。三个方法都返回 Promise。键长 1–100 个字符，整个 App 的本地数据限约 100 万 JSON 字符。正式版持久化，预览使用本次预览的空白临时存储。预览中的数据不会进入正式版。',
+    '运行环境为隔离页面。使用 WYR.store 完成持久化。外部网络、CDN、宿主 DOM、账号与密钥，以及定位、相机和麦克风均未开放。站内表单使用 submit 事件和 preventDefault() 在 App 内处理。外部页面跳转不作为必需流程。用 SVG、文件导入或本地输入替代依赖外部资源的步骤。',
+    '使用 --app-paper、--app-ink、--app-wash、--app-rule、--app-font 获取跟随宿主的纸面、正文、浅底、分隔线和字体。JS 读取 document.documentElement.dataset.night === "true" 判断日夜。纸面和字体按需求可通过自己的主题变量扩展。宿主提供返回入口。',
+    '## 完整示例 1：阅读记录（表单与持久化）\n'+JSON.stringify(example,null,2),
+    '## 完整示例 2：待办清单（多视图、可调外观、设置持久化）\n'+JSON.stringify(taskExample,null,2),
+    '示例仅用于说明实现方式。生成时按用户要求设计实际流程和界面，可保留用户指定的文案、布局和功能。',
+  ].join('\n\n');
 
   function parse(source) {
     if (typeof source !== 'string' || source.length > maxSource) throw Error('App 源码过大');
@@ -270,7 +316,7 @@ ${JSON.stringify(example,null,2)}`;
       initialHTML:item.source,
       previewHTML:parse,
       onClose() { if (manager.open) detail(apps.find(app=>app.id===item.id)||item); },
-      draw(source) { return runtimeFrame(item,parse(source),true); },
+      draw(source,previewGestures) { return runtimeFrame(item,parse(source),true,previewGestures); },
       async show(source) {
         const spec = parse(source);
         const current = apps.find(app=>app.id===item.id) || item;
@@ -404,7 +450,7 @@ ${JSON.stringify(example,null,2)}`;
     parent.postMessage({appBridge:'ready'},'*');
   }
   const baseStyle = `:root{--app-paper:#fff;--app-ink:#26282e;--app-wash:#f4f6f9;--app-rule:#eceff3;--app-font:system-ui,sans-serif;color-scheme:light}:root[data-night=true]{--app-paper:#202320;--app-ink:#eef0ee;--app-wash:#303530;--app-rule:#414741;color-scheme:dark}*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{min-height:100%;margin:0;background:var(--app-paper);color:var(--app-ink);font:13px/1.6 var(--app-font);scrollbar-width:none}button,input,textarea,select{font:inherit}`;
-  function runtimeFrame(item,spec,preview) {
+  function runtimeFrame(item,spec,preview,previewGestures) {
     const frame = create('iframe');
     frame.className = 'home-app-frame';
     frame.title = spec.name || item.name;
@@ -412,7 +458,9 @@ ${JSON.stringify(example,null,2)}`;
     frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'");
     frame.referrerPolicy='no-referrer';
     const csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'";
-    frame.srcdoc=`<!doctype html><html lang="zh-CN" data-night="${theme().night}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${baseStyle}</style></head><body><script>(${bootstrap.toString()})(${literal(spec)});<\/script></body></html>`;
+    const gestureScript=previewGestures ? `(${previewGestures.toString()})();` : '';
+    const gestureStyle=previewGestures ? 'html{touch-action:manipulation}' : '';
+    frame.srcdoc=`<!doctype html><html lang="zh-CN" data-night="${theme().night}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${baseStyle}${gestureStyle}</style></head><body><script>${gestureScript}(${bootstrap.toString()})(${literal(spec)});<\/script></body></html>`;
     runtimes.set(frame,{id:item.id,preview,data:Object.create(null),queue:Promise.resolve()});
     return frame;
   }

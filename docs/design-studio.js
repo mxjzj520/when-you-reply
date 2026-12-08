@@ -68,7 +68,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   `);
   dialog.querySelector('style').append(`
   #wyr-design .tools-menu{position:absolute;z-index:4;right:max(12px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 44px);min-width:112px;background:var(--paper);padding:3px 9px;box-shadow:0 4px 20px #0001;border-radius:8px}#wyr-design .tools-menu button{display:block;width:100%;text-align:start;min-height:44px}#wyr-design header nav{padding:0;gap:0}#wyr-design header nav button{padding:0 6px}#wyr-design header{padding-left:max(8px,env(safe-area-inset-left),calc((100vw - 810px)/2));padding-right:max(8px,env(safe-area-inset-right),calc((100vw - 810px)/2))}
-  #wyr-design.reading{height:auto;inset:0}#wyr-design.reading>header,#wyr-design.reading>.pending,#wyr-design.reading>output{display:none}#wyr-design.reading .body{margin:0;width:100%;max-width:none;padding:0}#wyr-design .leave-preview{position:absolute;z-index:2;right:max(8px,env(safe-area-inset-right));top:max(4px,env(safe-area-inset-top));width:44px;height:44px;padding:0;background:var(--paper);color:var(--ink);border-radius:50%;opacity:.8}
+  #wyr-design.reading{height:auto;inset:0}#wyr-design.reading>header,#wyr-design.reading>.pending,#wyr-design.reading>output{display:none}#wyr-design.reading .body{margin:0;width:100%;max-width:none;padding:0}
   `);
   dialog.querySelector('style').append(`
   #wyr-design .sheet{background:#fff;width:min(440px,92%);padding:20px 22px;border:0;color:#313238}#wyr-design .sheet h3{text-align:left;font-weight:600;font-size:14px;margin:0 0 14px}#wyr-design .sheet label{grid-template-columns:none;display:block;padding:7px 0;border:0;font-size:11px;color:#5c6065}#wyr-design .sheet label input,#wyr-design .sheet label textarea{display:block;margin-top:3px;border:0;border-bottom:1px solid #eceef0;background:white;padding:7px 0;font-size:13px;color:#232528}#wyr-design .sheet footer{position:sticky;bottom:0;background:var(--paper);margin:14px 0 0;padding:6px 0 0}#wyr-design .sheet summary{font-size:12px}#wyr-design .sheet::backdrop{background:rgb(30 35 40 / .10)}
@@ -110,11 +110,14 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   function exportPreview(){addEventListener('message',async e=>{if(e.source!==parent||e.data!=='wyr:snapshot'||!e.ports[0])return;const port=e.ports[0];try{await document.fonts.ready;const el=document.documentElement,w=el.clientWidth,h=Math.max(el.clientHeight,el.scrollHeight),scale=Math.min(3,8192/Math.max(w,h),Math.sqrt(16000000/(w*h)));const blob=await htmlToImage.toBlob(el,{width:w,height:h,pixelRatio:scale,backgroundColor:getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)'?'#fff':getComputedStyle(el).backgroundColor,filter:n=>!['SCRIPT','META','TITLE'].includes(n.tagName)});port.postMessage(blob)}catch(err){port.postMessage({error:err.message})}finally{port.close()}})}
   function toggleTools(on){tools.hidden=!on;more.setAttribute('aria-expanded',String(on))}toggleTools(false);
   dialog.addEventListener('click',e=>{if(!more.contains(e.target))toggleTools(false)});
-  const exit=button('×',()=>reading(false));exit.className='leave-preview';exit.hidden=true;exit.title='退出全屏预览';exit.setAttribute('aria-label',exit.title);dialog.append(exit);
-  function reading(on){if(on&&(!dialog.open||tab!=='预览'||!body.querySelector('iframe,.widget-preview-stage')))return;dialog.classList.toggle('reading',on);const stage=body.querySelector('.widget-preview-stage');if(stage){stage.editLayout(on);requestAnimationFrame(stage.alignWidgets)}exit.hidden=!on||!!stage;toggleTools(false)}
-  window.addEventListener('message',e=>{const frame=body.querySelector('iframe');if(dialog.open&&frame&&e.source===frame.contentWindow&&e.origin==='null'&&e.data==='wyr:preview:toggle')reading(exit.hidden)});
-  function previewGestures(){let last=null,down=null,touchTime=-Infinity;const toggle=()=>parent.postMessage('wyr:preview:toggle','*');const blocked=e=>e.target.closest?.('a,button,input,textarea,select,label,video,audio,[contenteditable=true],[role=button]');addEventListener('dblclick',e=>{if(!blocked(e)&&performance.now()-touchTime>700){e.preventDefault();toggle()}},true);addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;if(!e.isPrimary||blocked(e)){down=last=null;return}down=[e.clientX,e.clientY,performance.now()]},true);addEventListener('pointercancel',()=>{down=last=null},true);addEventListener('pointerup',e=>{if(!down)return;const now=performance.now(),x=e.clientX,y=e.clientY,d=down;down=null;if(blocked(e)||now-d[2]>320||Math.hypot(x-d[0],y-d[1])>12){last=null;return}if(last&&now-last[2]<360&&Math.hypot(x-last[0],y-last[1])<24){last=null;touchTime=now;toggle()}else last=[x,y,now]},true);addEventListener('keydown',e=>{if(e.key==='Escape')parent.postMessage('wyr:preview:escape','*')})}
-  window.addEventListener('message',e=>{if(!exit.hidden&&(e.data==='wyr:preview:escape'||(widget?.kind==='app'&&e.data?.appBridge==='escape'))&&e.origin==='null'&&e.source===body.querySelector('iframe')?.contentWindow)reading(false)});
+  function reading(on){if(on&&(!dialog.open||tab!=='预览'||!body.querySelector('iframe,.widget-preview-stage')))return;dialog.classList.toggle('reading',on);const stage=body.querySelector('.widget-preview-stage');if(stage){stage.editLayout(on);requestAnimationFrame(stage.alignWidgets)}toggleTools(false)}
+  window.addEventListener('message',e=>{
+    const frame=body.querySelector(':scope > iframe');
+    if(!dialog.open||tab!=='预览'||!frame||e.source!==frame.contentWindow||e.origin!=='null')return;
+    if(e.data==='wyr:preview:toggle')reading(!dialog.classList.contains('reading'));
+    if(e.data==='wyr:preview:escape')reading(false);
+  });
+  function previewGestures(){let last=null,down=null,touchTime=-Infinity;const toggle=()=>parent.postMessage('wyr:preview:toggle','*');const blocked=e=>e.target.isContentEditable||e.target.closest?.('a,button,input,textarea,select,label,summary,video,audio,[role=button],[role=slider],[draggable=true]');addEventListener('dblclick',e=>{if(!blocked(e)&&performance.now()-touchTime>700){e.preventDefault();toggle()}},true);addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;if(!e.isPrimary||blocked(e)){down=last=null;return}down=[e.clientX,e.clientY,performance.now()]},true);addEventListener('pointermove',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>12)down=last=null},true);addEventListener('pointercancel',()=>{down=last=null},true);addEventListener('pointerup',e=>{if(!down)return;const now=performance.now(),x=e.clientX,y=e.clientY,d=down;down=null;if(blocked(e)||now-d[2]>320||Math.hypot(x-d[0],y-d[1])>12){last=null;return}if(last&&now-last[2]<360&&Math.hypot(x-last[0],y-last[1])<24){last=null;touchTime=now;toggle()}else last=[x,y,now]},true);addEventListener('keydown',e=>{if(e.key==='Escape')parent.postMessage('wyr:preview:escape','*')})}
   const previousDefault='你是应用界面设计师。根据对话和当前稿修改界面。需要出稿时返回完整可独立预览的 HTML（含内联 CSS 和必要的 JS），放入一个 html 代码块，不依赖外部资源。';
   const priorSystem='你是为手机和桌面应用出稿的界面设计师。以用户的参考图、现有稿和本轮修改要求为准，保留未要求改动的交互和视觉层级。讨论时直接用简短 Markdown 回复；需要出稿时输出一个完整的 html 代码块，内含 HTML、CSS 和必要的 JS，使用内联资源，不依赖网络。紧凑屏幕也要能触控、滚动、阅读；隐藏滚动条但保留滑动，去掉触屏点击高光，保留键盘焦点。遵循用户指定的颜色和字体，不加无关说明。';
   const layoutDefault=priorSystem+' 用正常文档流排列按钮与正文。工具栏空间不足时换行或收进菜单；不要用绝对定位堆按钮。检查 320、390 像素和桌面宽度的长标题、长按钮与滚动内容；正文不被固定底栏遮住，触控目标至少 44 像素。';
@@ -280,7 +283,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       widgetPicker.append(pick);
     }
   }
-  function render(){clean();body.previewSource=tab==='预览'?ws.html:null;header.insertBefore(nav,more);const title=$('header b');title.textContent=widget?.custom?widget.name:widget?'设计助手':'UI 设计';title.hidden=!widget;f('name').hidden=!!widget;renderWidgetPicker();a('new').hidden=true;a('sendMail').hidden=!!widget;foot.hidden=tab!=='对话';const panes=widget?['对话','预览',...(widget.kind==='app'?['源码']:[]),'素材']:['对话','预览','源码','素材','预览收藏'];for(const t of panes){const b=button(t,()=>{if(t==='预览收藏')return gallery();tab=t;render()});b.setAttribute('aria-current',String(t===tab));if(t==='对话'||t==='预览')nav.append(b);else{b.dataset.viewTool=t;tools.append(b)}}if(tab==='预览'&&ws.html){const full=button('全屏预览',()=>reading(true));full.dataset.viewTool='全屏';tools.append(full)}sendIcon(!!run);if(tab==='对话'){for(const [index,m] of ws.messages.entries()){
+  function render(){clean();body.previewSource=tab==='预览'?ws.html:null;header.insertBefore(nav,more);const title=$('header b');title.textContent=widget?.custom?widget.name:widget?'设计助手':'UI 设计';title.hidden=!widget;f('name').hidden=!!widget;renderWidgetPicker();a('new').hidden=true;a('sendMail').hidden=!!widget;foot.hidden=tab!=='对话';const panes=widget?['对话','预览',...(widget.kind==='app'?['源码']:[]),'素材']:['对话','预览','源码','素材','预览收藏'];for(const t of panes){const b=button(t,()=>{if(t==='预览收藏')return gallery();tab=t;render()});b.setAttribute('aria-current',String(t===tab));if(t==='对话'||t==='预览')nav.append(b);else{b.dataset.viewTool=t;tools.append(b)}}sendIcon(!!run);if(tab==='对话'){for(const [index,m] of ws.messages.entries()){
       if(run&&index===retryIndex){body.append(node('p',liveText||'正在连接…','typing'));continue}
       const row=node('article',null,'turn');row.dataset.role=m.role;displayTurn(row,m);if(m.version){const b=button('预览此稿',()=>version(m.version));b.className='preview-link';row.append(b)}if(m.failed){const actions=node('div',null,'error-actions');actions.append(iconAction('查看错误详情','info',()=>errorDetails(m.failed)),iconAction('放回输入栏','restore',()=>{if(ws.draft.trim()){status('请先处理输入栏中的文字');return}ws.draft=m.text;f('draft').value=m.text;ws.files.forEach(x=>x.ai=m.files.includes(x.id));save();render();f('draft').focus()}));row.append(actions)}addTurnAction(row,m);body.append(row)}if(run&&retryIndex===null)body.append(node('p',liveText||'正在连接…','typing'));if(!ws.messages.length)body.append(node('p',widget?.kind==='app'?'描述你想做的 App':widget?.custom?'描述组件要显示什么、怎么操作':widget?'描述想要的组件样式':'从一个界面想法开始','empty'));$('.pending').textContent=ws.files.filter(x=>x.ai).map(x=>x.name).join(' · ');body.scrollTop=body.scrollHeight}
     if(tab==='预览'&&widget?.kind==='app'&&ws.html){
@@ -300,11 +303,11 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
             apply.disabled=invalid || apply.getAttribute('aria-label')==='已应用';
           }
         }));
-        actions.append(iconAction('全屏预览 App','expand',()=>reading(true)),apply);
+        actions.append(apply);
         const error = node('output',null,'app-runtime-error');
         error.hidden=true;
         error.setAttribute('role','status');
-        const frame = widget.draw(draft);
+        const frame = widget.draw(draft,previewGestures);
         let invalid = false;
         apply.disabled = true;
         frame.addEventListener('app-ready',()=>{ apply.disabled = invalid; });
@@ -406,7 +409,8 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       if(!text&&!message.files?.length) { field.focus(); return; }
       if(run) return;
       box.close();
-      await generate({source:index,text});
+      const reply=ws.messages.findIndex((turn,i)=>i>index&&turn.role==='assistant'&&(turn.replyTo??priorUser(i))===index);
+      await generate({source:index,text,replaceReply:reply<0?null:reply});
     });
     footer.append(iconAction('取消编辑','close',()=>box.close()),send);
     box.append(field,footer);
@@ -421,11 +425,12 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     return work.versions.find(v=>v.no===version)?.html||'';
   }
   async function generate({source=null,text,replaceReply=null}={}) {
-    const retry=replaceReply!==null;
     if(run||!ws) return;
     if(!cfg.url||!cfg.model) { settings(); return; }
     const work=ws, context=widget, config={...cfg};
     const existing=source===null ? null : work.messages[source];
+    if(source!==null&&existing?.role!=='user')return;
+    const edit=existing&&text!==undefined;
     const origin=existing?.revises ?? source;
     const chosen=existing ? [] : work.files.filter(file=>file.ai);
     const prompt=existing ? text??existing.text : work.draft.trim();
@@ -443,7 +448,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     const history=work.messages.slice(0,origin??work.messages.length).filter(m=>!m.failed&&m.state!=='waiting');
     const controller=run=new AbortController();
     retryIndex=replaceReply;
-    const userIndex=retry ? source : work.messages.push(message)-1;
+    const userIndex=existing ? source : work.messages.push(message)-1;
     if(!existing) {
       chosen.forEach(file=>file.ai=false);
       work.draft='';
@@ -458,7 +463,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       timeout=setTimeout(()=>{expired=phase;controller.abort()},180000);
     };
     try {
-      if(!retry) await save();
+      if(!existing) await save();
       const system=context ? [context.prompt(),context.instruction].filter(Boolean).join('\n\n')
         : [config.system||baseSystem,config.style,noteFormat].filter(Boolean).join('\n\n');
       const messages=[{role:'system',content:system}];
@@ -473,19 +478,28 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       arm();
       const raw=await answer(res,()=>{phase='等待后续回复';arm()},live);
       clearTimeout(timeout);
+      controller.signal.throwIfAborted();
       if(typeof raw!=='string'||!raw.trim()) throw Error('接口没有返回文字');
       const {html,label}=designReply(raw);
       if(html&&context) context.previewHTML(html);
       const version=html?setVersion(html):0;
       message.state='sent';
       const response={role:'assistant',text:raw,label:label||(version?'第 '+version+' 稿':raw),version,replyTo:userIndex};
-      if(retry) work.messages[replaceReply]=response;
-      else work.messages.push(response);
+      if(edit) work.messages[userIndex]=message;
+      if(replaceReply!==null) work.messages[replaceReply]=response;
+      else if(existing) {
+        const insertAt=userIndex+1;
+        for(const turn of work.messages) {
+          if(turn.replyTo>=insertAt) turn.replyTo++;
+          if(turn.revises>=insertAt) turn.revises++;
+        }
+        work.messages.splice(insertAt,0,response);
+      } else work.messages.push(response);
       await save();
     } catch(error) {
       const failure=expired ? expired+'超时：连续 3 分钟没有收到新数据。当前稿已保留，未自动重试。'
         : controller.signal.aborted ? '回复已停止' : error.message||'未收到回复';
-      if(retry) retryError=failure;
+      if(existing) retryError=failure;
       else { message.state='failed';message.failed=failure;await save(); }
     } finally {
       clearTimeout(timeout);
