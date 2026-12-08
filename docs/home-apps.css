@@ -1,0 +1,43 @@
+.home-app-shortcuts{position:absolute;inset:0;z-index:3;pointer-events:none}
+.home-app-key{position:absolute;display:grid;justify-items:center;align-content:center;gap:3px;width:64px;min-height:55px;padding:0;transform:translate(-50%,-50%);appearance:none;border:0;background:none;color:inherit;font:inherit;pointer-events:auto;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.home-app-key svg{box-sizing:border-box;width:38px;height:38px;padding:8px;border-radius:12px;background:#ffffffc9;color:#383c44;box-shadow:0 1px 5px #24304813}
+.home-app-key span{max-width:100%;padding:0 4px;font-size:10px;line-height:1.35;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 0 6px #ffffffe0}
+.home-app-key.moving{z-index:1;cursor:grabbing}.home-app-key.moving svg{background:white;box-shadow:0 4px 13px #2430482b}
+.wyr-night .home-app-key svg{background:#303635eb;color:#edf1ef}.wyr-night .home-app-key span{text-shadow:0 0 6px #121416}
+.home-app-library header .app-tools{display:flex;align-items:center}
+.home-app-library .app-tools button:not(.widget-assistant){width:44px;padding:0}
+.home-app-library .app-tools .widget-assistant{padding-inline:8px}
+.home-app-library .app-library-row{width:100%;min-height:61px;padding:8px 0;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;text-align:start;justify-content:start;border-bottom:1px solid var(--widget-rule)}
+.home-app-library .app-library-row > span:nth-child(2){overflow-wrap:anywhere}
+.home-app-library .app-library-row small{font-size:11px;color:var(--widget-muted)}
+.app-row-meta{display:flex;align-items:center;gap:8px;color:var(--widget-muted)}
+.home-app-library .app-row-meta svg{display:block;width:15px;height:15px}
+.app-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--widget-field)}
+.app-mark svg{width:19px;height:19px}
+.app-empty{display:grid;justify-items:center;gap:3px;padding:clamp(54px,14vh,130px) 0}
+.home-app-library .app-empty button+button{color:var(--widget-muted)}
+.home-app-library .app-detail{padding-top:16px}
+.home-app-library .app-launch{min-height:clamp(150px,23dvh,208px);display:grid;place-items:center;background:var(--widget-field);position:relative}
+.app-emblem{display:grid;place-items:center;width:66px;height:66px;border-radius:19px;background:var(--widget-paper);box-shadow:0 3px 16px #1d263012}
+.home-app-library .app-emblem svg{width:30px;height:30px}
+.app-launch-play{position:absolute;right:14px;bottom:12px;display:grid;place-items:center;width:32px;height:32px;color:var(--widget-muted)}
+.app-launch-play[hidden]{display:none}
+.home-app-library .app-launch-play svg{width:16px;height:16px}
+.home-app-library .widget-detail-toggle{min-height:44px}
+.home-app-library .widget-detail-toggle-button:focus:not(:focus-visible){outline:none}
+.app-name{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;align-items:center;gap:12px;border-bottom:1px solid var(--widget-rule)}
+.app-name input{min-height:44px;min-width:0;padding:0 7px;border:0;border-radius:0;background:none;color:inherit;font:inherit;-webkit-tap-highlight-color:transparent}
+.app-name input:focus{outline:0;background:var(--widget-field);border-radius:8px}
+.app-options{display:flex;align-items:center;gap:4px;padding-block:12px;border-bottom:1px solid var(--widget-rule)}
+.app-options button{min-width:44px;border-radius:9px}
+.home-app-library .app-options button[aria-pressed=true]{background:var(--widget-field)}
+.home-app-library > output{padding:0 20px max(12px,env(safe-area-inset-bottom));color:var(--widget-muted)}
+.home-app-library > output:empty{display:none}
+.home-app-runner .app-runner-body{display:flex;flex:1;flex-direction:column;min-height:0;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.home-app-frame{display:block;width:100%;height:100%;flex:1;min-height:0;border:0;background:var(--widget-paper,#fff)}
+.home-app-runner .app-runtime-error:not([hidden]),#wyr-design .app-runtime-error:not([hidden]){display:block;padding:6px 18px;text-align:start;overflow-wrap:anywhere}
+#wyr-design.app-studio .body:has(.home-app-frame){display:flex;flex-direction:column}
+#wyr-design.app-studio .app-preview-actions{display:flex;justify-content:flex-end;gap:8px;padding:0 max(12px,env(safe-area-inset-right));border-bottom:1px solid var(--line)}
+#wyr-design.app-studio .app-preview-actions button{width:44px;min-height:44px;padding:0}
+#wyr-design.app-studio.reading .app-preview-actions{display:none}
+#wyr-design.app-studio .home-app-frame{background:var(--paper)}

@@ -100,6 +100,7 @@
     renderHome();
   }
   function renderHome() {
+    cover.dataset.homePage = String(pageIndex);
     cover.toggleAttribute('data-extra-home', pageIndex>0);
     paint(art);
     renderCustom(art);
