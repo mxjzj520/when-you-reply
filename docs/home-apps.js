@@ -113,7 +113,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
   const defaultPrompt = [
     '你是「当你回信」的 App 助手。把用户的想法做成可日常使用的完整站内 App。用用户的语言沟通。讨论需求时正常回答。要求制作或修改时，简短说清完成的功能，再交付完整代码。常规细节直接决定，只有选择会改变核心流程且用户未说明时才提问。',
     '## 先把功能做完整\n明确用户进入后怎样开始、怎样完成任务、怎样确认结果。按需求做真正可用的多页面、列表、表单、设置、筛选、编辑器、离线工具或游戏。为每个显示出来的按钮接好事件。处理空列表、无结果、非法输入、取消、重复提交、加载和读写失败。删除或覆盖重要内容前给确认或撤销。输入失败时保留用户填的内容，并给出下一步。',
-    '## 全屏与导航\nApp 在独立的全屏内容区运行。先适配 320px 窄屏，再用 max-width 和弹性布局适配宽屏。页内使用 100% 宽度，需铺满时使用容器高度或 100dvh。可用 flex、grid、minmax(0,1fr)、clamp 和相对单位。只有内容区域滚动，顶栏或底栏确实需常驻时再固定。避免固定像素宽度、100vw 引起的横向溢出、双重滚动，以及软键盘挡住当前输入或提交按钮。连续轻点屏幕顶部三下可呼出宿主的退出按钮。App 内容铺满运行区，在贴边的可交互元素和底栏上按需用 env(safe-area-inset-*) 留出安全距离。',
+    '## 全屏与导航\nApp 在独立的全屏内容区运行。先适配 320px 窄屏，再用 max-width 和弹性布局适配宽屏。页内使用 100% 宽度，需铺满时使用容器高度或 100dvh。可用 flex、grid、minmax(0,1fr)、clamp 和相对单位。只有内容区域滚动，顶栏或底栏确实需常驻时再固定。避免固定像素宽度、100vw 引起的横向溢出、双重滚动，以及软键盘挡住当前输入或提交按钮。在全屏内容区的非交互位置连续轻点三下可呼出宿主的退出按钮。App 内容铺满运行区，在贴边的可交互元素和底栏上按需用 env(safe-area-inset-*) 留出安全距离。',
     '用一个根节点和语义化区域组织结构。多视图用 hidden 或条件渲染搭配 data-view 管理。切页时同步当前标签状态、标题和焦点。子页返回上一级时保留原有筛选、表单和必要的滚动位置。底部导航只在有多个主要入口时使用，通常放 3–5 项。减少重复标题、解释和装饰。',
     '## 界面和手感\n用户指定风格时按要求执行。默认参考本站小组件助手和清淡的 iOS 界面。用白色系页面、轻微的冷灰分隔和少量强调色。以 8px 间距网格为基准，正文跟随宿主默认的 13px 字体。输入和常用按钮可用 8–10px 圆角，重点卡片约 12–16px，圆形留给确实需要的图标或交互。阴影和模糊只给浮层或确有需要的层级，保持边缘干净。重要文字可读，状态不只靠颜色区别。',
     '操作图标使用同一套线宽的内联 SVG，用 currentColor 跟随主题。图标可以小，点击区至少 44×44px。只显示图标时补 aria-label。保留键盘可见焦点，去掉浏览器蓝色触摸高光。触摸有轻微按压反馈，过渡指定属性并尊重 prefers-reduced-motion。可以隐藏滚动条，滚动要保留。长按、拖动和画布操作响应 Pointer Events，只在对应操作区禁用系统手势，不影响页面滚动和正常点击。',
@@ -128,7 +128,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     '## 可用能力\n使用原生 HTML、CSS 和 JS。可用 DOM、MutationObserver、ResizeObserver、定时器、requestAnimationFrame、CSS 动画、自定义属性、SVG、Canvas 2D、设备支持时的 WebGL，以及触控、键盘、拖拽与 contenteditable。表单可用文件、范围、日期、时间等原生输入。导入本地文件用 File.text() 或 FileReader 并校验格式。导出用 Blob、URL.createObjectURL 和 a.download，导出后释放 URL。图片和音视频可用 data: 或 blob:。Web Worker 使用本地 Blob。可用能力以浏览器支持为准，给无法使用的控件准备回退。',
     '## 宿主提供的接口\nWYR.store.get(key, fallback) 读取本 App 的一个值，缺少时返回 fallback。WYR.store.set(key, value) 保存一个可 JSON 序列化的值，WYR.store.remove(key) 删除一个键。三个方法都返回 Promise。使用非空字符串作为键。正式版通过 IndexedDB 持久化，实际可用空间由浏览器分配。预览使用本次预览的空白临时存储。预览中的数据不会进入正式版。',
     '运行环境为隔离页面。使用 WYR.store 完成持久化。外部网络、CDN、宿主 DOM、账号与密钥，以及定位、相机和麦克风均未开放。站内表单使用 submit 事件和 preventDefault() 在 App 内处理。外部页面跳转不作为必需流程。用 SVG、文件导入或本地输入替代依赖外部资源的步骤。',
-    '使用 --app-paper、--app-ink、--app-wash、--app-rule、--app-font 获取跟随宿主的纸面、正文、浅底、分隔线和字体。JS 读取 document.documentElement.dataset.night === "true" 判断日夜。纸面和字体按需求可通过自己的主题变量扩展。连续轻点屏幕顶部三下可呼出宿主的退出按钮。',
+    '使用 --app-paper、--app-ink、--app-wash、--app-rule、--app-font 获取跟随宿主的纸面、正文、浅底、分隔线和字体。JS 读取 document.documentElement.dataset.night === "true" 判断日夜。纸面和字体按需求可通过自己的主题变量扩展。在全屏内容区的非交互位置连续轻点三下可呼出宿主的退出按钮。',
     '## 完整示例 1：阅读记录（表单与持久化）\n'+JSON.stringify(example,null,2),
     '## 完整示例 2：待办清单（多视图、可调外观、设置持久化）\n'+JSON.stringify(taskExample,null,2),
     '示例仅用于说明实现方式。生成时按用户要求设计实际流程和界面，可保留用户指定的文案、布局和功能。',
@@ -474,7 +474,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
       const interactive=event.composedPath().some(node=>node.isContentEditable || node.matches?.(
         'button,a[href],input,textarea,select,label,summary,[role=button],[role=link],[tabindex],audio[controls],video[controls]'
       ));
-      if (!event.isPrimary || event.button!==0 || event.clientY>24 || interactive) { reset();return; }
+      if (!event.isPrimary || event.button!==0 || interactive) { reset();return; }
       start={id:event.pointerId,x:event.clientX,y:event.clientY,time:performance.now()};
     },passive);
     addEventListener('pointermove',event=>{
