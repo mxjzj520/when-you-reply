@@ -3,48 +3,75 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>
 (() => {
-  const installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen)');
+  const mode = matchMedia('(display-mode: standalone), (display-mode: fullscreen)');
+  const root = document.documentElement;
   const viewport = document.querySelector('meta[name="viewport"]');
+  const cover = viewport.content;
   const visual = window.visualViewport;
-  const isInstalled = () => navigator.standalone === true || installed.matches;
-  const fileInput = target => target instanceof HTMLInputElement && target.type === 'file';
+  const baseline = new Map();
   const editable = 'textarea, input:not([type=file]):not([type=range]):not([type=checkbox]):not([type=radio])';
-  const viewportValues = [viewport.content, 'viewport-fit=cover, width=device-width, initial-scale=1'];
-  let frame, timer, resumeUntil = 0, nextValue = 1;
+  let frame, retry, finish, pendingUntil = 0, repaired = false;
 
-  function restore() {
-    if (document.hidden || !isInstalled()) return;
+  function markInstalled() {
+    const installed = navigator.standalone === true || mode.matches;
+    root.classList.toggle('wyr-installed-shell', installed);
+    return installed;
+  }
+  function restore(settled = false) {
+    if (document.hidden || !markInstalled()) return;
     const active = document.activeElement;
     if (active?.isContentEditable || active?.matches(editable)) return;
     if (visual && (Math.abs(visual.scale - 1) > .02 || innerHeight - visual.height > 100)) return;
-    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
-    // Keep viewport-fit=cover while asking the browser to recompute the installed viewport.
-    viewport.content = viewportValues[nextValue];
-    nextValue = 1 - nextValue;
+    if (scrollY || scrollX) scrollTo(0, 0);
+
+    const width = root.clientWidth;
+    const height = root.clientHeight;
+    if (width && height) {
+      const top = parseFloat(getComputedStyle(root).getPropertyValue('--wyr-safe-top')) || 0;
+      const previous = baseline.get(width);
+      const displaced = Math.abs(visual?.offsetTop || 0) > 2;
+      const lostInset = previous && previous.top > 0 && top + 2 < previous.top;
+      const shortened = previous && previous.height - height >= 16;
+      if (settled && navigator.standalone === true && !repaired && (lostInset || shortened || displaced)) {
+        repaired = true;
+        viewport.content = cover.replace('viewport-fit=cover', 'viewport-fit=contain');
+        void root.clientHeight;
+        viewport.content = cover;
+      } else if (!lostInset && !shortened && !displaced) {
+        baseline.set(width, {height, top});
+      }
+    }
     window.dispatchEvent(new Event('wyr-viewport-resume'));
   }
   function resume() {
-    if (!isInstalled() || document.hidden) return;
-    resumeUntil = performance.now() + 850;
+    if (document.hidden || !markInstalled()) return;
+    if (performance.now() >= pendingUntil) repaired = false;
+    pendingUntil = performance.now() + 1200;
     cancelAnimationFrame(frame);
-    clearTimeout(timer);
-    frame = requestAnimationFrame(restore);
-    timer = setTimeout(restore, 300);
+    clearTimeout(retry);
+    clearTimeout(finish);
+    frame = requestAnimationFrame(() => restore());
+    retry = setTimeout(() => restore(true), 260);
+    finish = setTimeout(() => restore(true), 1000);
   }
   function settleResize() {
-    if (performance.now() >= resumeUntil) return;
-    clearTimeout(timer);
-    timer = setTimeout(restore, 160);
+    if (performance.now() >= pendingUntil) return;
+    clearTimeout(retry);
+    retry = setTimeout(() => restore(true), 140);
   }
-  for (const name of ['change', 'cancel']) {
-    document.addEventListener(name, event => {
-      if (fileInput(event.target)) resume();
-    }, true);
+  function onFileReturn(event) {
+    if (event.target instanceof HTMLInputElement && event.target.type === 'file') resume();
   }
+  markInstalled();
+  mode.addEventListener('change', resume);
+  document.addEventListener('change', onFileReturn, true);
+  document.addEventListener('cancel', onFileReturn, true);
+  document.addEventListener('focusout', settleResize);
   window.addEventListener('focus', resume);
   window.addEventListener('pageshow', resume);
   window.addEventListener('resize', settleResize);
   visual?.addEventListener('resize', settleResize);
+  visual?.addEventListener('scroll', settleResize);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
 })();
 </script>
@@ -59,6 +86,11 @@ if (/^https?:$/.test(location.protocol)) {
 }
 </script><style>
 html,body{margin:0;height:100%}body{height:100dvh}
+html.wyr-installed-shell{height:100%;overflow:hidden;overscroll-behavior:none;--wyr-safe-top:env(safe-area-inset-top,0px);background-color:#fff}
+html.wyr-installed-shell.wyr-night{background-color:#202320}
+html.wyr-installed-shell body{position:relative;inset:auto;height:100%;overflow:hidden}
+html.wyr-installed-shell body #custom-1787662108853.letter-widget{position:relative;inset:auto;height:100%;border-radius:0;transition:none}
+html.wyr-installed-shell :is(.home-widget-dialog,.wyr-full-deck,#wyr-design:not(.composing),#feedback-box){height:100%}
 @media (display-mode:standalone),(display-mode:fullscreen),(pointer:coarse){html,body{overflow:hidden}body{position:fixed;inset:0;height:auto}html:has(.wyr-night){background:#202320}}
 @media (display-mode:standalone),(display-mode:fullscreen),(pointer:coarse){html,body{overscroll-behavior:none}html body #custom-1787662108853.letter-widget{position:fixed;inset:0;height:auto;border-radius:0;transition:none}}
 #custom-1787662108853.letter-widget{position:relative;width:100%;height:100%;border-radius:16px;overflow:hidden;--bg:#fff;--text:#2c2c2c;--accent:#1a1a1a;--fsize:14px;--font:"LF_custom-1787662108853","楷体","KaiTi","STKaiti","华文楷体",serif;--font-user:var(--font);--font-char:var(--font);font-family:var(--font);font-size:var(--fsize);color:var(--text);transition:all .3s}
