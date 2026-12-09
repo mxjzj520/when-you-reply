@@ -20,6 +20,40 @@
   const iconNames = {apps:'方格',book:'书本',note:'便签',heart:'爱心'};
   const create = (tag, text='') => Object.assign(document.createElement(tag), {textContent:text});
   const svg = key => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[key]}</svg>`;
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  const iconShapes = new Set(['g','path','rect','circle','ellipse','line','polyline','polygon']);
+  const iconAttributes = new Set(['d','points','x','y','x1','x2','y1','y2','width','height','rx','ry','cx','cy','r',
+    'fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','fill-rule','clip-rule','opacity','fill-opacity','stroke-opacity','transform']);
+  function parseIcon(source) {
+    if (typeof source!=='string' || !source || source.length>16000) return '';
+    const doc = new DOMParser().parseFromString(source.trim(),'image/svg+xml');
+    const root = doc.documentElement;
+    if (doc.doctype || root.localName!=='svg' || root.namespaceURI!==svgNamespace) return '';
+    const view = root.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+    if (view?.length!==4 || !view.every(Number.isFinite) || view[2]<=0 || view[3]<=0) return '';
+    const elements = [...root.querySelectorAll('*')];
+    if (!elements.some(el=>el.localName!=='g') || elements.length>100) return '';
+    for (const el of [root,...elements]) {
+      if (el.namespaceURI!==svgNamespace || (el!==root&&!iconShapes.has(el.localName))) return '';
+      for (const attr of [...el.attributes]) {
+        if (el===root && ['viewBox','xmlns'].includes(attr.name)) continue;
+        if (attr.namespaceURI || !iconAttributes.has(attr.name) || /url\s*\(/i.test(attr.value)) el.removeAttributeNode(attr);
+      }
+    }
+    return new XMLSerializer().serializeToString(root);
+  }
+  function appIcon(item) {
+    if (item.icon==='generated' && item.iconSvg) {
+      const img = create('img');
+      img.alt = '';
+      img.className = 'app-icon-image';
+      img.src = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(item.iconSvg);
+      return img;
+    }
+    const template = create('template');
+    template.innerHTML = svg(Object.hasOwn(iconNames,item.icon) ? item.icon : 'apps');
+    return template.content.firstElementChild;
+  }
   function button(label, fn, icon) {
     const control = create('button',icon?'':label);
     control.type = 'button';
@@ -37,6 +71,7 @@
   const promptKey = 'wyr-app-prompt-v1';
   const example = {
     name:'阅读记录',
+    iconSvg:svg('book').replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace('currentColor','#52627c'),
     html:`<main><h1>阅读记录</h1><form><input aria-label="书名" placeholder="书名" maxlength="100" required><button>添加</button></form><ul></ul><output role="status"></output></main>`,
     css:`main{max-width:440px;margin:auto;padding:48px 22px}h1{font-size:21px;margin:0 0 22px}form{display:flex;gap:10px}input,button{border:0;border-radius:10px;padding:12px;background:var(--app-wash);color:inherit}input{min-width:0;flex:1}ul{padding:0;list-style:none}li{padding:12px 0;border-bottom:1px solid var(--app-rule)}output{display:block}`,
     js:`const form=document.querySelector('form'), input=form.querySelector('input'), list=document.querySelector('ul'), status=document.querySelector('output');
@@ -49,6 +84,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
   // App 创作规范参考「梦想家」的 SYS_PROMPT，运行约定与示例按本站重写。
   const taskExample = {
     name:'待办清单',
+    iconSvg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#52627c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 2 2 3-4m-5 11 2 2 3-4m4-7h8m-8 9h8"/></svg>',
     html:
       '<div class="tasks"><header><h1>待办清单</h1><nav aria-label="页面"><button type="button" data-view="list" aria-pressed="true">清单</button><button type="button" data-view="settings" aria-pressed="false">设置</button></nav></header>'+
       '<main><section id="list"><form id="add"><label for="task">新事项</label><div class="entry"><input id="task" maxlength="100" required placeholder="写下要做的事"><button>添加</button></div></form><p id="empty">还没有事项</p><ul id="items"></ul></section>'+
@@ -88,7 +124,8 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     '## 继续改稿和交付前自查\n以本轮提供的完整 App 稿为基准，保留用户未点名要改的页面、交互、个性化设置和已有记录。逐项核对首次打开、完成主要操作、空状态与错误、退出重开、窄屏触控和夜间显示，然后按下方运行说明输出全部源码。禁止占位、省略号、伪代码和“同上一版”。',
   ].join('\n\n');
   const instruction = [
-    '## 输出约定\n先用一两句用户语言说明完成了什么。需要出稿时附一个有闭合标记的 json 代码块，包含一个合法 JSON 对象。name、html、css、js 四个字段都是字符串。HTML 写 body 片段，CSS 和 JS 分别放入各自字段。字符串内的换行和引号按 JSON 转义。使用独立根节点和事件监听器。运行器先挂载 HTML，再运行 JS。每次交付完整四项，不输出额外的替换片段或单独 SVG 代码块。App 图标在仓库里单独选择。App 内图标直接写在 HTML 里。',
+    '## 输出约定\n先用一两句用户语言说明完成了什么。需要出稿时附一个有闭合标记的 json 代码块，包含一个合法 JSON 对象。name、html、css、js、iconSvg 五个字段都是字符串。HTML 写 body 片段，CSS 和 JS 分别放入各自字段。字符串内的换行和引号按 JSON 转义。使用独立根节点和事件监听器。运行器先挂载 HTML，再运行 JS。每次出稿都交付五个字段，不拆成单独代码块。App 内图标直接写在 HTML 里。',
+    '## 配套 App 图标\n每次制作或修改 App 都在 iconSvg 放一张完整的静态 SVG，作为仓库及主页图标。形状要体现 App 的核心用途，和页面用色呼应，缩到 20px 仍能辨认。用 xmlns="http://www.w3.org/2000/svg"、viewBox="0 0 24 24"、透明底和少量路径，保留四周留白。用明确的颜色值。支持 g、path、rect、circle、ellipse、line、polyline、polygon。不要文字、渐变、外链、动画或脚本。续改时如用途和风格未变，完整带回当前图标。',
     '## 可用能力\n使用原生 HTML、CSS 和 JS。可用 DOM、MutationObserver、ResizeObserver、定时器、requestAnimationFrame、CSS 动画、自定义属性、SVG、Canvas 2D、设备支持时的 WebGL，以及触控、键盘、拖拽与 contenteditable。表单可用文件、范围、日期、时间等原生输入。导入本地文件用 File.text() 或 FileReader 并校验格式。导出用 Blob、URL.createObjectURL 和 a.download，导出后释放 URL。图片和音视频可用 data: 或 blob:。Web Worker 使用本地 Blob。可用能力以浏览器支持为准，给无法使用的控件准备回退。',
     '## 宿主提供的接口\nWYR.store.get(key, fallback) 读取本 App 的一个值，缺少时返回 fallback。WYR.store.set(key, value) 保存一个可 JSON 序列化的值，WYR.store.remove(key) 删除一个键。三个方法都返回 Promise。键长 1–100 个字符，整个 App 的本地数据限约 100 万 JSON 字符。正式版持久化，预览使用本次预览的空白临时存储。预览中的数据不会进入正式版。',
     '运行环境为隔离页面。使用 WYR.store 完成持久化。外部网络、CDN、宿主 DOM、账号与密钥，以及定位、相机和麦克风均未开放。站内表单使用 submit 事件和 preventDefault() 在 App 内处理。外部页面跳转不作为必需流程。用 SVG、文件导入或本地输入替代依赖外部资源的步骤。',
@@ -105,7 +142,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     catch { throw Error('App 源码格式有误，请使用完整 JSON 稿'); }
     if (!spec || typeof spec.html !== 'string' || !spec.html.trim() ||
         typeof spec.css !== 'string' || typeof spec.js !== 'string') throw Error('App 需要完整的 HTML、CSS 和 JS 字段');
-    return {name:typeof spec.name==='string' ? spec.name.trim().slice(0,50) : '',html:spec.html,css:spec.css,js:spec.js};
+    return {name:typeof spec.name==='string' ? spec.name.trim().slice(0,50) : '',html:spec.html,css:spec.css,js:spec.js,iconSvg:parseIcon(spec.iconSvg)};
   }
   let dbPromise;
   function database() {
@@ -185,9 +222,9 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     if (payload?.format!==appFormat) throw Error('请选择从 App 仓库导出的 JSON 文件');
     const source = JSON.stringify(payload.app);
     const spec = parse(source);
-    const icon = Object.hasOwn(iconNames,payload.icon) ? payload.icon : 'apps';
+    const icon = Object.hasOwn(iconNames,payload.icon) ? payload.icon : spec.iconSvg ? 'generated' : 'apps';
     const name = typeof payload.name==='string' && payload.name.trim().slice(0,50);
-    const item = newApp(name||spec.name||'新 App',source,icon);
+    const item = {...newApp(name||spec.name||'新 App',source,icon),iconSvg:spec.iconSvg};
     await saveApp(item);
     detail(item);
   }));
@@ -208,7 +245,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
       row.className = 'app-library-row';
       const mark = create('span');
       mark.className = 'app-mark';
-      mark.innerHTML = svg(item.icon);
+      mark.append(appIcon(item));
       const meta = create('span');
       const arrow = create('span');
       arrow.innerHTML = svg('next');
@@ -227,7 +264,8 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     }
   }
   function download(item) {
-    const content = {format:appFormat,name:item.name,icon:item.icon,app:parse(item.source)};
+    const app = parse(item.source);
+    const content = {format:appFormat,name:item.name,icon:item.icon,app:{...app,iconSvg:item.iconSvg||app.iconSvg}};
     const href = URL.createObjectURL(new Blob([JSON.stringify(content,null,2)],{type:'application/json'}));
     const link = create('a');
     link.href = href;
@@ -249,7 +287,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     launch.setAttribute('aria-label','打开 App');
     const emblem = create('span');
     emblem.className = 'app-emblem';
-    emblem.innerHTML = svg(item.icon);
+    emblem.append(appIcon(item));
     const play = create('span');
     play.className = 'app-launch-play';
     play.innerHTML = svg('play');
@@ -274,12 +312,14 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     options.className = 'app-options';
     options.setAttribute('role','group');
     options.setAttribute('aria-label','App 图标');
-    for (const [key,label] of Object.entries(iconNames)) {
+    const choices = item.iconSvg ? {generated:'配套图标',...iconNames} : iconNames;
+    for (const [key,label] of Object.entries(choices)) {
       const opt = button(label,action(async()=>{
         const next={...latest(),icon:key};
         await saveApp(next);
         detail(next);
-      }),key);
+      }),key==='generated' ? 'apps' : key);
+      if (key==='generated') opt.replaceChildren(appIcon({...item,icon:key}));
       opt.setAttribute('aria-pressed',String(item.icon===key));
       options.append(opt);
     }
@@ -315,13 +355,20 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
       writePrompt:text=>localStorage.setItem(promptKey,text),
       initialHTML:item.source,
       previewHTML:parse,
+      previewIcon(source) {
+        const {iconSvg} = parse(source);
+        return iconSvg ? appIcon({icon:'generated',iconSvg}) : null;
+      },
       onClose() { if (manager.open) detail(apps.find(app=>app.id===item.id)||item); },
       draw(source,previewGestures) { return runtimeFrame(item,parse(source),true,previewGestures); },
       async show(source) {
         const spec = parse(source);
         const current = apps.find(app=>app.id===item.id) || item;
         const name = current.name==='新 App' ? spec.name || current.name : current.name;
-        const next = {...current,name,source,time:Date.now()};
+        const iconSvg = spec.iconSvg || current.iconSvg || '';
+        const icon = spec.iconSvg && (!current.source || current.icon==='generated' || current.icon==='apps'&&!current.iconSvg)
+          ? 'generated' : current.icon;
+        const next = {...current,name,source,icon,iconSvg,time:Date.now()};
         await saveApp(next);
         if (manager.open) detail(next);
       },
@@ -330,18 +377,31 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
   }
 
   const currentPage = () => Math.max(0,Number(cover.dataset.homePage)||0);
+  const shortcutInsets = () => {
+    const {width,height} = shortcuts.getBoundingClientRect();
+    const style = getComputedStyle(shortcuts);
+    const inset = (edge,length,fallback) => length ? Math.min(.48,parseFloat(style[edge])/length) : fallback;
+    return {left:inset('paddingLeft',width,.1),right:inset('paddingRight',width,.1),
+      top:inset('paddingTop',height,.08),bottom:inset('paddingBottom',height,.12)};
+  };
   function renderShortcuts() {
     shortcuts.replaceChildren();
     for (const app of apps) {
       if (!app.enabled || app.page!==currentPage()) continue;
-      const key = button(app.name,()=>run(app),app.icon);
+      const key = button(app.name,()=>run(app),'apps');
+      key.replaceChildren(appIcon(app));
       key.className = 'home-app-key';
       key.append(create('span',app.name));
       const position = (x,y) => {
         key.style.left = x*100+'%';
         key.style.top = y*100+'%';
       };
-      position(app.x,app.y);
+      const fit = (x,y) => {
+        const {left,right,top,bottom}=shortcutInsets();
+        return [Math.max(left,Math.min(1-right,x)),Math.max(top,Math.min(1-bottom,y))];
+      };
+      const home = fit(app.x,app.y);
+      position(...home);
       let gesture=null, suppressClick=false;
       key.addEventListener('click',event=>{
         if (suppressClick) { event.stopImmediatePropagation(); suppressClick=false; }
@@ -367,8 +427,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
         }
         const {width,height}=shortcuts.getBoundingClientRect();
         if (!width||!height) return;
-        const marginX=Math.min(.45,30/width),marginY=Math.min(.45,29/height);
-        gesture.next=[Math.max(marginX,Math.min(1-marginX,app.x+dx/width)),Math.max(marginY,Math.min(1-marginY,app.y+dy/height))];
+        gesture.next=fit(home[0]+dx/width,home[1]+dy/height);
         position(...gesture.next);
       });
       const end = async event => {
@@ -379,15 +438,16 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
         key.classList.remove('moving');
         if (!ready) return;
         suppressClick=true;
-        if (event.type!=='pointerup' || !next) { position(app.x,app.y);return; }
+        if (event.type!=='pointerup' || !next) { position(...home);return; }
         try { await saveApp({...app,x:next[0],y:next[1]}); }
-        catch { position(app.x,app.y); }
+        catch { position(...home); }
       };
       for (const event of ['pointerup','pointercancel','lostpointercapture','pointerleave']) key.addEventListener(event,end);
       shortcuts.append(key);
     }
   }
   new MutationObserver(renderShortcuts).observe(cover,{attributes:true,attributeFilter:['data-home-page']});
+  new ResizeObserver(renderShortcuts).observe(shortcuts);
   manager.addEventListener('close',()=>cover.querySelector('.home-star-menu>button')?.focus({preventScroll:true}));
   readApps().then(renderShortcuts).catch(()=>{});
 

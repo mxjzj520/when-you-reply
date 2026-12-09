@@ -303,6 +303,14 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
             apply.disabled=invalid || apply.getAttribute('aria-label')==='已应用';
           }
         }));
+        const icon = widget.previewIcon?.(draft);
+        if (icon) {
+          const mark = node('span',null,'app-preview-icon');
+          mark.setAttribute('role','img');
+          mark.setAttribute('aria-label','配套 App 图标');
+          mark.append(icon);
+          actions.append(mark);
+        }
         actions.append(apply);
         const error = node('output',null,'app-runtime-error');
         error.hidden=true;
