@@ -37,9 +37,12 @@
 .home-app-runner .app-runner-body{display:flex;flex:1;flex-direction:column;min-height:0;padding:0}
 .home-app-runner .app-runtime-error:not([hidden]){position:absolute;z-index:1;inset:auto 0 max(12px,env(safe-area-inset-bottom));background:var(--widget-paper)}
 .app-runner-edge{position:absolute;z-index:2;inset:0 0 auto;height:max(18px,env(safe-area-inset-top));touch-action:none;user-select:none}
-.app-runner-controls{position:absolute;z-index:3;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:4px}
+.app-runner-controls{position:absolute;z-index:3;top:calc(max(18px,env(safe-area-inset-top)) + 4px);left:50%;transform:translateX(-50%);display:flex;gap:4px}
 .app-runner-controls[hidden]{display:none}
-.home-app-runner .app-runner-controls button{width:44px;padding:0;border-radius:50%;color:var(--widget-ink);touch-action:manipulation}
+.home-app-runner .app-runner-controls button{position:relative;width:44px;padding:0;color:rgba(30,32,40,.38);touch-action:manipulation}
+.home-app-runner .app-runner-controls button::before{content:'';position:absolute;inset:8px 5px;border-radius:11px;background:rgba(255,255,255,.12);pointer-events:none}
+.home-app-runner .app-runner-controls button svg{position:relative;width:16px;height:16px;pointer-events:none}
+.wyr-night .home-app-runner .app-runner-controls button{color:rgba(255,255,255,.46)}
 .home-app-frame{display:block;width:100%;height:100%;flex:1;min-height:0;border:0;background:var(--widget-paper,#fff)}
 .home-app-runner .app-runtime-error:not([hidden]),#wyr-design .app-runtime-error:not([hidden]){display:block;padding:6px 18px;text-align:start;overflow-wrap:anywhere}
 #wyr-design.app-studio .body:has(.home-app-frame){display:flex;flex-direction:column}
@@ -52,14 +55,14 @@
 .home-app-library .app-options img,#wyr-design .app-preview-actions img{width:20px;height:20px}
 #wyr-design .app-preview-icon{display:grid;place-items:center;margin-inline-end:auto;padding-inline:8px}
 
-.home-app-key :is(svg,img),.home-app-runner .app-runner-controls button{
+.home-app-key :is(svg,img){
   border:.5px solid #ffffff66;
   background:radial-gradient(ellipse at 30% 20%,#ffffff73,transparent 50%),radial-gradient(ellipse at 70% 80%,#ffffff20,transparent 55%),#ffffff0d;
   -webkit-backdrop-filter:blur(6px) saturate(1.1);
   backdrop-filter:blur(6px) saturate(1.1);
   box-shadow:inset 0 1px 2px #ffffff99,0 2px 6px #24304814;
 }
-.wyr-night .home-app-key :is(svg,img),.wyr-night .home-app-runner .app-runner-controls button{
+.wyr-night .home-app-key :is(svg,img){
   border-color:#ffffff25;
   background:linear-gradient(140deg,#393b3c90,#24252868);
   box-shadow:inset 0 1px 2px #ffffff29,0 3px 8px #0001;
