@@ -462,6 +462,39 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     runtime.font = asset;
     frame.contentWindow.postMessage({appBridge:'theme',theme:theme(),font},'*');
   }
+  function listenForExitGesture() {
+    const passive={capture:true,passive:true};
+    let start, lastTap, count=0;
+    function reset() {
+      start=lastTap=null;
+      count=0;
+    }
+    const moved=(event,point)=>Math.hypot(event.clientX-point.x,event.clientY-point.y);
+    addEventListener('pointerdown',event=>{
+      const interactive=event.composedPath().some(node=>node.isContentEditable || node.matches?.(
+        'button,a[href],input,textarea,select,label,summary,[role=button],[role=link],[tabindex],audio[controls],video[controls]'
+      ));
+      if (!event.isPrimary || event.button!==0 || event.clientY>24 || interactive) { reset();return; }
+      start={id:event.pointerId,x:event.clientX,y:event.clientY,time:performance.now()};
+    },passive);
+    addEventListener('pointermove',event=>{
+      if (start?.id===event.pointerId && moved(event,start)>10) reset();
+    },passive);
+    addEventListener('pointerup',event=>{
+      if (start?.id!==event.pointerId) return;
+      const time=performance.now();
+      if (time-start.time>320 || moved(event,start)>10) { reset();return; }
+      start=null;
+      count=lastTap && time-lastTap.time<=400 && moved(event,lastTap)<=36 ? count+1 : 1;
+      lastTap={x:event.clientX,y:event.clientY,time};
+      if (count===3) {
+        reset();
+        parent.postMessage({appBridge:'reveal-exit'},'*');
+      }
+    },passive);
+    addEventListener('pointercancel',reset,passive);
+    addEventListener('blur',reset);
+  }
   function bootstrap(spec) {
     const waiting = new Map();
     let serial = 0;
@@ -509,7 +542,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     parent.postMessage({appBridge:'ready'},'*');
   }
   const baseStyle = `:root{--app-paper:#fff;--app-ink:#26282e;--app-wash:#f4f6f9;--app-rule:#eceff3;--app-font:system-ui,sans-serif;color-scheme:light}:root[data-night=true]{--app-paper:#202320;--app-ink:#eef0ee;--app-wash:#303530;--app-rule:#414741;color-scheme:dark}*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{min-height:100%;margin:0;background:var(--app-paper);color:var(--app-ink);font:13px/1.6 var(--app-font);scrollbar-width:none}button,input,textarea,select{font:inherit}`;
-  function runtimeFrame(item,spec,preview,previewGestures) {
+  function runtimeFrame(item,spec,preview,previewGestures,standaloneRunner=false) {
     const frame = create('iframe');
     frame.className = 'home-app-frame';
     frame.title = spec.name || item.name;
@@ -517,8 +550,9 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'");
     frame.referrerPolicy='no-referrer';
     const csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'";
-    const gestureScript=previewGestures ? `(${previewGestures.toString()})();` : '';
-    const gestureStyle=previewGestures ? 'html{touch-action:manipulation}' : '';
+    const gestures=standaloneRunner ? listenForExitGesture : previewGestures;
+    const gestureScript=gestures ? `(${gestures.toString()})();` : '';
+    const gestureStyle=gestures ? 'html{touch-action:manipulation}' : '';
     frame.srcdoc=`<!doctype html><html lang="zh-CN" data-night="${theme().night}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${baseStyle}${gestureStyle}</style></head><body><script>${gestureScript}(${bootstrap.toString()})(${literal(spec)});<\/script></body></html>`;
     runtimes.set(frame,{id:item.id,preview,data:Object.create(null),queue:Promise.resolve()});
     return frame;
@@ -571,6 +605,10 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
       frame.dispatchEvent(new Event('app-ready'));
       return;
     }
+    if (type==='reveal-exit') {
+      if (runner.contains(frame)&&runner.open) runner.querySelector('.app-runner-controls')?.reveal();
+      return;
+    }
     if (type==='escape') {
       if (runner.contains(frame)&&runner.open) runner.close();
       return;
@@ -589,9 +627,6 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     }).catch(()=>{});
   });
   function runnerControls(item,preview) {
-    const edge=create('div');
-    edge.className='app-runner-edge';
-    edge.setAttribute('aria-hidden','true');
     const panel=create('div');
     panel.className='app-runner-controls';
     panel.hidden=true;
@@ -612,48 +647,23 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
       detail(item);
     }),'check'));
 
-    let start, lastTap, tapCount=0, timer;
+    let timer;
     function hide() {
       clearTimeout(timer);
       panel.hidden=true;
     }
-    function reveal() {
+    panel.reveal=()=>{
       clearTimeout(timer);
       panel.hidden=false;
       timer=setTimeout(hide,3000);
-    }
-    function resetTaps() {
-      start=null;
-      lastTap=null;
-      tapCount=0;
-    }
-    edge.addEventListener('pointerdown',event=>{
-      if (!event.isPrimary || event.button!==0) { resetTaps();return; }
-      start={id:event.pointerId,x:event.clientX,y:event.clientY,time:performance.now()};
-      edge.setPointerCapture(event.pointerId);
-    });
-    edge.addEventListener('pointermove',event=>{
-      if (start?.id===event.pointerId && Math.hypot(event.clientX-start.x,event.clientY-start.y)>10) resetTaps();
-    });
-    edge.addEventListener('pointerup',event=>{
-      if (start?.id!==event.pointerId) return;
-      const tap={x:event.clientX,y:event.clientY,time:performance.now()};
-      if (tap.time-start.time>320 || Math.hypot(tap.x-start.x,tap.y-start.y)>10) { resetTaps();return; }
-      start=null;
-      const consecutive=lastTap && tap.time-lastTap.time<=400 && Math.hypot(tap.x-lastTap.x,tap.y-lastTap.y)<=36;
-      tapCount=consecutive ? tapCount+1 : 1;
-      lastTap=tap;
-      if (tapCount===3) { resetTaps();reveal(); }
-    });
-    edge.addEventListener('pointercancel',resetTaps);
-    edge.addEventListener('lostpointercapture',()=>{ if (start) resetTaps(); });
+    };
     runner.addEventListener('close',hide,{once:true});
-    return [edge,panel];
+    return panel;
   }
   function run(item,preview=false) {
     try {
       const spec=parse(item.source);
-      const frame=runtimeFrame(item,spec,preview);
+      const frame=runtimeFrame(item,spec,preview,null,true);
       const body=create('div');
       body.className='app-runner-body';
       const alert=create('output');
@@ -662,7 +672,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
       alert.setAttribute('role','status');
       body.append(alert,frame);
       runner.setAttribute('aria-label',item.name);
-      runner.replaceChildren(body,...runnerControls(item,preview));
+      runner.replaceChildren(body,runnerControls(item,preview));
       runner.showModal();
     } catch (error) { status.textContent=error.message; }
   }

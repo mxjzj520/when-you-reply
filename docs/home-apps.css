@@ -36,7 +36,6 @@
 .home-app-library > output:empty{display:none}
 .home-app-runner .app-runner-body{display:flex;flex:1;flex-direction:column;min-height:0;padding:0}
 .home-app-runner .app-runtime-error:not([hidden]){position:absolute;z-index:1;inset:auto 0 max(12px,env(safe-area-inset-bottom));background:var(--widget-paper)}
-.app-runner-edge{position:absolute;z-index:2;inset:0 0 auto;height:max(18px,env(safe-area-inset-top));touch-action:none;user-select:none}
 .app-runner-controls{position:absolute;z-index:3;top:calc(max(18px,env(safe-area-inset-top)) + 4px);left:50%;transform:translateX(-50%);display:flex;gap:4px}
 .app-runner-controls[hidden]{display:none}
 .home-app-runner .app-runner-controls button{position:relative;width:44px;padding:0;color:rgba(30,32,40,.38);touch-action:manipulation}
