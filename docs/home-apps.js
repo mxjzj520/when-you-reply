@@ -15,6 +15,8 @@
     export:'<path d="M12 15V3m-4 4 4-4 4 4M4 16v4h16v-4"/>',
     design:'<path d="M12 3v6m-3-3h6M6 13v6m-3-3h6m5 2 5-5 2 2-5 5h-2v-2Z"/>',
     play:'<path d="m9 5 11 7-11 7V5Z"/>', check:'<path d="m5 12 4 4L19 6"/>',
+    select:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+    trash:'<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
     close:'<path d="m6 6 12 12m0-12L6 18"/>',
   };
   const iconNames = {apps:'方格',book:'书本',note:'便签',heart:'爱心'};
@@ -173,6 +175,22 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     else apps[index] = item;
     renderShortcuts();
   }
+  async function deleteApps(ids) {
+    const db = await database();
+    await new Promise((resolve,reject)=>{
+      const tx = db.transaction(['apps','data'],'readwrite');
+      const records = tx.objectStore('apps');
+      const data = tx.objectStore('data');
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error || Error('删除未完成'));
+      for (const id of ids) {
+        records.delete(id);
+        data.delete(id);
+      }
+    });
+    apps = apps.filter(item=>!ids.has(item.id));
+    renderShortcuts();
+  }
   function newApp(name='新 App', source='', icon='apps') {
     return {id:crypto.randomUUID(),name,source,icon,enabled:false,page:0,x:.16,y:.95,time:Date.now()};
   }
@@ -233,27 +251,17 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     await studio(item);
   }
   async function openLibrary() {
+    const select = button('多选 App',openSelection,'select');
+    select.disabled = true;
     const body = page('App 仓库',()=>manager.close(),[
+      select,
       button('导入 App',()=>picker.click(),'import'),
       button('新建 App',action(createDraft),'plus'),
     ]);
     await readApps();
     if (!manager.open || !body.isConnected) return;
-    for (const item of [...apps].sort((a,b)=>b.time-a.time)) {
-      const row = button(item.name,()=>detail(item));
-      row.className = 'app-library-row';
-      const mark = create('span');
-      mark.className = 'app-mark';
-      mark.append(appIcon(item));
-      const meta = create('span');
-      const arrow = create('span');
-      arrow.innerHTML = svg('next');
-      meta.className = 'app-row-meta';
-      if (item.enabled || !item.source) meta.append(create('small',item.enabled?'主页使用中':'待制作'));
-      meta.append(arrow);
-      row.replaceChildren(mark,create('span',item.name),meta);
-      body.append(row);
-    }
+    select.disabled = !apps.length;
+    for (const item of [...apps].sort((a,b)=>b.time-a.time)) body.append(libraryRow(item));
     if (!apps.length) {
       const empty = create('div');
       empty.className = 'app-empty';
@@ -261,6 +269,92 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
         button('试用阅读记录',()=>run(newApp('阅读记录',JSON.stringify(example),'book'),true)));
       body.append(empty);
     }
+  }
+  function libraryRow(item,toggle) {
+    const row = button(item.name,toggle || (()=>detail(item)));
+    row.className = 'app-library-row';
+    const mark = create('span');
+    mark.className = 'app-mark';
+    mark.append(appIcon(item));
+    const meta = create('span');
+    meta.className = 'app-row-meta';
+    if (item.enabled || !item.source) meta.append(create('small',item.enabled?'主页使用中':'待制作'));
+    if (!toggle) {
+      const arrow = create('span');
+      arrow.innerHTML = svg('next');
+      meta.append(arrow);
+    }
+    row.replaceChildren(mark,create('span',item.name),meta);
+    return row;
+  }
+  function openSelection() {
+    const entries = [...apps].sort((a,b)=>b.time-a.time);
+    if (!entries.length) return openLibrary();
+    const selected = new Set();
+    const rows = new Map();
+    const remove = button('删除所选 App',()=>confirmDeletion(selected,openSelection),'trash');
+    const body = page('多选 App',openLibrary,[remove]);
+    body.classList.add('widget-selection');
+    const bar = create('div');
+    bar.className = 'widget-selection-bar';
+    const count = create('span');
+    count.setAttribute('aria-live','polite');
+    const toggleAll = button('全选',()=>{
+      if (selected.size===entries.length) selected.clear();
+      else for (const item of entries) selected.add(item.id);
+      update();
+    });
+    function update() {
+      for (const [id,row] of rows) row.setAttribute('aria-pressed',String(selected.has(id)));
+      count.textContent = `已选 ${selected.size} 项`;
+      toggleAll.textContent = selected.size===entries.length ? '取消全选' : '全选';
+      remove.disabled = !selected.size;
+    }
+    bar.append(count,toggleAll);
+    body.append(bar);
+    for (const item of entries) {
+      const row = libraryRow(item,()=>{
+        if (!selected.delete(item.id)) selected.add(item.id);
+        update();
+      });
+      const mark = create('span');
+      mark.className = 'widget-selection-mark';
+      mark.innerHTML = svg('check');
+      row.prepend(mark);
+      rows.set(item.id,row);
+      body.append(row);
+    }
+    update();
+  }
+  function confirmDeletion(ids,back) {
+    const items = apps.filter(item=>ids.has(item.id));
+    if (!items.length) return;
+    const confirm = create('dialog');
+    confirm.className = 'home-widget-confirm app-delete-confirm';
+    confirm.setAttribute('aria-label','确认删除 App');
+    const title = create('p',items.length===1 ? `删除「${items[0].name}」？` : `删除所选 ${items.length} 个 App？`);
+    const note = create('small','同时清除 App 的本机数据。');
+    const footer = create('footer');
+    const cancel = button('取消',()=>confirm.close());
+    cancel.autofocus = true;
+    const submit = button('删除',async()=>{
+      submit.disabled = cancel.disabled = true;
+      try {
+        await deleteApps(new Set(items.map(item=>item.id)));
+      } catch (error) {
+        note.textContent = error.message || '删除未完成';
+        submit.disabled = cancel.disabled = false;
+        return;
+      }
+      confirm.close();
+      await back();
+    });
+    confirm.addEventListener('cancel',event=>{if (submit.disabled) event.preventDefault();});
+    confirm.addEventListener('close',()=>confirm.remove());
+    footer.append(cancel,submit);
+    confirm.append(title,note,footer);
+    manager.append(confirm);
+    confirm.showModal();
   }
   function download(item) {
     const app = parse(item.source);
@@ -343,7 +437,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     actions.className = 'widget-library-actions widget-detail-actions';
     const exportButton = button('导出 App',action(()=>download(latest())),'export');
     toggle.disabled = exportButton.disabled = !item.source;
-    actions.append(exportButton);
+    actions.append(exportButton,button('删除 App',()=>confirmDeletion(new Set([item.id]),openLibrary),'trash'));
     body.append(overview,title,options,actions);
   }
   async function studio(item) {
@@ -575,17 +669,26 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     const db=await database();
     const write=request.appBridge!=='get';
     return new Promise((resolve,reject)=>{
-      const tx=db.transaction('data',write?'readwrite':'readonly');
+      const tx=db.transaction(write?['apps','data']:'data',write?'readwrite':'readonly');
       const store=tx.objectStore('data');
-      const get=store.get(runtime.id);
       let value,failure;
-      get.onsuccess=()=>{
-        try {
-          const data=Object.assign(Object.create(null),get.result);
-          value=changeData(data,request);
-          if (write) store.put(data,runtime.id);
-        } catch (error) { failure=error;tx.abort(); }
-      };
+      function readData() {
+        const get=store.get(runtime.id);
+        get.onsuccess=()=>{
+          try {
+            const data=Object.assign(Object.create(null),get.result);
+            value=changeData(data,request);
+            if (write) store.put(data,runtime.id);
+          } catch (error) { failure=error;tx.abort(); }
+        };
+      }
+      if (write) {
+        const app=tx.objectStore('apps').getKey(runtime.id);
+        app.onsuccess=()=>{
+          if (app.result!==undefined) readData();
+          else { failure=Error('App 已从仓库移除');tx.abort(); }
+        };
+      } else readData();
       tx.oncomplete=()=>resolve(value);
       tx.onabort=()=>{
         const error=failure||tx.error;

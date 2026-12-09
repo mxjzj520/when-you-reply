@@ -7,6 +7,12 @@
 .wyr-night .home-app-key :is(svg,img){color:#edf1ef}.wyr-night .home-app-key span{text-shadow:0 0 6px #121416}
 .home-app-library header .app-tools{display:flex;align-items:center}
 .home-app-library .app-tools button:not(.widget-assistant){width:44px;padding:0}
+.home-app-library .app-tools button:disabled{opacity:.42}
+.home-app-library .widget-selection .app-library-row{grid-template-columns:19px 36px minmax(0,1fr) auto}
+.home-app-library .widget-selection .app-library-row > span:nth-child(3){overflow-wrap:anywhere}
+.home-app-library .app-library-row[aria-pressed=true] .widget-selection-mark{color:var(--widget-ink)}
+.home-app-library .app-library-row[aria-pressed=true] .widget-selection-mark svg{display:block}
+.app-delete-confirm small{color:var(--widget-muted)}
 .home-app-library .app-tools .widget-assistant{padding-inline:8px}
 .home-app-library .app-library-row{width:100%;min-height:61px;padding:8px 0;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;text-align:start;justify-content:start;border-bottom:1px solid var(--widget-rule)}
 .home-app-library .app-library-row > span:nth-child(2){overflow-wrap:anywhere}
