@@ -12,8 +12,116 @@
   const editable = 'textarea, input:not([type=file]):not([type=range]):not([type=checkbox]):not([type=radio])';
   let frame, retry, finish, pendingUntil = 0, repaired = false;
 
+  const android = navigator.userAgentData?.platform === 'Android' || /Android/i.test(navigator.userAgent);
+  const fullscreenMode = matchMedia('(display-mode: fullscreen)');
+  const androidInstalled = android && mode.matches;
+  let pickerWasFullscreen = false, androidRecovery;
+
+  function restoreAndroidFullscreen() {
+    if (!androidRecovery?.needed || performance.now() >= androidRecovery.until || document.hidden || document.fullscreenElement ||
+        !navigator.userActivation?.isActive || !document.fullscreenEnabled || document.querySelector('dialog[open]')) return;
+    const active = document.activeElement;
+    if (active?.isContentEditable || active?.matches(editable)) return;
+    androidRecovery = null;
+    root.requestFullscreen({navigationUI: 'hide'}).catch(() => {});
+  }
+  function onAndroidTap(event) {
+    if (!event.isTrusted || !androidRecovery?.needed || !(event.target instanceof Element)) return;
+    if (event.target.closest('button, input, textarea, select, label, a[href], [role=button], [contenteditable]')) return;
+    setTimeout(restoreAndroidFullscreen, 0);
+  }
+
+  let statusWatcher, statusSurface, statusFrame, paintSequence = 0, sampledImage;
+  const requestStatusColor = () => {
+    if (!statusWatcher || document.hidden || !document.body) return;
+    ++paintSequence;
+    cancelAnimationFrame(statusFrame);
+    statusFrame = requestAnimationFrame(updateStatusColor);
+  };
+
+  function watchStatusSurface(surface) {
+    statusWatcher.disconnect();
+    statusWatcher.observe(root, {attributeFilter: ['class']});
+    statusWatcher.observe(document.body, {subtree: true, attributeFilter: ['open']});
+    for (const page of document.querySelectorAll('.letter-widget .pages-wrap > .page')) {
+      statusWatcher.observe(page, {attributeFilter: ['class']});
+    }
+    for (const layer of [surface, ...surface.querySelectorAll(':scope > .bg-display, :scope > .bg-overlay')]) {
+      if (layer !== document.body) statusWatcher.observe(layer, {attributeFilter: ['class', 'style', 'open']});
+    }
+    statusSurface = surface;
+  }
+
+  function statusBackground() {
+    const top = document.elementFromPoint(root.clientWidth / 2, 5);
+    const dialog = top?.closest('dialog[open]');
+    if (dialog?.getBoundingClientRect().top <= 1) return dialog;
+    return document.querySelector('.letter-widget .page.active') || document.body;
+  }
+  function loadedWallpaper(url) {
+    if (sampledImage?.url === url) return sampledImage.promise;
+    const image = new Image();
+    image.src = url;
+    const promise = image.decode().then(() => image, () => null);
+    sampledImage = {url, promise};
+    return promise;
+  }
+  async function statusColor(surface) {
+    const base = root.classList.contains('wyr-night') ? '#202320' : '#ffffff';
+    const paper = getComputedStyle(surface);
+    const wallpaper = surface.querySelector(':scope > .bg-display');
+    const layer = wallpaper ? getComputedStyle(wallpaper) : paper;
+    const url = layer.backgroundImage.match(/url\("((?:blob:|data:image\/)[^"]+)"\)$/)?.[1];
+    const overlay = surface.querySelector(':scope > .bg-overlay');
+    const mask = overlay && getComputedStyle(overlay);
+    if (!url && !mask) return paper.backgroundColor === 'rgba(0, 0, 0, 0)' ? base : paper.backgroundColor;
+
+    const {width, height} = (wallpaper || surface).getBoundingClientRect();
+    const image = url ? await loadedWallpaper(url) : null;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const pixel = canvas.getContext('2d');
+    if (!pixel) return base;
+    pixel.fillStyle = base;
+    pixel.fillRect(0, 0, 1, 1);
+    pixel.fillStyle = paper.backgroundColor;
+    pixel.fillRect(0, 0, 1, 1);
+    if (image?.naturalWidth && width && height) {
+      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+      const row = Math.max(0, (image.naturalHeight - height / scale) / 2);
+      const left = Math.max(0, (image.naturalWidth - width / scale) / 2);
+      const brightness = Number(layer.filter.match(/brightness\(([\d.]+)\)/)?.[1] ?? 1);
+      pixel.drawImage(image, left, row, Math.min(image.naturalWidth, width / scale), Math.min(image.naturalHeight - row, 10 / scale), 0, 0, 1, 1);
+      if (brightness < 1) {
+        pixel.fillStyle = `rgba(0,0,0,${1 - brightness})`;
+        pixel.fillRect(0, 0, 1, 1);
+      }
+    }
+    if (mask) {
+      pixel.globalAlpha = Number(mask.opacity);
+      pixel.fillStyle = mask.backgroundColor;
+      pixel.fillRect(0, 0, 1, 1);
+    }
+    try {
+      const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data;
+      return `rgb(${r}, ${g}, ${b})`;
+    } catch {
+      return base;
+    }
+  }
+  async function updateStatusColor() {
+    const surface = statusBackground();
+    if (statusSurface !== surface) watchStatusSurface(surface);
+    const sequence = paintSequence;
+    const color = await statusColor(surface);
+    if (sequence !== paintSequence || document.hidden || surface !== statusBackground()) return;
+    // Keep the document canvas and the browser's fallback color in sync after the native picker.
+    root.style.setProperty('--wyr-picker-top', color);
+    document.querySelector('meta[name="theme-color"]').content = color;
+  }
+
   function markInstalled() {
-    const installed = navigator.standalone === true || mode.matches;
+    const installed = navigator.standalone === true || mode.matches || androidInstalled;
     root.classList.toggle('wyr-installed-shell', installed);
     return installed;
   }
@@ -32,15 +140,23 @@
       const displaced = Math.abs(visual?.offsetTop || 0) > 2;
       const lostInset = previous && previous.top > 0 && top + 2 < previous.top;
       const shortened = previous && previous.height - height >= 16;
-      if (settled && navigator.standalone === true && !repaired && (lostInset || shortened || displaced)) {
+      const androidReturning = androidRecovery && performance.now() < androidRecovery.until;
+      const androidModeLost = androidReturning && !fullscreenMode.matches;
+      if (settled && androidReturning) {
+        androidRecovery.needed = Boolean(androidModeLost || lostInset || shortened || displaced);
+      }
+      const repairable = navigator.standalone === true || (androidReturning && fullscreenMode.matches);
+      if (settled && repairable && !repaired && (lostInset || shortened || displaced)) {
         repaired = true;
         viewport.content = cover.replace('viewport-fit=cover', 'viewport-fit=contain');
         void root.clientHeight;
         viewport.content = cover;
-      } else if (!lostInset && !shortened && !displaced) {
+      } else if (!androidModeLost && !lostInset && !shortened && !displaced) {
         baseline.set(width, {height, top});
       }
     }
+    requestStatusColor();
+    if (settled) restoreAndroidFullscreen();
     window.dispatchEvent(new Event('wyr-viewport-resume'));
   }
   function resume() {
@@ -60,7 +176,29 @@
     retry = setTimeout(() => restore(true), 140);
   }
   function onFileReturn(event) {
-    if (event.target instanceof HTMLInputElement && event.target.type === 'file') resume();
+    if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'file') return;
+    if (android && (pickerWasFullscreen || fullscreenMode.matches)) {
+      androidRecovery = {until: performance.now() + 15000, needed: false};
+      pickerWasFullscreen = false;
+      repaired = false;
+    }
+    if (navigator.standalone === true || (android && (mode.matches || androidInstalled))) {
+      statusWatcher ??= new MutationObserver(requestStatusColor);
+      requestStatusColor();
+    }
+    resume();
+  }
+  if (android) {
+    document.addEventListener('click', event => {
+      if (event.target instanceof HTMLInputElement && event.target.type === 'file') {
+        pickerWasFullscreen = fullscreenMode.matches;
+        androidRecovery = null;
+        if (pickerWasFullscreen) restore();
+        return;
+      }
+      onAndroidTap(event);
+    }, true);
+    fullscreenMode.addEventListener('change', resume);
   }
   markInstalled();
   mode.addEventListener('change', resume);
@@ -86,8 +224,8 @@ if (/^https?:$/.test(location.protocol)) {
 }
 </script><style>
 html,body{margin:0;height:100%}body{height:100dvh}
-html.wyr-installed-shell{height:100%;overflow:hidden;overscroll-behavior:none;--wyr-safe-top:env(safe-area-inset-top,0px);background-color:#fff}
-html.wyr-installed-shell.wyr-night{background-color:#202320}
+html.wyr-installed-shell{height:100%;overflow:hidden;overscroll-behavior:none;--wyr-safe-top:env(safe-area-inset-top,0px);background-color:var(--wyr-picker-top,#fff)}
+html.wyr-installed-shell.wyr-night{background-color:var(--wyr-picker-top,#202320)}
 html.wyr-installed-shell body{position:relative;inset:auto;height:100%;overflow:hidden}
 html.wyr-installed-shell body #custom-1787662108853.letter-widget{position:relative;inset:auto;height:100%;border-radius:0;transition:none}
 html.wyr-installed-shell :is(.home-widget-dialog,.wyr-full-deck,#wyr-design:not(.composing),#feedback-box){height:100%}
