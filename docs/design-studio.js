@@ -453,7 +453,8 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     if(existing) message.revises=origin;
     if(baseVersion!==undefined) message.baseVersion=baseVersion;
     else if(draft) message.baseDraft=draft;
-    const history=work.messages.slice(0,origin??work.messages.length).filter(m=>!m.failed&&m.state!=='waiting');
+    const prior=work.messages.slice(0,origin??work.messages.length).filter(m=>!m.failed&&m.state!=='waiting');
+    const history=window.wyrAssistantHistory(prior,context?.kind==='app'?'app':context?'widget':'ui');
     const controller=run=new AbortController();
     retryIndex=replaceReply;
     const userIndex=existing ? source : work.messages.push(message)-1;

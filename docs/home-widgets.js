@@ -170,6 +170,7 @@
         if(Object.hasOwn(data,'fontAsset')) loadFont(data.fontAsset);
         return;
       }
+      if(data.type==='paired-change'){dispatchEvent(new CustomEvent('wyr-paired-change',{detail:{key:data.key}}));return}
       const job=pending.get(data.requestId);
       if(!job) return;
       pending.delete(data.requestId);
@@ -197,7 +198,7 @@
       document.documentElement.style.setProperty('--widget-color',look.color);
     }
     applyTheme(theme);
-    window.Widget=Object.freeze({config:Object.freeze(config),preview:inPreview,store:Object.freeze({
+    window.Widget=Object.freeze({config:Object.freeze(config),preview:inPreview,paired:Object.freeze({get:key=>request('paired-get',key),open:()=>request('paired-open','open')}),store:Object.freeze({
       get:key=>request('get',key),set:(key,value)=>request('set',key,value),remove:key=>request('remove',key),
     })});
     addEventListener('error',event=>{if(event.message) send('error',{message:event.message});});
@@ -298,6 +299,18 @@
         const pointer=framePointer(frame,data);
         if(pointer) handleHomePointer(data.eventType,pointer,frame.closest(movable));
       }
+      return;
+    }
+    if (data.type==='storage' && ['paired-get','paired-open'].includes(data.action) && Number.isSafeInteger(data.requestId)) {
+      const pair=customItem(runtime.id)?.pair;
+      let value=null;
+      try {
+        if(pair && runtime.mode==='home') {
+          if(data.action==='paired-get' && pair.keys.includes(data.key)) value=await window.wyrReadSharedKey(pair.app,data.key);
+          if(data.action==='paired-open' && navigator.userActivation?.isActive) window.wyrLaunchPairedApp(pair.app);
+        }
+        if(frame.isConnected)event.source.postMessage({channel:data.channel,type:'storage-result',requestId:data.requestId,value},'*');
+      }catch{event.source.postMessage({channel:data.channel,type:'storage-result',requestId:data.requestId,error:'配对数据读取失败'},'*')}
       return;
     }
     if (data.type!=='storage' || typeof data.key!=='string' || !data.key || data.key.length>128 ||
@@ -1237,6 +1250,31 @@
     }
     store(withLayout({...state,custom},pagePatch));
   }
+  window.addEventListener('wyr-app-value',({detail})=>{
+    for (const frame of document.querySelectorAll('iframe.custom-widget-script')) {
+      const runtime=scriptFrames.get(frame), pair=runtime && customItem(runtime.id)?.pair;
+      if(runtime?.mode==='home' && pair?.app===detail.id && pair.keys.includes(detail.key))
+        frame.contentWindow.postMessage({channel:'wyr-code-widget',type:'paired-change',key:detail.key},'*');
+    }
+  });
+  function pairingPanel(item){
+    const panel=element('details'), title=element('summary','配对 App'), body=element('div');panel.append(title,body);
+    let version=0;
+    async function draw(id){
+      const token=++version;body.replaceChildren();
+      const apps=window.wyrPairableApps?.()||[];
+      for(const app of apps){const b=button((app.id===id?'✓ ':'')+app.name,()=>draw(app.id));body.append(b)}
+      if(!apps.length){body.textContent='App 仓库暂无作品';return}
+      if(!id)return;
+      const keys=await window.wyrAppSharedKeys(id);if(token!==version)return;
+      const picked=new Set(item.pair?.app===id ? item.pair.keys : []);
+      const choices=element('div');body.append(choices);
+      for(const key of keys){const label=element('label'),input=element('input');input.type='checkbox';input.checked=picked.has(key);input.onchange=()=>input.checked?picked.add(key):picked.delete(key);label.append(input,document.createTextNode(key));choices.append(label)}
+      body.append(button('保存配对',()=>{updateCustom(item.id,{pair:{app:id,keys:[...picked]}});open(item.id)}));
+      if(item.pair)body.append(button('解除配对',()=>{updateCustom(item.id,{pair:null});open(item.id)}));
+    }
+    panel.ontoggle=()=>{if(panel.open)draw(item.pair?.app).catch(()=>output.textContent='配对读取失败')};return panel;
+  }
   function showCustomLibrary(body,item) {
     if (item.spec) {
       detailOverview(body, item.id, customVisual(item), () => showPreview(item.id, item.spec), customVisible(item),
@@ -1247,6 +1285,7 @@
     controls.append(action('导出组件',()=>exportWidgets([item]),'download'),
       action('删除组件',()=>confirmRemoval([item.id],()=>open()),'trash'));
     body.append(controls);
+    if(item.spec?.mode==='code')body.append(pairingPanel(item));
     if (item.spec?.mode==='code') body.append(row('编辑代码','',()=>openCodeEditor(item)));
     if (item.spec) {
       if (item.spec.blocks?.some(block=>block.type==='photo')) {
@@ -1927,6 +1966,7 @@
 - 天气、音乐：可做用户手填、导入本地数据或明确标记的样例卡片。本运行环境没有天气网络查询或宿主播放器控制接口。可控的播放须使用组件自己的内嵌音频，并由用户点击开始。
 
 ## 本机保存
+- 配对 App 的组件可用 await Widget.paired.get(用户授权的存储键) 读取值，监听 wyr-paired-change 后重新读取。点击时可调用 Widget.paired.open()。请处理未配对、预览或尚无记录时的 null。
 - Widget.config 读取用户可编辑的默认配置。启动时先 await Widget.store.get('键')，返回 null 时使用默认值。运行状态变化后 await Widget.store.set('键', 值)，重置时 await Widget.store.remove('键')。值使用可 JSON 序列化的数据，每条上限 256 KB。预览的写入只留在此次预览，上主页后保存的数据才会跨刷新。
 - 用稳定的键为同一份数据保存状态。待办可以保存包含 id、text、done 的数组，恢复后先渲染再响应点击。计时组件可以保存目标时间戳，重新打开时计算剩余时间。优先在操作完成时及时保存，避免把每一帧动画写入存储。
 

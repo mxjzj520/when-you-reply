@@ -840,7 +840,10 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     if (!['get','set','remove'].includes(type)||!Number.isSafeInteger(id)) return;
     const reply = (value,error) => event.source.postMessage({appBridge:'reply',id,value,error},'*');
     runtime.queue=runtime.queue.then(async()=>{
-      try { reply(await appData(runtime,event.data)); }
+      try {
+        reply(await appData(runtime,event.data));
+        if (!runtime.preview && type!=='get') window.dispatchEvent(new CustomEvent('wyr-app-value',{detail:{id:runtime.id,key:event.data.key}}));
+      }
       catch (error) { reply(undefined,error.message||'本地存储失败'); }
     }).catch(()=>{});
   });
@@ -878,6 +881,14 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     runner.addEventListener('close',hide,{once:true});
     return panel;
   }
+  window.wyrPairableApps = () => apps.filter(item=>item.source).map(({id,name})=>({id,name}));
+  window.wyrAppSharedKeys = async id => Object.keys(await transact('data','readonly',store=>store.get(id))||{});
+  window.wyrReadSharedKey = async (id,key) => {
+    if (!apps.some(item=>item.id===id)) return null;
+    const data=await transact('data','readonly',store=>store.get(id));
+    return data && Object.hasOwn(data,key) ? data[key] : null;
+  };
+  window.wyrLaunchPairedApp = id => {const item=apps.find(app=>app.id===id);if(item?.source)run(item)};
   function run(item,preview=false) {
     try {
       const spec=parse(item.source);
