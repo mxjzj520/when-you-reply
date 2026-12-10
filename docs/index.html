@@ -17,18 +17,24 @@
   const androidInstalled = android && mode.matches;
   let pickerWasFullscreen = false, androidRecovery;
 
-  function restoreAndroidFullscreen() {
-    if (!androidRecovery?.needed || performance.now() >= androidRecovery.until || document.hidden || document.fullscreenElement ||
-        !navigator.userActivation?.isActive || !document.fullscreenEnabled || document.querySelector('dialog[open]')) return;
+  function onAndroidTap(event) {
+    const recovery = androidRecovery;
+    if (!recovery || recovery.requesting || performance.now() >= recovery.until || document.hidden ||
+        document.fullscreenElement || !document.fullscreenEnabled || !navigator.userActivation?.isActive ||
+        !event.isTrusted || !(event.target instanceof Element)) return;
+    if (event.target.closest('button, input, textarea, select, label, a[href], summary, [role=button], [contenteditable]')) return;
     const active = document.activeElement;
     if (active?.isContentEditable || active?.matches(editable)) return;
-    androidRecovery = null;
-    root.requestFullscreen({navigationUI: 'hide'}).catch(() => {});
-  }
-  function onAndroidTap(event) {
-    if (!event.isTrusted || !androidRecovery?.needed || !(event.target instanceof Element)) return;
-    if (event.target.closest('button, input, textarea, select, label, a[href], [role=button], [contenteditable]')) return;
-    setTimeout(restoreAndroidFullscreen, 0);
+    const dialog = event.target.closest('dialog[open]');
+    if (dialog && event.target === dialog) {
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom) return;
+    }
+    recovery.requesting = true;
+    root.requestFullscreen({navigationUI: 'hide'}).then(() => {
+      if (androidRecovery === recovery) androidRecovery = null;
+      resume();
+    }, () => { recovery.requesting = false; });
   }
 
   let statusWatcher, statusSurface, statusFrame, paintSequence = 0, sampledImage;
@@ -142,9 +148,6 @@
       const shortened = previous && previous.height - height >= 16;
       const androidReturning = androidRecovery && performance.now() < androidRecovery.until;
       const androidModeLost = androidReturning && !fullscreenMode.matches;
-      if (settled && androidReturning) {
-        androidRecovery.needed = Boolean(androidModeLost || lostInset || shortened || displaced);
-      }
       const repairable = navigator.standalone === true || (androidReturning && fullscreenMode.matches);
       if (settled && repairable && !repaired && (lostInset || shortened || displaced)) {
         repaired = true;
@@ -156,7 +159,6 @@
       }
     }
     requestStatusColor();
-    if (settled) restoreAndroidFullscreen();
     window.dispatchEvent(new Event('wyr-viewport-resume'));
   }
   function resume() {
@@ -178,7 +180,7 @@
   function onFileReturn(event) {
     if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'file') return;
     if (android && (pickerWasFullscreen || fullscreenMode.matches)) {
-      androidRecovery = {until: performance.now() + 15000, needed: false};
+      androidRecovery = {until: performance.now() + 60000, requesting: false};
       pickerWasFullscreen = false;
       repaired = false;
     }
@@ -191,7 +193,7 @@
   if (android) {
     document.addEventListener('click', event => {
       if (event.target instanceof HTMLInputElement && event.target.type === 'file') {
-        pickerWasFullscreen = fullscreenMode.matches;
+        pickerWasFullscreen = fullscreenMode.matches || Boolean(document.fullscreenElement);
         androidRecovery = null;
         if (pickerWasFullscreen) restore();
         return;
