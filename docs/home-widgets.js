@@ -284,7 +284,9 @@
     const runtime=scriptFrames.get(frame);
     if (!runtime) return;
     const stage=frame.closest('.widget-preview-stage');
-    if (runtime.mode==='preview' && !stage?.closest('dialog[open]')) return;
+    const thumbnail=frame.closest('.custom-tile-visual');
+    if (runtime.mode==='preview' && !(stage||thumbnail)?.closest('dialog[open]')) return;
+    if (thumbnail && data.type!=='storage') return;
     if (data.type==='error' && typeof data.message==='string') {
       if(stage) stage.widgetError?.(data.message);
       else if(!frame.hasAttribute('data-error')) {
@@ -318,7 +320,7 @@
     const reply={channel:data.channel,type:'storage-result',requestId:data.requestId};
     try {
       const value=data.action==='set'?JSON.stringify(data.value):undefined;
-      if(data.action==='set' && (value===undefined || value.length>262144)) throw Error('每条组件数据最多 256 KB');
+      if(data.action==='set' && value===undefined) throw Error('组件数据需要能保存为 JSON');
       if(runtime.mode==='preview' && data.action!=='get') {
         if(runtime.changes.size>=128 && !runtime.changes.has(data.key)) throw Error('预览数据已满');
         runtime.changes.set(data.key,value);
@@ -465,7 +467,11 @@
       card.classList.add('custom-home-code');
       card.style.width=spec.width+'px';
       card.style.height=spec.height+'px';
-      if(mode==='static') card.append(element('span','HTML · CSS · JS'));
+      if(mode==='static') {
+        const thumbnail=codeFrame(id,spec,'preview');
+        thumbnail.loading='lazy';thumbnail.tabIndex=-1;thumbnail.inert=true;
+        card.append(thumbnail);
+      }
       if(mode==='opening'||mode==='preview'||mode==='home'&&cover.classList.contains('active')) card.append(codeFrame(id,spec,mode));
       return card;
     }
@@ -984,7 +990,7 @@
   manager.className = 'home-widget-dialog';
   manager.setAttribute('aria-label','主页小组件');
   cover.parentNode.append(manager);
-  manager.addEventListener('close', () => { if (!document.querySelector('#wyr-design[open]')) star.focus({preventScroll:true}); });
+  manager.addEventListener('close', () => { if (!manager.open) manager.querySelectorAll('.widget-script-sample iframe').forEach(frame=>frame.remove()); if (!document.querySelector('#wyr-design[open]')) star.focus({preventScroll:true}); });
   const preview = element('dialog');
   preview.className = 'home-widget-dialog widget-preview-dialog';
   preview.setAttribute('aria-label','主页预览');
@@ -1231,7 +1237,18 @@
   function customVisual(item) {
     const visual = tileVisual();
     visual.classList.add('custom-tile-visual');
-    if (item.spec) visual.append(makeCustom(item.id, item.spec));
+    if (item.spec) {
+      const sample=makeCustom(item.id,item.spec);
+      visual.append(sample);
+      if(item.spec.mode==='code'){
+        visual.classList.add('widget-script-sample');
+        const fit=new ResizeObserver(([entry])=>{
+          const {width,height}=entry.contentRect;
+          sample.style.setProperty('--sample-scale',Math.min(1,width/item.spec.width,height/item.spec.height));
+        });
+        fit.observe(visual);
+      }
+    }
     else visual.textContent = '草稿';
     return visual;
   }
@@ -1259,17 +1276,22 @@
   });
   function pairingPanel(item){
     const panel=element('details'), title=element('summary','配对 App'), body=element('div');panel.append(title,body);
+    panel.className='widget-pair';body.className='widget-pair-options';
+    title.append(element('small',window.wyrPairableApps?.().find(app=>app.id===item.pair?.app)?.name||'未配对'));
     let version=0;
     async function draw(id){
       const token=++version;body.replaceChildren();
       const apps=window.wyrPairableApps?.()||[];
-      for(const app of apps){const b=button((app.id===id?'✓ ':'')+app.name,()=>draw(app.id));body.append(b)}
-      if(!apps.length){body.textContent='App 仓库暂无作品';return}
+      for(const app of apps){
+        const b=button(app.name,()=>draw(app.id).catch(()=>output.textContent='配对读取失败'));
+        b.className='widget-pair-app';b.setAttribute('aria-pressed',String(app.id===id));body.append(b);
+      }
+      if(!apps.length){body.textContent='App 仓库暂无作品';if(item.pair)body.append(button('解除配对',()=>{updateCustom(item.id,{pair:null});open(item.id)}));return}
       if(!id)return;
       const keys=await window.wyrAppSharedKeys(id);if(token!==version)return;
       const picked=new Set(item.pair?.app===id ? item.pair.keys : []);
-      const choices=element('div');body.append(choices);
-      for(const key of keys){const label=element('label'),input=element('input');input.type='checkbox';input.checked=picked.has(key);input.onchange=()=>input.checked?picked.add(key):picked.delete(key);label.append(input,document.createTextNode(key));choices.append(label)}
+      const choices=element('fieldset');choices.append(element('legend',keys.length?'允许读取':'暂无可共享数据'));body.append(choices);
+      for(const key of keys){const label=element('label'),input=element('input');input.type='checkbox';input.checked=picked.has(key);input.onchange=()=>input.checked?picked.add(key):picked.delete(key);label.append(input,element('span',key));choices.append(label)}
       body.append(button('保存配对',()=>{updateCustom(item.id,{pair:{app:id,keys:[...picked]}});open(item.id)}));
       if(item.pair)body.append(button('解除配对',()=>{updateCustom(item.id,{pair:null});open(item.id)}));
     }
@@ -1967,7 +1989,7 @@
 
 ## 本机保存
 - 配对 App 的组件可用 await Widget.paired.get(用户授权的存储键) 读取值，监听 wyr-paired-change 后重新读取。点击时可调用 Widget.paired.open()。请处理未配对、预览或尚无记录时的 null。
-- Widget.config 读取用户可编辑的默认配置。启动时先 await Widget.store.get('键')，返回 null 时使用默认值。运行状态变化后 await Widget.store.set('键', 值)，重置时 await Widget.store.remove('键')。值使用可 JSON 序列化的数据，每条上限 256 KB。预览的写入只留在此次预览，上主页后保存的数据才会跨刷新。
+- Widget.config 读取用户可编辑的默认配置。启动时先 await Widget.store.get('键')，返回 null 时使用默认值。运行状态变化后 await Widget.store.set('键', 值)，重置时 await Widget.store.remove('键')。值使用可 JSON 序列化的数据，按需读写到本机 IndexedDB。预览的写入只留在此次预览，上主页后保存的数据才会跨刷新。
 - 用稳定的键为同一份数据保存状态。待办可以保存包含 id、text、done 的数组，恢复后先渲染再响应点击。计时组件可以保存目标时间戳，重新打开时计算剩余时间。优先在操作完成时及时保存，避免把每一帧动画写入存储。
 
 ## 可运行示例
