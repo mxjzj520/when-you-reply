@@ -589,6 +589,35 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     addEventListener('pointercancel',reset,passive);
     addEventListener('blur',reset);
   }
+  function listenForFilePicker() {
+    const signal = (phase, color) => parent.postMessage({appBridge:'file-picker',phase,color},'*');
+    const interactive = 'button,input,textarea,select,label,a[href],summary,[role=button],[role=link],[contenteditable],[tabindex],audio[controls],video[controls]';
+    const isFile = target => target instanceof HTMLInputElement && target.type==='file';
+    let returnUntil = 0;
+
+    addEventListener('click',event=>{
+      if (isFile(event.target)) {
+        returnUntil = 0;
+        signal('open');
+        return;
+      }
+      if (!event.isTrusted || performance.now()>=returnUntil || event.composedPath().some(node=>node.matches?.(interactive))) return;
+      const active = document.activeElement;
+      if (active?.isContentEditable || active?.matches('textarea, input:not([type=file])')) return;
+      signal('tap');
+    },true);
+    function returned(event) {
+      if (!isFile(event.target)) return;
+      returnUntil = performance.now()+60000;
+      requestAnimationFrame(()=>{
+        const background = getComputedStyle(document.body).backgroundColor;
+        const color = background==='rgba(0, 0, 0, 0)' ? getComputedStyle(document.documentElement).backgroundColor : background;
+        signal('return',color);
+      });
+    }
+    addEventListener('change',returned,true);
+    addEventListener('cancel',returned,true);
+  }
   function bootstrap(spec) {
     const waiting = new Map();
     let serial = 0;
@@ -646,8 +675,9 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     const csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'";
     const gestures=standaloneRunner ? listenForExitGesture : previewGestures;
     const gestureScript=gestures ? `(${gestures.toString()})();` : '';
+    const pickerScript=standaloneRunner ? `(${listenForFilePicker.toString()})();` : '';
     const gestureStyle=gestures ? 'html{touch-action:manipulation}' : '';
-    frame.srcdoc=`<!doctype html><html lang="zh-CN" data-night="${theme().night}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${baseStyle}${gestureStyle}</style></head><body><script>${gestureScript}(${bootstrap.toString()})(${literal(spec)});<\/script></body></html>`;
+    frame.srcdoc=`<!doctype html><html lang="zh-CN" data-night="${theme().night}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${baseStyle}${gestureStyle}</style></head><body><script>${gestureScript}${pickerScript}(${bootstrap.toString()})(${literal(spec)});<\/script></body></html>`;
     runtimes.set(frame,{id:item.id,preview,data:Object.create(null),queue:Promise.resolve()});
     return frame;
   }
@@ -706,6 +736,17 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
       runtime.ready=true;
       sendTheme(frame);
       frame.dispatchEvent(new Event('app-ready'));
+      return;
+    }
+    if (type==='file-picker') {
+      if (!runner.open || !runner.contains(frame)) return;
+      const {phase,color}=event.data;
+      if (!['open','return','tap'].includes(phase)) return;
+      if (phase==='return') {
+        const validColor = typeof color==='string' && color.length<100 && /^(rgb|color)\(/.test(color) && CSS.supports('background-color',color);
+        runner.style.backgroundColor=validColor ? color : '';
+      }
+      window.dispatchEvent(new CustomEvent('wyr-app-file-picker',{detail:{phase,frame}}));
       return;
     }
     if (type==='reveal-exit') {
@@ -779,7 +820,11 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
       runner.showModal();
     } catch (error) { status.textContent=error.message; }
   }
-  runner.addEventListener('close',()=>{if (!runner.open) runner.replaceChildren();});
+  runner.addEventListener('close',()=>{
+    if (runner.open) return;
+    runner.replaceChildren();
+    runner.style.removeProperty('background-color');
+  });
   const updateTheme=()=>liveFrames().forEach(sendTheme);
   new MutationObserver(updateTheme).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
   new MutationObserver(updateTheme).observe(cover,{attributes:true,attributeFilter:['style']});
