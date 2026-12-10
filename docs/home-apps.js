@@ -241,7 +241,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     const spec = parse(source);
     const icon = Object.hasOwn(iconNames,payload.icon) ? payload.icon : spec.iconSvg ? 'generated' : 'apps';
     const name = typeof payload.name==='string' && payload.name.trim().slice(0,50);
-    const item = {...newApp(name||spec.name||'新 App',source,icon),iconSvg:spec.iconSvg};
+    const item = {...newApp(name||spec.name||'新 App',source,icon),iconSvg:spec.iconSvg,desktopLook:desktopLook(payload.desktopLook)};
     await saveApp(item);
     detail(item);
   }));
@@ -358,13 +358,99 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
   }
   function download(item) {
     const app = parse(item.source);
-    const content = {format:appFormat,name:item.name,icon:item.icon,app:{...app,iconSvg:item.iconSvg||app.iconSvg}};
+    const content = {format:appFormat,name:item.name,icon:item.icon,desktopLook:desktopLook(item.desktopLook),app:{...app,iconSvg:item.iconSvg||app.iconSvg}};
     const href = URL.createObjectURL(new Blob([JSON.stringify(content,null,2)],{type:'application/json'}));
     const link = create('a');
     link.href = href;
     link.download = item.name.replace(/[\\/:*?"<>|]/g,'_')+'.json';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(href),1500);
+  }
+  const sizeLimits = {glassSize:[32,80,54], iconSize:[16,72,29], nameSize:[8,20,10]};
+  function desktopLook(value = {}) {
+    const look = {glass:value?.glass!==false, name:value?.name!==false};
+    for (const [key,[min,max,fallback]] of Object.entries(sizeLimits)) {
+      const number = value?.[key];
+      look[key] = Number.isFinite(number) ? Math.min(max,Math.max(min,Math.round(number))) : fallback;
+    }
+    return look;
+  }
+  function shortcutFace(item) {
+    const face=create('div');
+    face.className='app-shortcut-face';
+    const tile=create('div');
+    tile.className='app-shortcut-tile';
+    tile.append(appIcon(item));
+    const label=create('span',item.name);
+    face.append(tile,label);
+    function paint(look) {
+      face.dataset.glass=String(look.glass);
+      face.style.setProperty('--plate-size',look.glassSize+'px');
+      face.style.setProperty('--glyph-size',look.iconSize+'px');
+      face.style.setProperty('--caption-size',look.nameSize+'px');
+      label.hidden=!look.name;
+    }
+    paint(desktopLook(item.desktopLook));
+    return {face,paint};
+  }
+  function desktopEditor(item, latest) {
+    const section=create('details');
+    section.className='app-desktop-editor';
+    const summary=create('summary','桌面外观');
+    summary.insertAdjacentHTML('beforeend',svg('next'));
+    const preview=create('div');
+    preview.className='app-desktop-preview';
+    const paper=create('div'), mask=create('div');
+    const {face,paint}=shortcutFace(item);
+    preview.append(paper,mask,face);
+    section.addEventListener('toggle',()=>{
+      if (!section.open) return;
+      const background=getComputedStyle(cover.querySelector('.bg-display-cover'));
+      for (const prop of ['backgroundImage','backgroundColor','backgroundSize','backgroundPosition','backgroundRepeat','filter']) paper.style[prop]=background[prop];
+      const veil=getComputedStyle(cover.querySelector('.bg-overlay-cover'));
+      mask.style.background=veil.background;
+      mask.style.opacity=veil.opacity;
+      preview.style.color=getComputedStyle(art).color;
+      preview.style.fontFamily=getComputedStyle(art).fontFamily;
+    });
+    section.append(summary,preview);
+    const look=desktopLook(item.desktopLook);
+    const rows={};
+    function refresh() {
+      paint(look);
+      rows.glassSize.hidden=!look.glass;
+      rows.nameSize.hidden=!look.name;
+    }
+    for (const [key,title] of Object.entries({glass:'液态玻璃底',glassSize:'玻璃底大小',iconSize:'SVG 大小',name:'显示名称',nameSize:'名称字号'})) {
+      const row=create('label');
+      row.className='app-look-row';
+      const input=create('input');
+      input.setAttribute('aria-label',title);
+      row.append(create('span',title),input);
+      rows[key]=row;
+      if (sizeLimits[key]) {
+        input.type='range';
+        [input.min,input.max]=sizeLimits[key];
+        input.value=look[key];
+        const value=create('output',look[key]+' px');
+        row.append(value);
+        input.oninput=()=>{look[key]=input.valueAsNumber;value.textContent=look[key]+' px';refresh()};
+      } else {
+        input.type='checkbox';
+        input.checked=look[key];
+        input.onchange=()=>{look[key]=input.checked;refresh()};
+      }
+      section.append(row);
+    }
+    refresh();
+    const save=button('保存桌面外观',action(async()=>{
+      save.disabled=true;
+      try { await saveApp({...latest(),desktopLook:{...look}});section.open=false;summary.focus({preventScroll:true}); }
+      finally { save.disabled=false; }
+    }),'check');
+    save.className='app-look-save';
+    section.append(save);
+    return section;
   }
   function detail(item) {
     const latest = () => apps.find(app=>app.id===item.id) || item;
@@ -438,7 +524,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     const exportButton = button('导出 App',action(()=>download(latest())),'export');
     toggle.disabled = exportButton.disabled = !item.source;
     actions.append(exportButton,button('删除 App',()=>confirmDeletion(new Set([item.id]),openLibrary),'trash'));
-    body.append(overview,title,options,actions);
+    body.append(overview,title,options,desktopEditor(item,latest),actions);
   }
   async function studio(item) {
     const context = {
@@ -482,9 +568,8 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     for (const app of apps) {
       if (!app.enabled || app.page!==currentPage()) continue;
       const key = button(app.name,()=>run(app),'apps');
-      key.replaceChildren(appIcon(app));
+      key.replaceChildren(shortcutFace(app).face);
       key.className = 'home-app-key';
-      key.append(create('span',app.name));
       const position = (x,y) => {
         key.style.left = x*100+'%';
         key.style.top = y*100+'%';
