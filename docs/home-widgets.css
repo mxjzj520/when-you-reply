@@ -180,7 +180,8 @@
 .widget-code-editor [data-code-pane][hidden]{display:none}
 .widget-code-editor textarea{min-height:200px;height:min(45dvh,440px);resize:vertical;scrollbar-width:none;font:13px/1.55 ui-monospace,monospace;tab-size:2}
 
-.page-bg.active{touch-action:none}
+.page-bg.active{touch-action:pan-y pinch-zoom}
+.page-bg.active .cover-clock-art :is(.cover-clock-face,.cover-idle-lines,.cover-clock-keys){touch-action:none}
 .page-bg.active .cover-clock-art :is(.cover-clock-face,.cover-idle-lines,.cover-clock-keys){-webkit-touch-callout:none}
 
 .cover-clock-art [data-widget-off]:not(.page-bg[data-extra-home] *){display:none!important}

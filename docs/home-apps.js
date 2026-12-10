@@ -591,24 +591,12 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
   }
   function listenForFilePicker() {
     const signal = (phase, color) => parent.postMessage({appBridge:'file-picker',phase,color},'*');
-    const interactive = 'button,input,textarea,select,label,a[href],summary,[role=button],[role=link],[contenteditable],[tabindex],audio[controls],video[controls]';
     const isFile = target => target instanceof HTMLInputElement && target.type==='file';
-    let returnUntil = 0;
-
     addEventListener('click',event=>{
-      if (isFile(event.target)) {
-        returnUntil = 0;
-        signal('open');
-        return;
-      }
-      if (!event.isTrusted || performance.now()>=returnUntil || event.composedPath().some(node=>node.matches?.(interactive))) return;
-      const active = document.activeElement;
-      if (active?.isContentEditable || active?.matches('textarea, input:not([type=file])')) return;
-      signal('tap');
+      if (isFile(event.target)) signal('open');
     },true);
     function returned(event) {
       if (!isFile(event.target)) return;
-      returnUntil = performance.now()+60000;
       requestAnimationFrame(()=>{
         const background = getComputedStyle(document.body).backgroundColor;
         const color = background==='rgba(0, 0, 0, 0)' ? getComputedStyle(document.documentElement).backgroundColor : background;
@@ -741,7 +729,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     if (type==='file-picker') {
       if (!runner.open || !runner.contains(frame)) return;
       const {phase,color}=event.data;
-      if (!['open','return','tap'].includes(phase)) return;
+      if (!['open','return'].includes(phase)) return;
       if (phase==='return') {
         const validColor = typeof color==='string' && color.length<100 && /^(rgb|color)\(/.test(color) && CSS.supports('background-color',color);
         runner.style.backgroundColor=validColor ? color : '';

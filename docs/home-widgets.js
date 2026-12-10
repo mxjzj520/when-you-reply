@@ -732,9 +732,12 @@
     }
     return null;
   }
+  function startsAtBottomEdge(event) {
+    return event.pointerType==='touch' && event.clientY>=document.documentElement.clientHeight-24;
+  }
   function handleHomePointer(type,event,node) {
     if(type==='pointerdown') {
-      if(!node || !event.isPrimary || event.button!==0 || drag) return;
+      if(!node || !event.isPrimary || event.button!==0 || drag || startsAtBottomEdge(event)) return;
       const key=node.dataset.widgetKey||Object.keys(types).find(key=>node.matches(types[key].selector));
       drag={node,key,id:event.pointerId,x:event.clientX,y:event.clientY,screenX:event.screenX,screenY:event.screenY};
       drag.timer=setTimeout(()=>{
@@ -892,6 +895,10 @@
   }
   let tapStart, previousTap;
   cover.addEventListener('pointerdown',event=>{
+    if (startsAtBottomEdge(event)) {
+      tapStart = previousTap = null;
+      return;
+    }
     tapStart = event.isPrimary && event.button===0 && !event.target.closest(pageControl)
       ? {id:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now()} : null;
     if (!tapStart) previousTap = null;

@@ -17,9 +17,9 @@
   const androidInstalled = android && mode.matches;
   let pickerWasFullscreen = false, androidRecovery;
 
-  function restoreAndroidFullscreen(frame = null) {
+  function restoreAndroidFullscreen() {
     const recovery = androidRecovery;
-    if (!recovery || recovery.frame !== frame || recovery.requesting || performance.now() >= recovery.until || document.hidden ||
+    if (!recovery || recovery.frame || recovery.requesting || performance.now() >= recovery.until || document.hidden ||
         document.fullscreenElement || !document.fullscreenEnabled || !navigator.userActivation?.isActive) return;
     const active = document.activeElement;
     if (active?.isContentEditable || active?.matches(editable)) return;
@@ -151,7 +151,7 @@
       const shortened = previous && previous.height - height >= 16;
       const androidReturning = androidRecovery && performance.now() < androidRecovery.until;
       const androidModeLost = androidReturning && !fullscreenMode.matches;
-      if (settled && androidReturning && androidRecovery.refreshCutout) {
+      if (androidReturning && androidRecovery.refreshCutout) {
         androidRecovery.refreshCutout = false;
         if (androidRecovery.frame.closest('.home-app-runner[open]')) {
           repaired = true;
@@ -228,7 +228,6 @@
     const {phase, frame} = event.detail;
     if (phase === 'open' && android) filePickerOpened();
     if (phase === 'return') filePickerReturned(frame);
-    if (phase === 'tap' && android) restoreAndroidFullscreen(frame);
   });
   if (android) {
     document.addEventListener('click', event => {
