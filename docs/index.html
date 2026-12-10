@@ -695,7 +695,12 @@ html.wyr-night.wyr-music-open,html.wyr-night.wyr-music-open body{background:#1c1
 .wyr-night .wyr-full-deck{background:#1c1d20}
 </style><link rel="stylesheet" href="./home-widgets.css"><link rel="stylesheet" href="./home-apps.css">
 <link rel="stylesheet" href="./opening-dialogue.css"><script>(()=>{try{if(localStorage.getItem('wyr-opening-active-v1')){const root=document.documentElement;root.setAttribute('data-opening-pending','');setTimeout(()=>root.removeAttribute('data-opening-pending'),3000)}}catch{}})();</script>
-<style>.letter-response,.letter-response *{-webkit-user-select:text;user-select:text}.wyr-letter-tools button,.wyr-mark-shelf button{font:inherit;color:inherit;background:transparent;border:0;padding:7px;cursor:pointer}.wyr-letter-tools:empty{display:none}.wyr-mark-shelf>div>div{display:flex;align-items:center;border-bottom:1px solid #8882}.wyr-mark-shelf button:first-child{flex:1;text-align:start}.wyr-mark-shelf summary,.wyr-font-shelf summary{padding:6px 0;cursor:pointer}.wyr-font-shelf button{margin:3px}.wyr-quote{padding:7px 12px;border-inline-start:2px solid #8885;max-height:18vh;overflow:auto}.wyr-selection{position:absolute;bottom:max(60px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:8;white-space:nowrap;padding:2px 7px;border-radius:12px;background:var(--bg,#fff);box-shadow:0 2px 14px #0002}</style></head><body>
+<style>.letter-response,.letter-response *{-webkit-user-select:text;user-select:text}.wyr-letter-tools button,.wyr-mark-shelf button{font:inherit;color:inherit;background:transparent;border:0;padding:7px;cursor:pointer}.wyr-letter-tools:empty{display:none}.wyr-mark-shelf>div>div{display:flex;align-items:center;border-bottom:1px solid #8882}.wyr-mark-shelf button:first-child{flex:1;text-align:start}.wyr-mark-shelf summary,.wyr-font-shelf summary{padding:6px 0;cursor:pointer}.wyr-font-shelf button{margin:3px}.wyr-quote{padding:7px 12px;border-inline-start:2px solid #8885;max-height:18vh;overflow:auto}.wyr-selection{position:absolute;bottom:max(60px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:8;white-space:nowrap;padding:2px 7px;border-radius:12px;background:var(--bg,#fff);box-shadow:0 2px 14px #0002}
+.wyr-selection{position:fixed;inset:auto;transform:none;z-index:60;display:flex;gap:5px;background:transparent;padding:0;box-shadow:none;color:var(--text)}
+.wyr-selection[hidden]{display:none}.wyr-selection button{border-radius:99px;background:radial-gradient(ellipse at 24% 10%,#ffffff59,transparent 60%),#ffffff12;backdrop-filter:blur(9px) saturate(1.12);-webkit-backdrop-filter:blur(9px) saturate(1.12);box-shadow:inset 0 1px 1px #ffffff88,0 2px 7px #0001;padding:9px 13px;font-size:13px}
+.mark-layout{position:absolute;inset:max(18px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom));max-width:660px;margin:auto;padding:0 20px;display:flex;flex-direction:column;gap:14px;color:var(--text)}
+.mark-layout header{display:flex;align-items:center;gap:12px;min-height:44px}.mark-layout button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer}.mark-layout header button{padding:10px}.mark-layout svg{width:18px;height:18px;vertical-align:middle}.mark-layout header strong{font-size:1em;font-weight:500}.wyr-mark-shelf{overflow:auto;scrollbar-width:none}.mark-row{padding:12px 0;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent);display:flex;align-items:center;gap:4px}.mark-row button:first-child{min-width:0;flex:1;text-align:start;line-height:1.7;overflow-wrap:anywhere;white-space:pre-wrap}.mark-row small{display:block;font-size:.82em;opacity:.65;margin-top:4px}.mark-row button:not(:first-child){padding:10px}.mark-layout [aria-pressed=true]{text-decoration:underline;text-underline-offset:5px}::highlight(wyr-mark){background:rgba(195,159,87,.25);text-decoration:underline}
+</style></head><body>
 <div id="custom-1787662108853" class="letter-widget">
   <div class="pages-wrap">
     <div class="page page-bg active immersive">
@@ -1221,7 +1226,7 @@ on('.nav-draft-edit-back','click',function(){var ta=$('.letter-input');if(ta)sav
 on('.nav-to-reply','click',function(){show('reply')});
 on('.nav-reply-back','click',function(){if(readingLetter?.from==='history'){renderH();show('history')}else show('write')});
 on('.nav-to-history','click',function(){if(rP)rP.classList.add('hidden');renderH();show('history')});
-on('.nav-history-back','click',function(){restoreSnapshot();lastP=currentReply?.q || '';lastResp=currentReply?.a || '';lastReplyTurn=currentReply?.turn || null;if(!lR.classList.contains('loading'))renderAndApplyFonts(lR,lastResp,'char');show('reply')});
+on('.nav-history-back','click',function(){restoreSnapshot();lastP=currentReply?.q || '';lastResp=currentReply?.a || '';lastReplyTurn=currentReply?.turn || null;if(!lR.classList.contains('loading')){viewedReply=currentReply?getH().find(entry=>entry.turn?.id===currentReply.turn?.id && entry.a===lastResp):null;paintLinks(viewedReply);renderAndApplyFonts(lR,lastResp,'char')}show('reply')});
 on('.nav-clear-history','click',function(){showConfirmModal('\u786e\u5b9a\u6e05\u7a7a\u6240\u6709\u5386\u53f2\uff1f',function(ok){if(ok){saveH([]);renderH()}})});
 on('.nav-to-inbox','click',function(){if(rP)rP.classList.add('hidden');renderInbox();show('inbox')});
 on('.nav-inbox-back','click',function(){show('reply')});
@@ -1397,6 +1402,7 @@ let replyViewToken = 0, currentReply = null, lastReplyTurn = null;
 const DEFAULT_REPLY_SYSTEM = '你是一位擅于写信的角色。以角色身份回信。';
 const DEFAULT_REPLY_FORMAT = '【格式要求】回复第一行用【标题：xxx】为回信起名，然后换行正文。标题要有意境。\n正文可按需要使用：「重点」、（旁白）、[time:时间]、行首 # 标题、独占一行的 ---。也可用 Markdown 的 **加粗**、*斜体*、列表、引用和代码。';
 on('.reply-format-reset','click',()=>{$('.config-reply-format').value = DEFAULT_REPLY_FORMAT});
+function quotedLetter(text,quote){return (quote?.text?'引用旧信：'+quote.text+'\n\n':'')+stripForAI(text)}
 function bCtx(turn, retry) {
   const config = getCtx();
   const count = Math.max(0, parseInt(config.letterCount, 10) || 0);
@@ -1411,12 +1417,12 @@ function bCtx(turn, retry) {
   });
   const recent = Array.from(turns.values()).sort((a,b)=>(b.turn?.startedAt ?? b.ts ?? 0)-(a.turn?.startedAt ?? a.ts ?? 0)).slice(0,count);
   return recent.reverse().flatMap(entry=>[
-    {role:'user', content:stripForAI(entry.q)},
+    {role:'user', content:quotedLetter(entry.q,entry.turn?.quote)},
     {role:'assistant', content:entry.a},
   ]);
 }
 
-on('.send-new-btn','click',function(){if(roleCacheId!==getCurCharId())return;if(rP)rP.classList.add('hidden');var p=getCurrentLetterText().trim();if(!p)return;var c=L(K.cfg,{});if(!c.url||!c.key){if(lR)lR.textContent='\u8bf7\u5148\u914d\u7f6eAPI';return}lastP=p;restoreSnapshot();addToInbox(p);if(lR){lR.textContent='';lR.classList.add('loading')}doReq(c,p);if(PluginAPI.onLetterSend)try{PluginAPI.onLetterSend(p)}catch(e){}});
+on('.send-new-btn','click',function(){if(roleCacheId!==getCurCharId())return;if(rP)rP.classList.add('hidden');var p=getCurrentLetterText().trim();if(!p)return;var c=L(K.cfg,{});if(!c.url||!c.key){if(lR)lR.textContent='\u8bf7\u5148\u914d\u7f6eAPI';return}lastP=p;restoreSnapshot();const sentId=addToInbox(p);if(lR){lR.textContent='';lR.classList.add('loading')}doReq(c,p,null,sentId);if(PluginAPI.onLetterSend)try{PluginAPI.onLetterSend(p)}catch(e){}});
 on('.regen-btn','click',function(){if(roleCacheId!==getCurCharId())return;if(rP)rP.classList.add('hidden');if(!lastP)return;var c=L(K.cfg,{});if(!c.url||!c.key)return;restoreSnapshot();if(lR){lR.textContent='';lR.classList.add('loading')}doReq(c,lastP,lastReplyTurn)});
 on('.letter-input','keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();clearTimeout(_dsT);saveCurrentLetterText(this.value);show('reply');$('.send-new-btn')?.click()}});
 
@@ -1433,9 +1439,9 @@ presetButton.onclick=()=>{if(!presetList.hidden)return closeBookPresets();preset
 function bookRow(x={}){const el=document.createElement('details');el.className='book-row';el.innerHTML='<summary><span class="book-title"></span><small></small></summary><div class="book-body"><input class="book-name" type="text" aria-label="区块名称" placeholder="区块名称"><div class="book-level-line"><span>优先级</span><div class="book-levels" role="group" aria-label="优先级"></div></div><textarea class="book-text" aria-label="区块内容" placeholder="区块内容"></textarea><div class="book-actions"><button type="button" class="book-import">导入文档</button><button type="button" class="book-remove">移除</button></div></div>';const q=s=>el.querySelector(s);q('.book-name').value=x.name||'';q('.book-text').value=x.text||'';const title=()=>q('.book-title').textContent=q('.book-name').value||'未命名区块';title();q('.book-name').oninput=title;function choose(v){el.dataset.priority=v;q('small').textContent=levelText[v];el.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.level===v)))}for(const v of levels){const b=document.createElement('button');b.type='button';b.dataset.level=v;b.textContent=levelText[v];b.onclick=()=>choose(v);q('.book-levels').append(b)}choose(level(x.priority));q('.book-remove').onclick=()=>el.remove();q('.book-import').onclick=()=>importPrompt(t=>q('.book-text').value=t);$('.world-rows').append(el);return el}
 on('.world-add','click',()=>{const el=bookRow();el.open=true;el.querySelector('input').focus()});
 function readBookForm(){return Array.from($$('.book-row'),el=>({name:el.querySelector('.book-name').value.trim(),priority:el.dataset.priority,text:el.querySelector('.book-text').value}))}
-function doReq(c,p,previousTurn = null){
+function doReq(c,p,previousTurn = null,sentId=null){
   const roleId = getCurCharId(), view = ++replyViewToken;
-  const turn = previousTurn || {id:crypto.randomUUID(), startedAt:Date.now()};
+  const turn = previousTurn || {id:crypto.randomUUID(), startedAt:Date.now(),sentId};
   if(!previousTurn){const q=L('wyr.quote:'+roleId,null);if(q)turn.quote=q}
   viewedReply=null;paintLinks(null);lastReplyTurn = turn;
   const belongsToView = ()=>roleId === getCurCharId() && view === replyViewToken;
@@ -1446,7 +1452,7 @@ function doReq(c,p,previousTurn = null){
   var up=localStorage.getItem(K.userP);if(up)sys.push({role:'system',content:'[\u7528\u6237\u4fe1\u606f]\n'+up});
   const rolePrompt = getRolePrompt(roleId).trim();
   if (rolePrompt) sys.push({role:'system', content:'[角色提示词]\n'+rolePrompt});
-  var cleanText=(turn.quote?'引用旧信：'+turn.quote.text+'\n\n':'')+stripForAI(p);var imgUrls=extractImgUrls(p);var ctx=bCtx(turn,Boolean(previousTurn));
+  var cleanText=quotedLetter(p,turn.quote);var imgUrls=extractImgUrls(p);var ctx=bCtx(turn,Boolean(previousTurn));
   async function sendReq(userContent) {
     ctx.push({role:'user',content:userContent});
     let endpoint = c.url.replace(/\/+$/,'');
@@ -1490,7 +1496,7 @@ function addH(roleId,q,a,title,snapshot,turn){
     if (roleCacheId === roleId && roleId === getCurCharId() && curPage === 'history') renderH();
   });
 }
-function renderH(){if(markShelf.open)drawMarks();var h=getH(),el=$('.history-list');if(!el)return;el.innerHTML='';if(!h.length){el.innerHTML='<div style="opacity:.2">\u6682\u65e0</div>';return}[].concat(h).sort(function(a,b){return(a.pinned?-1:0)-(b.pinned?-1:0)}).forEach(function(item){var idx=h.indexOf(item);var d=document.createElement('div');d.className='history-item';d.innerHTML='<div class="history-item-content"><div class="history-item-q">'+(item.pinned?'\u2605 ':'')+(item.hidden?'[\u9690] ':'')+(item.title||stripForAI(item.q).slice(0,30))+'</div><div class="history-item-a">'+item.a.slice(0,60)+'</div></div><div class="history-item-actions"></div>';d.querySelector('.history-item-content').onclick=function(){showArchivedReply(item)};var acts=d.querySelector('.history-item-actions');[{l:'\u2605',f:function(){h[idx].pinned=!h[idx].pinned;saveH(h);renderH()}},{l:'\u9690\u85cf',f:function(){h[idx].hidden=!h[idx].hidden;saveH(h);renderH()}},{l:'\u5bfc\u51fa',f:function(){dlTxt('\u3010'+(item.title||'\u4fe1\u4ef6')+'\u3011\n\n\u6765\u4fe1\uff1a\n'+stripForAI(item.q)+'\n\n\u56de\u4fe1\uff1a\n'+item.a,(item.title||'\u4fe1\u4ef6')+'.txt')}},{l:'\u5220\u9664',f:function(){showConfirmModal('\u5220\u9664\uff1f',function(ok){if(ok){h.splice(idx,1);saveH(h);renderH()}})}}].forEach(function(a){var b=document.createElement('div');b.className='history-action-btn';b.textContent=a.l==='\u2605'?(item.pinned?'\u53d6\u6d88\u2605':'\u2605'):a.l==='\u9690\u85cf'?(item.hidden?'\u663e\u793a':'\u9690\u85cf'):a.l;b.onclick=a.f;acts.appendChild(b)});el.appendChild(d)})}
+function renderH(){var h=getH(),el=$('.history-list');if(!el)return;el.innerHTML='';if(!h.length){el.innerHTML='<div style="opacity:.2">\u6682\u65e0</div>';return}[].concat(h).sort(function(a,b){return(a.pinned?-1:0)-(b.pinned?-1:0)}).forEach(function(item){var idx=h.indexOf(item);var d=document.createElement('div');d.className='history-item';d.innerHTML='<div class="history-item-content"><div class="history-item-q">'+(item.pinned?'\u2605 ':'')+(item.hidden?'[\u9690] ':'')+(item.title||stripForAI(item.q).slice(0,30))+'</div><div class="history-item-a">'+item.a.slice(0,60)+'</div></div><div class="history-item-actions"></div>';d.querySelector('.history-item-content').onclick=function(){showArchivedReply(item)};var acts=d.querySelector('.history-item-actions');[{l:'\u2605',f:function(){h[idx].pinned=!h[idx].pinned;saveH(h);renderH()}},{l:'\u9690\u85cf',f:function(){h[idx].hidden=!h[idx].hidden;saveH(h);renderH()}},{l:'\u5bfc\u51fa',f:function(){dlTxt('\u3010'+(item.title||'\u4fe1\u4ef6')+'\u3011\n\n\u6765\u4fe1\uff1a\n'+stripForAI(item.q)+'\n\n\u56de\u4fe1\uff1a\n'+item.a,(item.title||'\u4fe1\u4ef6')+'.txt')}},{l:'\u5220\u9664',f:function(){showConfirmModal('\u5220\u9664\uff1f',function(ok){if(ok){h.splice(idx,1);saveH(h);renderH()}})}}].forEach(function(a){var b=document.createElement('div');b.className='history-action-btn';b.textContent=a.l==='\u2605'?(item.pinned?'\u53d6\u6d88\u2605':'\u2605'):a.l==='\u9690\u85cf'?(item.hidden?'\u663e\u793a':'\u9690\u85cf'):a.l;b.onclick=a.f;acts.appendChild(b)});el.appendChild(d)})}
 
 function addToInbox(text){
   const roleId = getCurCharId(), timestamp = Date.now();
@@ -1502,6 +1508,7 @@ function addToInbox(text){
     item.snapshot = await snapshot;
     await dbP(DT,charDK('inbox',roleId),inbox);
   }).catch(()=>toast('未能保存已寄信件'));
+  return item.id;
 }
 function renderInbox(){var l=getInbox(),el=$('.inbox-list');if(!el)return;el.innerHTML='';if(!l.length){el.innerHTML='<div style="opacity:.2">\u6682\u65e0\u4fe1\u4ef6</div>';return}[].concat(l).sort(function(a,b){return(a.pinned?-1:0)-(b.pinned?-1:0)||(b.ts-a.ts)}).forEach(function(item){if(item.hidden)return;var idx=l.indexOf(item);var d=document.createElement('div');d.className='inbox-item';d.innerHTML='<div class="inbox-item-content"><div class="inbox-item-title">'+(item.pinned?'\u2665 ':'')+item.name+'</div><div class="inbox-item-preview">'+stripForAI(item.text).slice(0,50)+'</div></div><div class="inbox-item-actions"></div>';d.querySelector('.inbox-item-content').onclick=function(){showSentLetter(item)};var acts=d.querySelector('.inbox-item-actions');[{l:'\u91cd\u547d\u540d',f:function(){showInputModal('\u65b0\u540d\u79f0',item.name,function(n){if(n===null)return;l[idx].name=n||item.name;saveInbox(l);renderInbox()})}},{l:'\u2665',f:function(){l[idx].pinned=!l[idx].pinned;saveInbox(l);renderInbox()}},{l:'\u9690\u85cf',f:function(){l[idx].hidden=true;saveInbox(l);renderInbox()}},{l:'\u5bfc\u51fa',f:function(){dlTxt(stripForAI(item.text),(item.name||'\u4fe1\u4ef6')+'.txt')}},{l:'\u5220\u9664',f:function(){showConfirmModal('\u5220\u9664\uff1f',function(ok){if(ok){l.splice(idx,1);saveInbox(l);renderInbox()}})}}].forEach(function(a){var b=document.createElement('div');b.className='inbox-action-btn';b.textContent=a.l==='\u2665'?(item.pinned?'\u53d6\u6d88\u2665':'\u2665'):a.l;b.onclick=a.f;acts.appendChild(b)});el.appendChild(d)})}
 
@@ -1640,21 +1647,74 @@ function smallAction(label,fn){const b=document.createElement('button');b.type='
 async function loadMarks(){const n=++markLoad,role=getCurCharId();marks=[];refreshMarks();const saved=await dbG(DT,markKey(role));if(n===markLoad && role===getCurCharId()){marks=saved||[];refreshMarks()}}
 function refreshMarks(){renderIdle(cleanIdle(L(K.theme,{}).idleLines));drawMarks()}
 async function updateMarks(role,edit){await runRoleTask(async()=>{const key=markKey(role),next=edit(await dbG(DT,key)||[]);await dbP(DT,key,next);if(role===getCurCharId()){++markLoad;marks=next;refreshMarks()}})}
-function openMarked(mark){showArchivedReply(mark.source);requestAnimationFrame(()=>{if(viewedReply===mark.source)[...lR.querySelectorAll('p,li,blockquote,td,h2,h3')].find(el=>el.textContent.includes(mark.text))?.scrollIntoView({block:'center'})})}
-const markShelf=document.createElement('details');markShelf.className='wyr-mark-shelf';markShelf.innerHTML='<summary>信件书签</summary><div></div>';$('.history-list').before(markShelf);
-function drawMarks(){if(!markShelf.open)return;const panel=markShelf.lastChild,role=getCurCharId();panel.replaceChildren();if(!marks.length)panel.textContent='暂无书签';
-  for(const m of marks){const row=document.createElement('div');row.append(smallAction(m.text,()=>openMarked(m)),smallAction(m.home?'移出主页':'放到主页',()=>updateMarks(role,list=>list.map(v=>v.id===m.id?{...v,home:!v.home}:v))),smallAction('删除',()=>updateMarks(role,list=>list.filter(v=>v.id!==m.id))));panel.append(row)}}
-markShelf.ontoggle=drawMarks;
+function selectionOffset(root,range){
+  const prefix=document.createRange();prefix.selectNodeContents(root);prefix.setEnd(range.startContainer,range.startOffset);
+  return prefix.toString().length;
+}
+function revealMarked(root,mark){
+  const text=root.textContent,raw=mark.raw||mark.text;
+  const start=Number.isInteger(mark.offset)&&text.slice(mark.offset,mark.offset+raw.length)===raw?mark.offset:text.indexOf(raw);
+  if(start<0)return;
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),range=document.createRange();let count=0,started=false;
+  for(let node;node=walker.nextNode();){
+    const end=count+node.length;
+    if(!started && start<end){range.setStart(node,start-count);started=true}
+    if(started && start+raw.length<=end){range.setEnd(node,start+raw.length-count);break}count=end;
+  }
+  if(!started||range.collapsed)return;
+  if(window.Highlight)CSS.highlights.set('wyr-mark',new Highlight(range));
+  const r=range.getBoundingClientRect();root.scrollTop+=r.top-root.getBoundingClientRect().top-root.clientHeight*.32;
+}
+function openMarked(mark){showArchivedReply(mark.source);requestAnimationFrame(()=>{if(viewedReply===mark.source)revealMarked(lR,mark)})}
+const markIcons={back:'M14 5l-7 7 7 7',book:'M6 4h12v17l-6-4-6 4z',home:'M3 11l9-7 9 7M6 10v10h12V10',remove:'M6 6l12 12M18 6L6 18'};
+function markIcon(button,key,label){button.setAttribute('aria-label',label);button.title=label;button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+markIcons[key]+'"/></svg>';return button}
+function makeMarkPage(key){const page=document.createElement('section');page.className='page page-'+key;page.innerHTML='<div class="bg-display"></div><div class="bg-overlay"></div><div class="mark-layout"><header></header></div>';pages.history.after(page);pages[key]=page;return page.querySelector('.mark-layout')}
+const shelfPage=makeMarkPage('bookmarks'),reader=makeMarkPage('markReader');
+const markShelf=document.createElement('div');markShelf.className='wyr-mark-shelf';shelfPage.append(markShelf);
+shelfPage.firstChild.append(markIcon(smallAction('',()=>show('bg')),'back','返回主页'),Object.assign(document.createElement('strong'),{textContent:'书签'}));
+let activeMark=null,backToMark=null;
+function returnShelf(){show('bookmarks');drawMarks();if(backToMark){const target=[...markShelf.querySelectorAll('[data-mark]')].find(b=>b.dataset.mark===backToMark);target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest'})}}
+const readBody=document.createElement('div');reader.append(readBody);
+function originalSent(item){return getInbox().find(e=>item.turn?.sentId ? e.id===item.turn.sentId : e.text===item.q && e.ts<=(item.turn?.startedAt??item.ts))}
+function readMark(mark,mine){
+  activeMark=mark;backToMark=mark.id;show('markReader');const item=mark.source;
+  const snapshot=mine?(mark.sentSnapshot||originalSent(item)?.snapshot):item.snapshot;applySnapshot('markReader',snapshot,'bookmarks');
+  readBody.className=mine?'letter-render':'letter-response';readBody.style.cssText='flex:1;overflow:auto;min-height:0';renderAndApplyFonts(readBody,mine?item.q:item.a,mine?'user':'char',snapshot);readBody.scrollTop=0;
+  for(const b of reader.querySelectorAll('[data-mine]'))b.setAttribute('aria-pressed',String(mine===(b.dataset.mine==='true')));
+  if(!mine)requestAnimationFrame(()=>{if(curPage==='markReader' && activeMark===mark && readBody.className==='letter-response')revealMarked(readBody,mark)});
+}
+reader.firstChild.append(markIcon(smallAction('',returnShelf),'back','返回书签'));
+for(const mine of [false,true]){const b=smallAction(mine?'我的来信':'角色回信',()=>readMark(activeMark,mine));b.dataset.mine=String(mine);reader.firstChild.append(b)}
+function drawMarks(){if(curPage!=='bookmarks')return;const role=getCurCharId();markShelf.replaceChildren();if(!marks.length)markShelf.textContent='暂无书签';
+  for(const m of marks){const row=document.createElement('div');row.className='mark-row';const open=smallAction(m.text,()=>readMark(m,false));open.dataset.mark=m.id;const meta=document.createElement('small');meta.textContent=[m.source.title,new Date(m.source.ts).toLocaleDateString()].filter(Boolean).join(' · ');open.append(meta);
+    const home=markIcon(smallAction('',()=>updateMarks(role,list=>list.map(v=>v.id===m.id?{...v,home:!v.home}:v))),'home',m.home?'移出主页':'放到主页');home.setAttribute('aria-pressed',String(!!m.home));
+    row.append(open,home,markIcon(smallAction('',()=>showConfirmModal('移除这条书签？',ok=>{if(ok)updateMarks(role,list=>list.filter(v=>v.id!==m.id)).catch(()=>toast('书签保存失败'))})),'remove','删除书签'));markShelf.append(row)}
+}
+function mountShelf(){const panel=document.getElementById('home-star-panel');if(!panel)return;const b=markIcon(smallAction('',()=>{backToMark=null;returnShelf()}),'book','书签');b.className='bar-icon';panel.append(b)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountShelf,{once:true});else mountShelf();
 const quoteBar=document.createElement('div');quoteBar.className='wyr-quote wyr-letter-tools';quoteBar.hidden=true;quoteBar.append(document.createElement('span'),smallAction('移除引用',()=>{localStorage.removeItem('wyr.quote:'+getCurCharId());paintQuote()}));$('.letter-input').before(quoteBar);
 function paintQuote(){const q=L('wyr.quote:'+getCurCharId(),null);quoteBar.hidden=!q;quoteBar.firstChild.textContent=q?.text||''}
 const selectBar=document.createElement('div');selectBar.className='wyr-selection wyr-letter-tools';selectBar.hidden=true;lR.after(selectBar);
-let picked='';
-selectBar.append(smallAction('夹进书签',async()=>{const source=viewedReply,text=picked;if(!source||!text)return;await updateMarks(getCurCharId(),list=>list.some(m=>sourceKey(m.source)===sourceKey(source)&&m.text===text)?list:[{id:crypto.randomUUID(),source,text,home:false},...list]);selectBar.hidden=true;toast('已夹进书签')}),smallAction('从这里回信',async()=>{if(!viewedReply||!picked)return;const role=getCurCharId(),source=viewedReply,text=picked;await dbP(DT,'wyr.source:'+role+':'+sourceKey(source),source);if(role!==getCurCharId())return;localStorage.setItem('wyr.quote:'+role,JSON.stringify({id:sourceKey(source),text}));selectBar.hidden=true;show('draftEdit');paintQuote()}));
+let picked='',anchor=null,positionFrame=0;
+function selectionSource(){return curPage==='reply'?viewedReply:curPage==='markReader' && readBody.className==='letter-response'?activeMark?.source:null}
+function placeSelection(){
+  positionFrame=0;const sel=getSelection(),root=curPage==='markReader'?readBody:lR;if(!sel?.rangeCount || !selectionSource()||!root.contains(sel.anchorNode)||!root.contains(sel.focusNode)||sel.isCollapsed){selectBar.hidden=true;return}
+  const range=sel.getRangeAt(0),raw=range.toString();picked=sel.toString().trim();if(!picked){selectBar.hidden=true;return}
+  const rect=Array.from(range.getClientRects()).filter(r=>r.width&&r.height).at(-1),clip=root.getBoundingClientRect();
+  if(!rect||rect.bottom<clip.top||rect.top>clip.bottom){selectBar.hidden=true;return}
+  anchor={offset:selectionOffset(root,range),raw};if(selectBar.parentNode!==pages[curPage])pages[curPage].append(selectBar);selectBar.hidden=false;
+  const width=selectBar.offsetWidth,height=selectBar.offsetHeight;
+  selectBar.style.left=Math.max(6,Math.min(innerWidth-width-6,rect.left+(rect.width-width)/2))+'px';
+  selectBar.style.top=(rect.bottom+height+8<=innerHeight?rect.bottom+5:Math.max(4,rect.top-height-5))+'px';
+}
+function queuePosition(){if(!positionFrame)positionFrame=requestAnimationFrame(placeSelection)}
+document.addEventListener('selectionchange',queuePosition);for(const el of [lR,readBody])el.addEventListener('scroll',queuePosition,{passive:true});window.addEventListener('resize',queuePosition);
+
+selectBar.append(smallAction('夹进书签',async()=>{const source=selectionSource(),text=picked,location=anchor;if(!source||!text)return;await updateMarks(getCurCharId(),list=>list.some(m=>sourceKey(m.source)===sourceKey(source)&&m.text===text && m.offset===location.offset)?list:[{id:crypto.randomUUID(),source,text,...location,sentSnapshot:originalSent(source)?.snapshot,home:false},...list]);selectBar.hidden=true;toast('已夹进书签')}),smallAction('从这里回信',async()=>{if(!selectionSource()||!picked)return;const role=getCurCharId(),source=selectionSource(),text=picked,location=anchor;await dbP(DT,'wyr.source:'+role+':'+sourceKey(source),source);if(role!==getCurCharId())return;localStorage.setItem('wyr.quote:'+role,JSON.stringify({id:sourceKey(source),text,...location}));selectBar.hidden=true;show('draftEdit');paintQuote()}));
 selectBar.onpointerdown=e=>e.preventDefault();
-document.addEventListener('selectionchange',()=>{const sel=getSelection(),text=sel?.toString().trim();if(curPage==='reply'&&viewedReply&&text&&lR.contains(sel.anchorNode)&&lR.contains(sel.focusNode)){picked=text;selectBar.hidden=false}else if(!selectBar.contains(document.activeElement))selectBar.hidden=true});
 const links=document.createElement('div');links.className='wyr-letter-tools';lR.after(links);
 function paintLinks(item){links.replaceChildren();selectBar.hidden=true;if(!item)return;const q=item.turn?.quote;
- if(q)links.append(smallAction('引用的旧信',async()=>{const role=getCurCharId();const source=getH().find(v=>sourceKey(v)===q.id)||marks.find(m=>sourceKey(m.source)===q.id)?.source||await dbG(DT,'wyr.source:'+role+':'+q.id);if(role!==getCurCharId())return;if(source)openMarked({source,text:q.text});else toast(q.text)}));
+ if(q)links.append(smallAction('引用的旧信',async()=>{const role=getCurCharId();const source=getH().find(v=>sourceKey(v)===q.id)||marks.find(m=>sourceKey(m.source)===q.id)?.source||await dbG(DT,'wyr.source:'+role+':'+q.id);if(role!==getCurCharId())return;if(source)openMarked({...q,source});else toast(q.text)}));
  for(const child of getH().filter(v=>v.turn?.quote?.id===sourceKey(item)))links.append(smallAction('续信 · '+(child.title||new Date(child.ts).toLocaleDateString()),()=>showArchivedReply(child)));}
 queueMicrotask(()=>Promise.resolve(window.wyrOpeningReady).then(loadMarks).catch(()=>toast('书签读取失败')));
 
@@ -1820,6 +1880,10 @@ regP('.char-preset-save','.char-preset-name','.char-preset-select','.char-preset
     runRoleTask(async ()=>{
       const [history,inbox] = await Promise.all([dbG(DT,charDK('hist','default')),dbG(DT,charDK('inbox','default'))]);
       await Promise.all([dbP(DT,charDK('hist',id),history || []),dbP(DT,charDK('inbox',id),inbox || [])]);
+      const records=await dbAll(DT);const copied=[];
+      for(const {key,data} of records){if(key===markKey('default'))copied.push(dbP(DT,markKey(id),data));else if(typeof key==='string'&&key.startsWith('wyr.source:default:'))copied.push(dbP(DT,'wyr.source:'+id+':'+key.slice('wyr.source:default:'.length),data))}
+      await Promise.all(copied);const draftQuote=L('wyr.quote:default',null);if(draftQuote)SV('wyr.quote:'+id,draftQuote);
+      if(getCurCharId()===id){paintQuote();await loadMarks()}
       namedDefaultRole = id;
     }).catch(()=>toast('未能迁移默认角色的信件'));
     switchCharacter(role);
@@ -1856,6 +1920,7 @@ on('.char-import-trigger','click',function(e){e.preventDefault();impJ(function(d
 on('.export-all-btn','click',function(e){e.preventDefault();toast('\u6b63\u5728\u5bfc\u51fa...');let shelfRecords=[];var curCid=getCurCharId();roleTasks.then(function(){return dbAll(DT)}).then(function(allItems){shelfRecords=allItems.filter(({key})=>typeof key==='string' && /^(?:wyr\.bookmarks:|wyr\.source:|font-shelf:letter-font:)/.test(key));var cids=[];var prefix1='hist_custom-1787662108853_',prefix2='inbox_custom-1787662108853_';allItems.forEach(function(item){var k=item.key;if(typeof k==='string'){var cid=null;if(k.indexOf(prefix1)===0)cid=k.slice(prefix1.length);else if(k.indexOf(prefix2)===0)cid=k.slice(prefix2.length);if(cid&&cids.indexOf(cid)===-1)cids.push(cid)}});getP(K.preChar).forEach(p=>{if(p.charId&&!cids.includes(p.charId))cids.push(p.charId)});if(cids.indexOf(curCid)===-1)cids.push(curCid);if(cids.indexOf('default')===-1)cids.push('default');return Promise.all(cids.map(function(cid){return Promise.all([dbG(DT,'hist_custom-1787662108853_'+cid).catch(function(){return []}),dbG(DT,'inbox_custom-1787662108853_'+cid).catch(function(){return []})]).then(function(r){return{charId:cid,hist:r[0]||[],inbox:r[1]||[],quote:L('wyr.quote:'+cid,null),curLetter:localStorage.getItem(K.curLetter+'_'+cid)||'',replyPrompt:getRolePrompt(cid),charApi:L(K.charApi+'_'+cid,{})}})}))}).then(async function(charData){const fb64={};const usedAssets=new Set(charData.flatMap(role=>[...role.hist,...role.inbox].flatMap(({snapshot:s})=>s?[s.day,s.night,s.font?.file,s.mainFont?.file]:[])));for(const {key,data} of shelfRecords){
   if(key.startsWith('font-shelf:'))usedAssets.add(data.file);
   const sources=key.startsWith('wyr.bookmarks:')?data.map(mark=>mark.source):[data];
+  if(key.startsWith('wyr.bookmarks:'))for(const m of data)if(m.sentSnapshot)sources.push({snapshot:m.sentSnapshot});
   for(const source of sources){const s=source?.snapshot;if(s)for(const id of [s.day,s.night,s.font?.file,s.mainFont?.file])usedAssets.add(id)}
 }for(const entry of await dbAll(SF)){if(/^letter-/.test(entry.key)&&!usedAssets.has(entry.key))continue;const arr=new Uint8Array(entry.data),chunks=[];for(let i=0;i<arr.length;i+=8192)chunks.push(String.fromCharCode(...arr.subarray(i,i+8192)));fb64[entry.key]=btoa(chunks.join(''))}dlJ({materialFontFiles:Object.fromEntries(Object.entries(fb64).filter(([k])=>/^(?:font:[0-9a-f-]{36}|letter-(?:bg|font):[0-9a-f]{64})$/.test(k))),type:'full_config',version:24,shelfRecords,curCharId:getCurCharId(),charData:charData,cfg:L(K.cfg,{}),theme:L(K.theme,{}),chara:localStorage.getItem(K.chara)||'',userP:localStorage.getItem(K.userP)||'',fontUrl:localStorage.getItem(K.fontUrl)||'',fontName:localStorage.getItem(K.fontName)||'',fontB64:fb64['custom']||'',fontUrlU:localStorage.getItem(K.fontUrlU)||'',fontNameU:localStorage.getItem(K.fontNameU)||'',fontB64U:fb64['custom-user']||'',fontUrlC:localStorage.getItem(K.fontUrlC)||'',fontNameC:localStorage.getItem(K.fontNameC)||'',fontB64C:fb64['custom-char']||'',promptBlocks:blocks(),ctx:getCtx(),materials:getMats(),matFonts:getMatFonts(),overlayConfig:getOvConfig(),styleAssign:getStyAssign(),preConn:getP(K.preConn),preSys:getP(K.preSys),preTheme:getP(K.preTheme),preChar:getP(K.preChar),asstCfg:L(K.asstCfg,{}),asstPre:getP(K.asstPre),asstConPre:getP(K.asstConPre),charApiPre:getP(K.charApiPre)},'\u56de\u4fe1_\u5907\u4efd.json');toast('\u5bfc\u51fa\u6210\u529f')}).catch(function(){toast('\u5bfc\u51fa\u5931\u8d25')})});
 
