@@ -503,6 +503,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
       key.addEventListener('pointerdown',event=>{
         if (!event.isPrimary || event.button!==0) return;
         suppressClick=false;
+        if (event.pointerType==='touch' && event.clientY>=document.documentElement.clientHeight-24) return;
         gesture = {id:event.pointerId,x:event.clientX,y:event.clientY,ready:false};
         gesture.timer=setTimeout(()=>{
           if (!gesture) return;

@@ -17,29 +17,6 @@
   const androidInstalled = android && mode.matches;
   let pickerWasFullscreen = false, androidRecovery;
 
-  function restoreAndroidFullscreen() {
-    const recovery = androidRecovery;
-    if (!recovery || recovery.frame || recovery.requesting || performance.now() >= recovery.until || document.hidden ||
-        document.fullscreenElement || !document.fullscreenEnabled || !navigator.userActivation?.isActive) return;
-    const active = document.activeElement;
-    if (active?.isContentEditable || active?.matches(editable)) return;
-    recovery.requesting = true;
-    root.requestFullscreen({navigationUI: 'hide'}).then(() => {
-      if (androidRecovery === recovery) androidRecovery = null;
-      resume();
-    }, () => { recovery.requesting = false; });
-  }
-  function onAndroidTap(event) {
-    if (!event.isTrusted || !(event.target instanceof Element)) return;
-    if (event.target.closest('button, input, textarea, select, label, a[href], summary, [role=button], [contenteditable]')) return;
-    const dialog = event.target.closest('dialog[open]');
-    if (dialog && event.target === dialog) {
-      const box = dialog.getBoundingClientRect();
-      if (event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom) return;
-    }
-    restoreAndroidFullscreen();
-  }
-
   let statusWatcher, statusSurface, statusFrame, paintSequence = 0, sampledImage;
   const requestStatusColor = () => {
     if (!statusWatcher || document.hidden || !document.body) return;
@@ -153,7 +130,7 @@
       const androidModeLost = androidReturning && !fullscreenMode.matches;
       if (androidReturning && androidRecovery.refreshCutout) {
         androidRecovery.refreshCutout = false;
-        if (androidRecovery.frame.closest('.home-app-runner[open]')) {
+        if (!androidRecovery.frame || androidRecovery.frame.closest('.home-app-runner[open]')) {
           repaired = true;
           refreshAppCutout();
         }
@@ -210,8 +187,8 @@
     if (pickerWasFullscreen) restore();
   }
   function filePickerReturned(frame = null) {
-    if (android && (pickerWasFullscreen || fullscreenMode.matches || (frame && androidInstalled))) {
-      androidRecovery = {frame, refreshCutout: Boolean(frame), until: performance.now() + 60000, requesting: false};
+    if (android && (pickerWasFullscreen || fullscreenMode.matches || androidInstalled)) {
+      androidRecovery = {frame, refreshCutout: true, until: performance.now() + 1200};
       pickerWasFullscreen = false;
       repaired = false;
     }
@@ -235,7 +212,6 @@
         filePickerOpened();
         return;
       }
-      onAndroidTap(event);
     }, true);
     fullscreenMode.addEventListener('change', resume);
   }

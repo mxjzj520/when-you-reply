@@ -214,7 +214,7 @@
         if(!event.isPrimary || type==='pointermove' && !event.buttons && event.pointerType==='mouse') return;
         if(type==='pointerdown' && event.button===0) {
           hold={time:performance.now(),x:event.screenX,y:event.screenY};
-          if(!event.target.closest('input, textarea, select, [contenteditable]')) {
+          if((inPreview || event.pointerType!=='touch') && !event.target.closest('input, textarea, select, [contenteditable]')) {
             try { event.target.setPointerCapture(event.pointerId); } catch {}
           }
         } else if(hold && type==='pointermove' && performance.now()-hold.time<420 &&
