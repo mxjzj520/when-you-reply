@@ -950,7 +950,7 @@ function saveP(k,l){SV(k,l)}
 var pages={bg:$('.page-bg'),write:$('.page-write'),reply:$('.page-reply'),history:$('.page-history'),inbox:$('.page-inbox'),gallery:$('.page-gallery'),material:$('.page-material'),assistant:$('.page-assistant'),archives:$('.page-archives'),plugins:$('.page-plugins'),draftEdit:$('.page-draft-edit'),styleAi:$('.page-style-ai')};
 var curPage='bg';
 let backgroundsReady=false,waitingPage=null;
-function show(k){if(!backgroundsReady&&pages[k]?.querySelector('.bg-display')){waitingPage=k;return}waitingPage=null;if(readingLetter && k!==readingLetter.page)restoreSnapshot();Object.values(pages).forEach(function(p){if(p)p.classList.remove('active')});if(pages[k])pages[k].classList.add('active');curPage=k;if(k==='write')renderWritePage();if(k==='draftEdit')loadDraftEdit();if(PluginAPI.onPageChange)try{PluginAPI.onPageChange(k)}catch(e){}}
+function show(k){if(!backgroundsReady&&pages[k]?.querySelector('.bg-display')){waitingPage=k;return}waitingPage=null;if(curPage==='markReader' && k!==curPage)releaseReaderPapers();if(readingLetter && k!==readingLetter.page)restoreSnapshot();Object.values(pages).forEach(function(p){if(p)p.classList.remove('active')});if(pages[k])pages[k].classList.add('active');curPage=k;if(k==='write')renderWritePage();if(k==='draftEdit')loadDraftEdit();if(PluginAPI.onPageChange)try{PluginAPI.onPageChange(k)}catch(e){}}
 const assistantKinds=['style','ui','widget','app'];
 function assistantHistory(entries,kind){
   const cfg=getCtx();
@@ -1337,7 +1337,7 @@ function restoreSnapshot(){
   for (const url of urls) URL.revokeObjectURL(url);
   readingLetter = null;
 }
-function applySnapshot(page,snapshot,from){
+function applySnapshot(page,snapshot,from,papers){
   restoreSnapshot();
   const entry = readingLetter = {page,from,urls:[]};
   if (!snapshot) return;
@@ -1362,8 +1362,16 @@ function applySnapshot(page,snapshot,from){
     apply(name,'url('+url+')');
     if (name === 'night') element.classList.add('letter-night-image');
   };
-  image('day',snapshot.version === 2 ? snapshot.day : snapshot.bgReply).catch(()=>{});
-  image('night',snapshot.night).catch(()=>{});
+  if(papers){
+    for(const [name,paper] of papers){
+      if(!paper)continue;
+      apply(name,'url('+paper.src+')');
+      if(name==='night')element.classList.add('letter-night-image');
+    }
+  }else{
+    image('day',snapshot.version === 2 ? snapshot.day : snapshot.bgReply).catch(()=>{});
+    image('night',snapshot.night).catch(()=>{});
+  }
   const bodyFont = snapshot.version === 2 ? snapshot.font : {url:snapshot.fontUrlC || ''};
   const mainFont = snapshot.version === 2 ? snapshot.mainFont : {url:snapshot.fontUrl || ''};
   readLetterFace(bodyFont).then(font=>font || readLetterFace(mainFont)).then(font=>apply('font',font));
@@ -1771,10 +1779,30 @@ function returnShelf(){show('bookmarks');drawMarks();if(backToMark){const target
 const readBody=document.createElement('div');reader.append(readBody);
 async function originalSent(item){const candidates=getInbox().filter(e=>item.turn?.sentId?e.id===item.turn.sentId:e.textLength===item.q?.length&&e.ts<=(item.turn?.startedAt??item.ts));for(const meta of candidates){const sent=await readLetter(meta);if(sent.text===item.q)return sent}}
 let readerRevision=0;
+const readerPapers=new Map();
+function releaseReaderPapers(){
+  ++readerRevision;
+  for(const pending of readerPapers.values())pending.then(image=>{if(image)URL.revokeObjectURL(image.src)});
+  readerPapers.clear();
+}
+function readerPaper(store,key){
+  if(key==null)return null;
+  const id=JSON.stringify([store,key]);
+  if(!readerPapers.has(id))readerPapers.set(id,(async()=>{
+    const bytes=await dbG(store,key);
+    if(!bytes)return null;
+    const image=new Image();image.src=URL.createObjectURL(new Blob([bytes]));
+    try{await image.decode();return image}catch{URL.revokeObjectURL(image.src);return null}
+  })().catch(()=>null));
+  return readerPapers.get(id);
+}
 async function readMark(mark,mine){
   const revision=++readerRevision;
-  activeMark=mark;backToMark=mark.id;show('markReader');const item=mark.source;
-  const snapshot=mine?(mark.sentSnapshot||(await originalSent(item))?.snapshot):item.snapshot;if(revision!==readerRevision||curPage!=='markReader')return;applySnapshot('markReader',snapshot,'bookmarks');
+  activeMark=mark;backToMark=mark.id;if(curPage!=='markReader')show('markReader');const item=mark.source;
+  const snapshot=mine?(mark.sentSnapshot||(await originalSent(item))?.snapshot):item.snapshot;if(revision!==readerRevision||curPage!=='markReader')return;const store=snapshot?.version===2?SF:SB;
+  const [day,night]=await Promise.all([readerPaper(store,snapshot?.version===2?snapshot.day:snapshot?.bgReply),readerPaper(store,snapshot?.night)]);
+  if(revision!==readerRevision||curPage!=='markReader')return;
+  applySnapshot('markReader',snapshot,'bookmarks',[['day',day],['night',night]]);
   readBody.className=mine?'letter-render':'letter-response';readBody.style.cssText='flex:1;overflow:auto;min-height:0';renderAndApplyFonts(readBody,mine?item.q:item.a,mine?'user':'char',snapshot);readBody.scrollTop=0;
   for(const b of reader.querySelectorAll('[data-mine]'))b.setAttribute('aria-pressed',String(mine===(b.dataset.mine==='true')));
   if(!mine)requestAnimationFrame(()=>{if(curPage==='markReader' && activeMark===mark && readBody.className==='letter-response')revealMarked(readBody,mark)});
