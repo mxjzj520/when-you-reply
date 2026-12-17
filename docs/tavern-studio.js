@@ -48,12 +48,9 @@ ${common}
     const warnings=new Set();
     let count=0;
     const parts=[];
-    let cursor=0;
-    const plain=s=>{if(s)parts.push('<div style="white-space:pre-wrap">'+s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</div>')};
     sample.replace(re,(...args)=>{
       const named=typeof args.at(-1)==='object'?args.pop():{};
-      const [offset]=args.splice(-2);
-      plain(sample.slice(cursor,offset));cursor=offset+args[0].length;
+      args.splice(-2);
       if(!args[0]) throw Error('正则匹配到空文本');
       count++;
       const used=new Set();
@@ -67,7 +64,6 @@ ${common}
       if(!Object.keys(named).length)for(let i=1;i<args.length;i++)if(!used.has(i))warnings.add('$'+i+' 未使用');
       parts.push(html);return '';
     });
-    plain(sample.slice(cursor));
     return {result:parts.join(''),count,warnings:[...warnings]};
   }
   function testRegex(data,trim=[]){
@@ -196,18 +192,82 @@ ${common}
   function context(work,back){
     const {kind}=work;
     const key='wyr-tavern-prompt:'+kind;
-    const defaultPrompt=kind==='status'?statusPrompt:greetingPrompt;
+    const defaultPrompt=kind==='status'
+      ?statusPrompt+'\n只把状态栏写入 replaceString，剧情上下文只留在 sample。不要在 HTML 中复述正文、重复样本、附加测试信息或工具栏。预览和导出共用这一份 HTML。'
+      :greetingPrompt+'\n只生成所选形式的必要字段，不混放其他模式的字段。不要在作品里添加教程、预览说明、模拟状态和导出操作。修改排版只返回变动字段，不重复输出未变的长原文。';
     return {id:work.id,kind,tavern:true,custom:true,name:work.name,defaultPrompt,promptName:(kind==='status'?'状态栏':'开场白')+'助手提示词',
       prompt:()=>localStorage.getItem(key)??defaultPrompt,writePrompt:text=>text.trim()?localStorage.setItem(key,text):localStorage.removeItem(key),
       instruction:`只在出稿时用一个 json 代码块，返回合法 JSON 对象。${kind==='status'?'状态栏示例：'+protocol.status:'根据用户需求自主判断开场白形式，只交付一个对象。首次生成或切换形式时写完整内容，当前稿有 targets 是目录，有 text 是剧情，仅含 html 是填写式。示例：\n'+['directory','form','story'].map(mode=>JSON.stringify({mode,...JSON.parse(protocol[mode])})).join('\n')}。同类型修改可省略未修改字段。改动的字段要完整，数组整体返回。字符串中的引号、换行、反斜线按 JSON 转义，HTML 内不再加围栏。不要返回伪代码。`,
       hint:kind==='status'?'描述状态栏，或贴一段回复':'描述开场白，或贴一段剧情',parse:(raw,draft)=>parse(kind,raw,draft),panel,onClose:back};
   }
+  paths.more='M5 12h.01M12 12h.01M19 12h.01';
+  paths.info='M12 8h.01M12 12v4M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0';
+  function sheet(parent,title){
+    const box=el('dialog',null,'tv-sheet'),head=el('header');
+    box.setAttribute('aria-label',title);
+    head.append(el('strong',title),action('关闭',()=>box.close(),'close'));
+    box.append(head,el('output'));parent.append(box);
+    box.onclose=()=>box.remove();
+    box.onclick=e=>{if(e.target===box){const r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)box.close()}};
+    return box;
+  }
+  async function exportWork(work,op){
+    const data=JSON.parse(work.html);
+    download(work.name,{format:'wyr-tavern-1',mode:modeFor(data),name:work.name,regex:work.regex,data:JSON.parse(await expand(work.html,op))});
+  }
+  const frameHead=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data: blob:;font-src data:;media-src data:;base-uri 'none';form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow-wrap:anywhere}*{scrollbar-width:none;-webkit-tap-highlight-color:transparent}</style>`;
+  async function statusResult(data,trim,op){
+    const replacement=unwrap(await expand(data.replaceString,op));
+    return testRegex({...data,replaceString:replacement},trim);
+  }
+  function thumbnails(root,op){
+    const grid=el('div',null,'tv-grid');root.append(grid);
+    const resize=new ResizeObserver(entries=>{
+      for(const {target,contentRect:r} of entries){
+        const frame=target.querySelector('iframe');
+        if(frame&&r.width){frame.style.transform=`scale(${r.width/390})`;frame.style.height=Math.ceil(r.height*390/r.width)+'px'}
+      }
+    });
+    const visible=new IntersectionObserver(entries=>{
+      for(const {target,isIntersecting} of entries){
+        if(isIntersecting)target.paint();
+        else {resize.unobserve(target);target.ticket=null;target.replaceChildren()}
+      }
+    },{root,rootMargin:'100px'});
+    function tile(label,source,regex,open,meta,more){
+      const card=el('div',null,'tv-tile'),button=action(label,open),visual=el('span',null,'tv-mini');
+      button.className='tv-open';button.replaceChildren(visual,el('span',label,'tv-title'));
+      if(meta)button.append(el('small',meta));
+      card.append(button);if(more)card.append(more);grid.append(card);
+      visual.paint=async()=>{
+        const ticket=visual.ticket=Symbol();
+        try{
+          const data=JSON.parse(source),mode=modeFor(data);
+          const html=mode==='status'?(await statusResult(data,regex?.trimStrings,op)).result:await expand(page(mode,data),op);
+          if(visual.ticket!==ticket||!grid.isConnected)return;
+          if(!html)throw Error();
+          const frame=el('iframe');frame.title=label;frame.tabIndex=-1;frame.inert=true;
+          frame.setAttribute('sandbox','');frame.referrerPolicy='no-referrer';
+          frame.srcdoc=frameHead+'<style>*{animation:none!important;transition:none!important}body{overflow:hidden}</style>'+html;
+          visual.replaceChildren(frame);resize.observe(visual);
+        }catch{if(visual.ticket===ticket)visual.textContent='暂无预览'}
+      };
+      if(source)visible.observe(visual);else visual.textContent='暂无预览';
+    }
+    return {tile,dispose(){visible.disconnect();resize.disconnect();grid.remove()}};
+  }
+  let shelfGrid;
+  library.addEventListener('close',()=>shelfGrid?.dispose());
   async function shelf(kind,api){
     await api.flush();
+    shelfGrid?.dispose();
     const title=kind==='status'?'状态栏':'开场白';
     const prefix='tavern-'+kind+':';
     const reload=()=>shelf(kind,api);
-    const start=work=>window.openHomeWidgetStudio(context(work,reload));
+    const start=async work=>{
+      await window.openHomeWidgetStudio(context(work,reload));
+      if(document.querySelector('#wyr-design[open]'))shelfGrid?.dispose();
+    };
     const header=el('header'),main=el('main'),tools=el('div',null,'widget-header-actions');
     library.setAttribute('aria-label',title+'仓库');
     header.append(action('返回',()=>library.close(),'back'),el('h2',title+'仓库'),tools);
@@ -236,14 +296,32 @@ ${common}
     tools.append(action('导入'+title,()=>file.click(),'upload'),action('新建'+title,()=>create(kind,title,kind==='status'?seed.status:null),'add'));
     main.append(file);
     if(!records.length)main.append(el('p','暂无作品','tv-empty'));
+    shelfGrid=thumbnails(main,api.op);
     for(const w of records.sort((a,b)=>b.time-a.time)){
-      const caption=w.name===title?w.messages.find(m=>m.role==='user'&&m.text)?.text.split('\n')[0]||title:w.name;
-      const line=el('div',null,'tv-row'),open=action(caption,()=>start(w));
-      open.append(el('small',new Date(w.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})));
-      const remove=action('删除作品',()=>{
-        const row=el('div',null,'tv-row');row.append(el('span','删除作品和对话？'),action('取消删除',()=>row.replaceWith(line),'close'),action('确认删除',async()=>{await api.deleteWork(w.id);await reload()},'check'));line.replaceWith(row);
-      },'trash');
-      line.append(open,action('复制作品',()=>create(w.mode,w.name+' · 副本',w.html?JSON.parse(w.html):null,{...w.regex,id:uuid()}),'copy'),remove);main.append(line);
+      const caption=!w.renamed&&w.name===title?w.messages.find(m=>m.role==='user'&&m.text)?.text.trim().split('\n')[0]||title:w.name;
+      const more=action('作品操作',()=>{
+        const box=sheet(library,caption),list=el('div',null,'tv-actions');box.append(list);
+        function option(text,icon,fn){const b=action(text,fn,icon);b.append(el('span',text));list.append(b);return b}
+        option('重命名','edit',()=>{
+          const input=el('input');input.value=caption;input.setAttribute('aria-label','作品名称');
+          const save=action('保存名称',async()=>{
+            const name=input.value.trim();if(!name)throw Error('请输入名称');
+            const current=await api.op('work','get',w.id);
+            if(!current)throw Error('未找到作品');
+            await api.op('work','put',{...current,name,renamed:true},w.id);box.close();await reload();
+          },'check');
+          input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)save.click()};
+          list.className='tv-rename';list.replaceChildren(input,save);input.select();
+        });
+        option('复制作品','copy',()=>{box.close();return create(w.mode,caption+' · 副本',w.html?JSON.parse(w.html):null,{...w.regex,id:uuid()})});
+        option('导出作品','download',async()=>{await exportWork(w,api.op);box.close()}).disabled=!w.html;
+        option('删除作品','trash',()=>{
+          list.className='tv-rename';list.replaceChildren(el('span','删除作品和对话？'),action('确认删除',async()=>{await api.deleteWork(w.id);box.close();await reload()},'check'));
+        });
+        box.showModal();
+      },'more');
+      more.className='tv-more';
+      shelfGrid.tile(caption,w.html,w.regex,()=>start(w),new Date(w.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),more);
     }
   }
   function simulate(){
@@ -310,8 +388,9 @@ ${common}
     if(!work.html){body.append(el('p','暂无作品','empty'));return}
     const data=JSON.parse(work.html),mode=modeFor(data),isStatus=mode==='status';
     if(tab==='版本'){
+      const versions=thumbnails(body,op);api.cleanup(versions.dispose);
       for(const v of [...work.versions].reverse()){
-        const b=action('第 '+v.no+' 稿',()=>version(v.no));b.className='row';body.append(b);
+        versions.tile('第 '+v.no+' 稿',v.html,work.regex,()=>version(v.no));
       }
       return;
     }
@@ -329,30 +408,40 @@ ${common}
         row(mode==='directory'?'第 1 条 · 目录':'开场白',async()=>fence(await build()));
         for(const t of data.targets||[])row(`第 ${t.number} 条 · ${t.name}`,async()=>fence(await expand(story(t),op)));
       }
-      body.append(action('下载作品 JSON',async()=>download(work.name,{format:'wyr-tavern-1',mode,name:work.name,regex:work.regex,data:JSON.parse(await expand(JSON.stringify(data),op))})));
+      body.append(action('下载作品 JSON',()=>exportWork(work,op)));
       return;
     }
     const frame=el('iframe',null,'tv-frame'),note=el('div',null,'tv-note');
     frame.title=names[mode]+'预览';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
     const show=source=>{
-      frame.srcdoc=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data: blob:;font-src data:;media-src data:;base-uri 'none';form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow-wrap:anywhere}*{scrollbar-width:none;-webkit-tap-highlight-color:transparent}</style>`+script(previewGestures)+script(simulate)+source;
+      frame.srcdoc=frameHead+script(previewGestures)+script(simulate)+source;
     };
     if(isStatus){
-      const test=el('details',null,'tv-test'),sample=el('textarea');
-      sample.setAttribute('aria-label','粘贴回复测试');sample.value=data.sample;sample.rows=5;
-      const summary=el('summary','测试文本');test.append(summary,sample);body.append(test);
+      const sample=el('textarea');
+      sample.setAttribute('aria-label','粘贴回复测试');sample.value=data.sample;sample.placeholder='粘贴回复';
       let serial=0;
-      const testNow=async value=>{
+      const testNow=async (value,box)=>{
         const ticket=++serial;
         try{
-          const replacement=unwrap(await build());
-          const {result,count,warnings}=await testRegex({...data,sample:value,replaceString:replacement},work.regex.trimStrings);
-          if(serial!==ticket)return;
-          summary.textContent='测试文本 · '+(count?'匹配 '+count+' 处':'未匹配');
-          note.textContent=warnings.join(' · ');show(count?result:'<pre style="white-space:pre-wrap">'+escape(value)+'</pre>');
-        }catch(e){if(serial===ticket){note.textContent=e.message;show('')}}
+          const {result,count,warnings}=await statusResult({...data,sample:value},work.regex.trimStrings,op);
+          if(serial!==ticket||box&&!box.open)return;
+          if(!count)throw Error(value.trim()?'未匹配到状态栏':'请粘贴测试文本');
+          show(result);note.replaceChildren();box?.close();
+          if(warnings.length)issue(warnings.join(' · '));
+        }catch(e){if(serial!==ticket)return;if(box)box.querySelector('output').textContent=e.message;else issue(e.message)}
       };
-      test.append(action('测试',()=>testNow(sample.value)),action('长文本',()=>testNow(sample.value.replace(/([：:])([^\r\n]+)/g,(_,p,v)=>p+v.repeat(15)))),action('缺字段',()=>testNow(sample.value.replace(/([：:])[^\r\n]+/,'$1'))));
+      const openTest=(message='')=>{
+        const box=sheet(body.closest('dialog'),'测试文本'),buttons=el('div',null,'tv-checks');
+        box.classList.add('tv-test');box.querySelector('output').textContent=message;
+        buttons.append(action('恢复示例',()=>{sample.value=data.sample;box.querySelector('output').textContent=''},'history'),
+          action('长文本',()=>testNow(sample.value.replace(/([：:])([^\r\n]+)/g,(_,p,v)=>p+v.repeat(15)),box)),
+          action('缺字段',()=>testNow(sample.value.replace(/([：:])[^\r\n]+/,'$1'),box)),
+          action('测试',()=>testNow(sample.value,box),'check'));
+        box.querySelector('output').before(sample);box.append(buttons);box.showModal();
+      };
+      const issue=message=>note.replaceChildren(action('查看测试结果',()=>openTest(message),'info'));
+      const testTool=action('测试文本',()=>openTest());testTool.dataset.viewTool='测试文本';api.tools.prepend(testTool);
+      api.cleanup(()=>{serial++;testTool.remove()});
       testNow(sample.value);
     }else{
       const back=action('返回目录',()=>{show(source);back.hidden=true;note.textContent=''},'back');
@@ -364,7 +453,7 @@ ${common}
         if(tavern==='select'){
           const t=data.targets?.find(t=>t.number===value);
           if(!t){note.textContent='未找到对应的开场白';return}
-          show(await expand(story(t),op));back.hidden=false;note.textContent='第 '+t.number+' 条 · '+t.name;
+          show(await expand(story(t),op));back.hidden=false;note.textContent='';
         }else note.textContent=({send:'模拟发送',continue:'模拟发送并请求续写',error:'预览异常'}[tavern]||'预览')+'：'+String(value);
       };
       window.addEventListener('message',receive);api.cleanup(()=>window.removeEventListener('message',receive));show(source);

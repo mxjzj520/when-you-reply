@@ -288,7 +288,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       const row=node('article',null,'turn');row.dataset.role=m.role;displayTurn(row,m);if(m.version){const b=button('预览此稿',()=>version(m.version));b.className='preview-link';row.append(b)}if(m.failed){const actions=node('div',null,'error-actions');actions.append(iconAction('查看错误详情','info',()=>errorDetails(m.failed)),iconAction('放回输入栏','restore',()=>{if(ws.draft.trim()){status('请先处理输入栏中的文字');return}ws.draft=m.text;f('draft').value=m.text;ws.files.forEach(x=>x.ai=m.files.includes(x.id));save();render();f('draft').focus()}));row.append(actions)}addTurnAction(row,m);body.append(row)}if(run&&retryIndex===null)body.append(node('p',liveText||'正在连接…','typing'));if(!ws.messages.length)body.append(node('p',widget?.tavern?widget.hint:widget?.kind==='app'?'描述你想做的 App':widget?.custom?'描述组件要显示什么、怎么操作':widget?'描述想要的组件样式':'从一个界面想法开始','empty'));$('.pending').textContent=ws.files.filter(x=>x.ai).map(x=>x.name).join(' · ');body.scrollTop=body.scrollHeight}
     if(widget?.tavern && tab!=='对话' && tab!=='素材') {
       dialog.classList.toggle('tv-preview',tab==='预览');
-      guard(widget.panel)({cleanup:fn=>panelCleanup.push(fn),tab,body,work:ws,version,previewGestures,status,op,localUrl});
+      guard(widget.panel)({cleanup:fn=>panelCleanup.push(fn),tab,body,tools,work:ws,version,previewGestures,status,op,localUrl});
       return;
     }
     if(tab==='预览'&&widget?.kind==='app'&&ws.html){
