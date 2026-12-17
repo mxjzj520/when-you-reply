@@ -133,7 +133,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   async function db(){if(!conn)conn=await new Promise((ok,no)=>{const r=indexedDB.open('wyr-design-studio-v1',1);r.onupgradeneeded=()=>['work','files','config'].forEach(s=>r.result.createObjectStore(s));r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});return conn}
   async function op(store,method,...args){const d=await db();return new Promise((ok,no)=>{const tx=d.transaction(store,['get','getAll'].includes(method)?'readonly':'readwrite'),r=tx.objectStore(store)[method](...args);tx.oncomplete=()=>ok(r.result);tx.onabort=tx.onerror=()=>no(tx.error||Error('本机保存失败'))})}
   let writes=Promise.resolve();function save(){if(!ws)return writes;ws.time=Date.now();const data=structuredClone(ws);writes=writes.catch(()=>{}).then(()=>op('work','put',data,data.id));writes.then(()=>dbError='',()=>{dbError='本机保存失败，请检查可用空间';status(dbError)});return writes}
-  function clean(){widgetResize?.disconnect();reading(false);tools.querySelectorAll("[data-view-tool]").forEach(b=>b.remove());urls.forEach(URL.revokeObjectURL);urls=[];epoch++;body.replaceChildren();nav.replaceChildren();$('.pending').replaceChildren();status(dbError)}
+  const panelCleanup=[];function clean(){for(const release of panelCleanup.splice(0))release();widgetResize?.disconnect();reading(false);tools.querySelectorAll("[data-view-tool]").forEach(b=>b.remove());urls.forEach(URL.revokeObjectURL);urls=[];epoch++;body.replaceChildren();nav.replaceChildren();$('.pending').replaceChildren();status(dbError)}
   function localUrl(blob){const u=URL.createObjectURL(blob);urls.push(u);return u}
   async function deleteWork(id){
     await writes;
@@ -185,7 +185,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     confirm.append(title,detail,feedback,actions);
     dialog.append(confirm);confirm.showModal();
   }
-  async function enter(){await writes;ws=null;clean();widgetPicker.remove();dialog.querySelector('header b').textContent='UI 设计';header.after(nav);const stamp=epoch;dialog.querySelector('header b').hidden=false;f('name').hidden=true;a('new').hidden=false;a('sendMail').hidden=true;foot.hidden=true;nav.append(button('问题反馈',()=>dialog.close()),button('UI 设计',()=>{}));nav.lastChild.setAttribute('aria-current','true');const all=(await op('work','getAll')).filter(w=>!w.id.startsWith('home-widget:')).sort((x,y)=>y.time-x.time);if(stamp!==epoch)return;if(!all.length)body.append(node('p','还没有设计','empty'));for(const w of all){const b=button('',()=>open(w));b.className='row';const title=node('span',w.name||'未命名设计');b.append(title,node('time',new Date(w.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})));const row=node('div',null,'work-row');row.append(b,iconAction('删除设计：'+(w.name||'未命名设计'),'trash',()=>confirmDelete(w)));body.append(row);const cover=w.files.find(x=>x.type.startsWith('image/'));if(cover){const blob=await op('files','get',cover.id);if(epoch!==stamp)return;if(blob){const img=node('img');img.alt='';img.src=localUrl(blob);b.prepend(img)}}}}
+  async function enter(){await writes;ws=null;clean();widgetPicker.remove();dialog.querySelector('header b').textContent='UI 设计';header.after(nav);const stamp=epoch;dialog.querySelector('header b').hidden=false;f('name').hidden=true;a('new').hidden=false;a('sendMail').hidden=true;foot.hidden=true;nav.append(button('问题反馈',()=>dialog.close()),button('UI 设计',()=>{}));nav.lastChild.setAttribute('aria-current','true');const all=(await op('work','getAll')).filter(w=>!w.id.startsWith('home-widget:')&&!w.id.startsWith('tavern-')).sort((x,y)=>y.time-x.time);if(stamp!==epoch)return;if(!all.length)body.append(node('p','还没有设计','empty'));for(const w of all){const b=button('',()=>open(w));b.className='row';const title=node('span',w.name||'未命名设计');b.append(title,node('time',new Date(w.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})));const row=node('div',null,'work-row');row.append(b,iconAction('删除设计：'+(w.name||'未命名设计'),'trash',()=>confirmDelete(w)));body.append(row);const cover=w.files.find(x=>x.type.startsWith('image/'));if(cover){const blob=await op('files','get',cover.id);if(epoch!==stamp)return;if(blob){const img=node('img');img.alt='';img.src=localUrl(blob);b.prepend(img)}}}}
   function open(w){ws=w;for(const m of w.messages)if(m.state==='waiting'){m.state='failed';m.failed='上次回复已中断';save()}tab='对话';render();f('name').value=w.name;f('draft').value=w.draft||''}
   function sendIcon(stopping){const b=a('generate'),label=stopping?'停止':'发送';b.setAttribute('aria-label',label);b.title=label;b.innerHTML='<svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(stopping?'<rect x="6" y="6" width="12" height="12" rx="1"/>':'<path d="m6 11 6-6 6 6M12 5v15"/>')+'</svg>'}
   const md=window.markdownit({html:false,breaks:true}).disable('image');
@@ -227,8 +227,8 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     box.setAttribute('aria-label', title);
     const field = node('textarea');
     field.value = context.prompt();
-    field.maxLength = 12000;
-    field.setAttribute('aria-label',context.kind==='app'?'App 提示词内容':'小组件提示词内容');
+    if (!context.tavern) field.maxLength = 12000;
+    field.setAttribute('aria-label',context.tavern?context.promptName+'内容':context.kind==='app'?'App 提示词内容':'小组件提示词内容');
     field.spellcheck = false;
     const format = node('details',null,'widget-prompt-format');
     format.append(node('summary','运行说明与输出示例'),node('p',context.instruction));
@@ -283,9 +283,20 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       widgetPicker.append(pick);
     }
   }
-  function render(){clean();body.previewSource=tab==='预览'?ws.html:null;header.insertBefore(nav,more);const title=$('header b');title.textContent=widget?.custom?widget.name:widget?'设计助手':'UI 设计';title.hidden=!widget;f('name').hidden=!!widget;renderWidgetPicker();a('new').hidden=true;a('sendMail').hidden=!!widget;foot.hidden=tab!=='对话';const panes=widget?['对话','预览',...(widget.kind==='app'?['源码']:[]),'素材']:['对话','预览','源码','素材','预览收藏'];for(const t of panes){const b=button(t,()=>{if(t==='预览收藏')return gallery();tab=t;render()});b.setAttribute('aria-current',String(t===tab));if(t==='对话'||t==='预览')nav.append(b);else{b.dataset.viewTool=t;tools.append(b)}}sendIcon(!!run);if(tab==='对话'){for(const [index,m] of ws.messages.entries()){
+  function render(){clean();body.previewSource=tab==='预览'?ws.html:null;header.insertBefore(nav,more);const title=$('header b');title.textContent=widget?.custom?widget.name:widget?'设计助手':'UI 设计';title.hidden=!widget;f('name').hidden=!!widget;renderWidgetPicker();a('new').hidden=true;a('sendMail').hidden=!!widget;foot.hidden=tab!=='对话';const panes=widget?.tavern?['对话','预览','导出','版本','素材','共享素材']:widget?['对话','预览',...(widget.kind==='app'?['源码']:[]),'素材']:['对话','预览','源码','素材','预览收藏'];for(const t of panes){const b=button(t,()=>{if(t==='预览收藏')return gallery();tab=t;render()});b.setAttribute('aria-current',String(t===tab));if(t==='对话'||t==='预览')nav.append(b);else{b.dataset.viewTool=t;tools.append(b)}}sendIcon(!!run);if(tab==='对话'){for(const [index,m] of ws.messages.entries()){
       if(run&&index===retryIndex){body.append(node('p',liveText||'正在连接…','typing'));continue}
-      const row=node('article',null,'turn');row.dataset.role=m.role;displayTurn(row,m);if(m.version){const b=button('预览此稿',()=>version(m.version));b.className='preview-link';row.append(b)}if(m.failed){const actions=node('div',null,'error-actions');actions.append(iconAction('查看错误详情','info',()=>errorDetails(m.failed)),iconAction('放回输入栏','restore',()=>{if(ws.draft.trim()){status('请先处理输入栏中的文字');return}ws.draft=m.text;f('draft').value=m.text;ws.files.forEach(x=>x.ai=m.files.includes(x.id));save();render();f('draft').focus()}));row.append(actions)}addTurnAction(row,m);body.append(row)}if(run&&retryIndex===null)body.append(node('p',liveText||'正在连接…','typing'));if(!ws.messages.length)body.append(node('p',widget?.kind==='app'?'描述你想做的 App':widget?.custom?'描述组件要显示什么、怎么操作':widget?'描述想要的组件样式':'从一个界面想法开始','empty'));$('.pending').textContent=ws.files.filter(x=>x.ai).map(x=>x.name).join(' · ');body.scrollTop=body.scrollHeight}
+      const row=node('article',null,'turn');row.dataset.role=m.role;displayTurn(row,m);if(m.version){const b=button('预览此稿',()=>version(m.version));b.className='preview-link';row.append(b)}if(m.failed){const actions=node('div',null,'error-actions');actions.append(iconAction('查看错误详情','info',()=>errorDetails(m.failed)),iconAction('放回输入栏','restore',()=>{if(ws.draft.trim()){status('请先处理输入栏中的文字');return}ws.draft=m.text;f('draft').value=m.text;ws.files.forEach(x=>x.ai=m.files.includes(x.id));save();render();f('draft').focus()}));row.append(actions)}addTurnAction(row,m);body.append(row)}if(run&&retryIndex===null)body.append(node('p',liveText||'正在连接…','typing'));if(!ws.messages.length)body.append(node('p',widget?.tavern?widget.hint:widget?.kind==='app'?'描述你想做的 App':widget?.custom?'描述组件要显示什么、怎么操作':widget?'描述想要的组件样式':'从一个界面想法开始','empty'));$('.pending').textContent=ws.files.filter(x=>x.ai).map(x=>x.name).join(' · ');body.scrollTop=body.scrollHeight}
+    if(widget?.tavern && tab!=='对话' && tab!=='素材') {
+      const work=ws;
+      const commit=async (html,name)=>{
+        if(run||ws!==work) throw Error('当前无法修改作品');
+        if(name) work.name=widget.name=name;
+        if(html!==work.html) setVersion(html);
+        await save();
+      };
+      guard(widget.panel)({cleanup:fn=>panelCleanup.push(fn),tab,body,work,commit,version,previewGestures,subpage,status,op,guard,localUrl,render});
+      return;
+    }
     if(tab==='预览'&&widget?.kind==='app'&&ws.html){
       try {
         const draft = ws.html;
@@ -370,7 +381,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   #wyr-design .connection-page .connection-form label :is(input,textarea){background:transparent;color:var(--ink);margin:0;padding:8px 2px;border:0;border-radius:0;min-width:0;font-size:inherit}#wyr-design .connection-form details{margin:18px 0;border-block:1px solid var(--line)}#wyr-design .connection-form summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;list-style:none;font-size:1em}#wyr-design .connection-form summary::-webkit-details-marker{display:none}#wyr-design .connection-form summary::after{content:'';width:6px;height:6px;border-right:1px solid;border-bottom:1px solid;transform:rotate(45deg);margin-right:8px}#wyr-design .connection-form details[open] summary::after{transform:rotate(225deg)}#wyr-design .connection-form details textarea{min-height:6em}#wyr-design .connection-form .rail:empty{display:none}#wyr-design .connection-form .rail button{max-width:100%;overflow-wrap:anywhere;min-height:44px}#wyr-design .connection-form>small{font-size:.88em;line-height:1.7;color:var(--muted)}
   `);
   function settings(){uiPromptSettings.hidden=!!widget;uiPromptSettings.open=false;fill(cfg);f('presets').replaceChildren(...profiles.map(p=>button(p.preset,()=>fill(p))));sheet.showModal();connectionScroll.scrollTop=0;cancel.focus({preventScroll:true})}
-  a('settings').onclick=settings;a('dismiss').onclick=()=>sheet.close();a('configSave').onclick=guard(async()=>{const c=formConfig();const prior=profiles.find(p=>p.preset===c.preset)||cfg;if(prior.promptBlocks&&composeBlocks(prior.promptBlocks)===c.system)c.promptBlocks=prior.promptBlocks;endpoint(c,'chat/completions');if(!c.model)throw Error('请输入或选择模型');c.preset=c.preset||new URL(c.url).hostname;const list=[...profiles.filter(p=>p.preset!==c.preset),c];await op('config','put',{cfg:c,profiles:list},'settings');profiles=list;cfg=c;sheet.close()});
+  a('settings').onclick=settings;a('dismiss').onclick=()=>sheet.close();a('configSave').onclick=guard(async()=>{const c=formConfig();const prior=profiles.find(p=>p.preset===c.preset)||cfg;if(prior.promptBlocks&&composeBlocks(prior.promptBlocks)===c.system)c.promptBlocks=prior.promptBlocks;endpoint(c,'chat/completions');if(!c.model)throw Error('请输入或选择模型');c.preset=c.preset||new URL(c.url).hostname;const list=[...profiles.filter(p=>p.preset!==c.preset),c];await op('config','put',{cfg:c,profiles:list},widget?.tavern?'settings:'+widget.kind:'settings');profiles=list;cfg=c;sheet.close()});
   async function request(c,path,opts){return fetch(endpoint(c,path),{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',...opts,headers:{...(c.key?{Authorization:'Bearer '+c.key}:{}),...(opts.body?{'Content-Type':'application/json'}:{})}})}
   a('models').onclick=guard(async()=>{const c=formConfig();const res=await request(c,'models',{signal:AbortSignal.timeout(20000)});if(!res.ok)throw Error('获取模型失败：'+res.status);const j=await res.json();f('models').replaceChildren(...(j.data||[]).map(x=>button(x.id,()=>{f('model').value=x.id})));if(!j.data?.length)f('settingMsg').textContent='未返回模型，可手动填写'});a('styleFile').onclick=()=>f('styleFile').click();f('styleFile').onchange=guard(async()=>{if(f('styleFile').files[0])f('style').value=await f('styleFile').files[0].text()});
   const dataURL=file=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(file)});
@@ -454,7 +465,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     if(baseVersion!==undefined) message.baseVersion=baseVersion;
     else if(draft) message.baseDraft=draft;
     const prior=work.messages.slice(0,origin??work.messages.length).filter(m=>!m.failed&&m.state!=='waiting');
-    const history=window.wyrAssistantHistory(prior,context?.kind==='app'?'app':context?'widget':'ui');
+    const history=window.wyrAssistantHistory(prior,context?.tavern?context.kind:context?.kind==='app'?'app':context?'widget':'ui');
     const controller=run=new AbortController();
     retryIndex=replaceReply;
     const userIndex=existing ? source : work.messages.push(message)-1;
@@ -479,7 +490,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       for(const prev of history) {
         messages.push({role:prev.role,content:prev.role==='assistant'&&prev.version ? (prev.label||'已生成设计稿') : await content(prev)});
       }
-      if(draft) messages.push({role:'user',content:(context?.kind==='app'?'当前正在编辑的完整 App 稿，请保留原有行为及数据结构：\n':context?'当前可用的完整小组件稿，请据此修改：\n':'当前正在编辑的完整界面稿：\n')+draft});
+      if(draft) messages.push({role:'user',content:(context?.tavern?'当前作品数据（JSON）：\n':context?.kind==='app'?'当前正在编辑的完整 App 稿，请保留原有行为及数据结构：\n':context?'当前可用的完整小组件稿，请据此修改：\n':'当前正在编辑的完整界面稿：\n')+draft});
       messages.push({role:'user',content:await content(message)});
       arm();
       const res=await request(config,'chat/completions',{method:'POST',body:JSON.stringify({model:config.model,messages,stream:true}),signal:controller.signal});
@@ -489,9 +500,13 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       clearTimeout(timeout);
       controller.signal.throwIfAborted();
       if(typeof raw!=='string'||!raw.trim()) throw Error('接口没有返回文字');
-      const {html,label}=designReply(raw);
-      if(html&&context) context.previewHTML(html);
+      let {html,label}=designReply(raw);
+      if(html&&context?.tavern) {
+        if(work.html!==draft && !existing) throw Error('当前稿已更新，请重新发送');
+        html=await context.parse(html,draft);
+      } else if(html&&context) context.previewHTML(html);
       const version=html?setVersion(html):0;
+      if(context?.tavern&&tab!=='对话'&&html)render();
       message.state='sent';
       const response={role:'assistant',text:raw,label:label||(version?'第 '+version+' 稿':raw),version,replyTo:userIndex};
       if(edit) work.messages[userIndex]=message;
@@ -565,14 +580,16 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   });
   return guard(async context => {
     if (dialog.open) return;
-    widget = /^(home-widget|home-app):/.test(context?.id||'') ? context : null;
+    if(context?.library) return context.library({op,deleteWork,flush:()=>writes});
+    widget = /^(home-widget|home-app|tavern-status|tavern-greeting):/.test(context?.id||'') ? context : null;
+    dialog.classList.toggle('tavern-studio',!!widget?.tavern);
     dialog.setAttribute('aria-label', widget ? widget.name+'设计助手' : 'UI 设计');
     dialog.classList.toggle('widget-studio', Boolean(widget));
     dialog.classList.toggle('app-studio',widget?.kind==='app');
-    promptTool.textContent=widget?.kind==='app'?'App 助手提示词':widget?'小组件提示词':'UI 设计提示词';
+    promptTool.textContent=widget?.tavern?widget.promptName:widget?.kind==='app'?'App 助手提示词':widget?'小组件提示词':'UI 设计提示词';
     refreshStyle();
     dialog.showModal();
-    const config=await op('config','get','settings');
+    const config=(widget?.tavern && await op('config','get','settings:'+widget.kind)) || await op('config','get','settings');
     cfg=config?.cfg||{};
     profiles=config?.profiles||[];
     for(const profile of [cfg,...profiles])if([previousDefault,priorSystem,layoutDefault,formerBaseSystem].includes(profile.system))profile.system=baseSystem;
