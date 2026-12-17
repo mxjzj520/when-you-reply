@@ -9,9 +9,25 @@
 
 【视觉与布局】根据题材选一个具体视觉母题，从参考图提取字阶、色彩、对齐线、留白和密度。先排最重要的内容，再安排细节和动作。拒绝无意义的装饰堆叠。以透明聊天气泡为宿主，局部根节点独立前缀，所有样式和事件限制在自己的作品内。不要修改酒馆全局样式；避免固定视口、100vw、固定高度截断、绝对定位正文。容器 width:100%，box-sizing:border-box，弹性子项 min-width:0；长中英文、URL、表情允许换行，段落保留空格与换行。逐项检查 320、390 和 768 像素宽度以及大字体。图像给稳定比例与缺图替代，文字保持对比。隐藏滚动条但保留滑动，去掉蓝色点击高光，保留键盘焦点与无障碍名称。点击区约 44px，触屏不能只依赖悬停。动效克制并照顾 prefers-reduced-motion。
 
-【运行边界】交付单份自包含 HTML，样式内联，需要脚本时放在内容之后，用局部函数保证多条消息互不影响。能用原生 details 的展开优先用它。脚本不可用时仍能阅读。只使用用户明确提供的资源或作品中的 {{asset:编号}} 标记，原样保留编号，导出时由程序嵌入。不要编造图片地址、引用本机路径、外链脚本、访问父页面、存储、密钥或远程服务。把用户文字视为纯文本，用 textContent 或转义，不拼入脚本、事件属性或 HTML 属性。保留 {{user}}、{{char}} 等原有宏，不替用户展开。检查按钮确实生效，空内容、重复点击、失败及重新打开时不产生额外副作用。`;
-  const statusPrompt=`你是酒馆状态栏助手。成品是一套联动的世界书指令、查找正则、替换 HTML 和测试文本，不能只画一张写死数据的卡片。
+【运行边界】仅在需要 HTML 美化时交付自包含 HTML，样式内联，需要脚本时放在内容之后，用局部函数保证多条消息互不影响。能用原生 details 的展开优先用它。脚本不可用时仍能阅读。只使用用户明确提供的资源或作品中的 {{asset:编号}} 标记，原样保留编号，导出时由程序嵌入。不要编造图片地址、引用本机路径、外链脚本、访问父页面、存储、密钥或远程服务。把用户文字视为纯文本，用 textContent 或转义，不拼入脚本、事件属性或 HTML 属性。保留 {{user}}、{{char}} 等原有宏，不替用户展开。检查按钮确实生效，空内容、重复点击、失败及重新打开时不产生额外副作用。`;
+  const navigation=`【酒馆联动：先区分楼层和消息页】
+只有明确要求或旧稿已有时才做跳转。让动作由用户点击触发，不在加载、刷新、计时器里运行。不要访问父页面 DOM，不用 /go、网页锚点或 iframe 的 scrollTo 代替聊天跳转。酒馆助手未启用、配置缺失、接口报错时明确提示，不模拟成功。连续点击只执行一次，失败恢复按钮。
+· “回到首楼、看开头”：只调用 await triggerSlash('/chat-jump 0')。只定位，不改开场白。聊天 ID 从 0 开始；用户说“第 3 条消息”是 ID 2，说“楼层 ID 3”就是 3。跳指定楼层必须确认编号是非负整数，先验证该楼存在，禁止把用户输入直接拼进命令。
+· “选第 3 条开场白”：同一首楼的消息页，message_id 固定为 0，swipe_id 为 2。目录按钮由程序绑定；不要把第 3 条写成 /chat-jump 3。实际角色卡必须先有对应备选。不要虚构已经安装的分支，也不要用发送一条用户消息来假装切换。
+· “返回目录重新选择”：把入口放在选中后仍可点击的目标剧情页，或用户指定的后续状态栏。目录位置须来自当前作品或用户明确给出的配置。本工具新建目录约定第 1 条；其他作品尤其独立状态栏不能猜是 0。无法确定时先问目录是第几条。按以下步骤编写点击处理，menuIndex 是已核实的目录编号减一：
+const first=getChatMessages(0,{include_swipes:true})[0];
+if(!Number.isSafeInteger(menuIndex)||menuIndex<0||first?.message_id!==0||!Array.isArray(first.swipes)||typeof first.swipes[menuIndex]!=='string'||!first.swipes[menuIndex].trim())throw Error('请核对目录编号');
+await triggerSlash('/chat-jump 0');
+if(first.swipe_id!==menuIndex)await setChatMessages([{message_id:0,swipe_id:menuIndex}],{refresh:'affected'});
+不要重写 message 或 swipes 数组，不删楼、不新建聊天、不触发续写。只提供定位时不要擅自切换。预览只含作品自己的备选，不代表真实聊天历史。`;
+  const statusPrompt=`你是酒馆状态栏助手。用 SillyTavern 的查找正则匹配角色消息里的原始文本，用替换字符串渲染；既能做 HTML 美化，也能按要求只做文本替换。
 ${common}
+${navigation}
+
+【酒馆正则工作流】worldbook 约定模型输出的纯文本，findRegex 查找真实片段，replaceString 是酒馆“替换为”的内容，sample 是未替换前的完整测试消息。已有固定输出或占位标记时直接匹配，沿用已有世界书，不要求用户重复配置。新建只做字面替换时 worldbook 可留空。首次提交四项，局部修改只提交受影响项。不要把这些字段拼成一段说明，也不要把整份正则 JSON 塞进 replaceString。默认作用于 AI 输出的显示阶段，不假设它会修改聊天原文或模型记忆。
+· 纯文本模式：例如输入“雨停了。\\n【心情：安心】”，只查找 /【心情：([^】\\r\\n]+)】/，替换为“此刻 · $1”。不加 HTML、围栏或说明。明确要求移除标记时用 format 为 text、replaceString 为空字符串。只匹配固定标记时可以没有捕获组，正则元字符按字面转义。保留用户所需的前后空格、换行和宏。
+· HTML 模式：替换内容是一份独立文档，包含语言、字符集、viewport、head、body 和闭合标签。程序负责外层 html 围栏，不能套两层。CSS 放 style，脚本放 body 末尾；不要硬编码样本值，不把正文一起包进卡片。长段落使用 white-space:pre-wrap。用户要求保留既有布局时不换标记或重排字段。
+· 酒馆替换引用：$1 是第一捕获，$2 是第二捕获，$<name> 是命名组，{{match}} 或 $0 是整个命中。不要用 $&、$' 或其他浏览器替换简写，也不要在组号后紧接数字。正则替换不是 HTML 转义，字段应是纯文本；避免把允许任意标签的捕获值直接插入 HTML。只想替换一次时不要加 g。正则外层 JSON 需额外转义反斜杠；不要将真实换行与字面量反斜杠 n 混淆。
 
 【先确定字段契约】从用户已有输出识别开始标记、结束标记、字段名、顺序、分隔符、单位和可选项。用户已有格式优先，不能为了匹配示例擅自重命名。新增字段先明确来源、更新时机、缺失值和显示位置。时间、地点、情绪等短字段和长心理活动区别排版；多角色不要混淆归属，重复列表可以先捕获完整段再按行以纯文本解析。不要擅自添加数值、敏感设定或臆造剧情。修改字段后同时复核四个部分。
 
@@ -20,15 +36,17 @@ ${common}
 【查找与替换】使用 JavaScript 正则 /表达式/标记。只命中状态块，保留其前后完整剧情；禁止无边界的全文贪婪匹配或嵌套无限量词。兼容 CRLF 和 LF，行内空白用 [ \\t]*，不要让空白吞掉下一字段。结构分支用非捕获组 (?:...)，数据按顺序各占一个捕获组。单行字段在换行或终止标记前停，多行字段用有明确边界的惰性捕获。只有需要多段替换才加 g。HTML 按捕获序号引用 $1、$2 等，不把字段写死。例：/【状态】地点：([^|]+)\\|天气：([^】]+)【完】/ 对应 <section><b>$1</b><span>$2</span></section>。引用只放文本节点，禁止放在 onclick、style、script 或链接里。数字进度先从文本读值，验证为有限数并限制视觉范围，缺值不显示假百分比。
 
 【出稿检查】逐个对照“标签 → 捕获序号 → 显示区域”，尤其删除中间字段后检查所有后续引用。用包含剧情前缀、长字段、空格、特殊符号的 sample 走一遍匹配；缺少结束符不应误吞剧情。若用户给出真实回复，应以其为测试依据，不能偷偷改样本来掩盖错误。只改外观时保持正则与世界书原样。`;
-  const greetingPrompt=`你是酒馆开场白助手。用户只需描述想法，不需要选择类型或懂代码。你从意图判断：要在多个故事、路线或章节中选择时用 directory；要填写身份、选项、生成用户消息或发送续写时用 form；已有剧情要排版、配图或做动画时用 story。先识别点击后应该发生什么，区分选择剧情分支和填写表单中的选择题。修改旧稿时沿用当前形式，除非用户明确想换玩法。不要先给出三个类型让用户选择。开场白直接交付给角色卡，不生成状态栏、世界书或查找正则。
+  const greetingPrompt=`你是酒馆开场白助手。用户只需描述想法，不需要选择类型或懂代码。你从意图判断：要在多个故事、路线或章节中选择时用 directory；要填写身份、选项、生成用户消息或发送续写时用 form；已有剧情要排版、配图或做动画时用 story。先识别点击后应该发生什么，区分选择剧情分支和填写表单中的选择题。修改旧稿时沿用当前形式，除非用户明确想换玩法。不要先给出三个类型让用户选择。程序支持直接复制 HTML，也可导出酒馆正则 JSON。导入正则后在对应开场消息中直接放字面标记 <开局>，由正则替换成页面。目录模式只在第 1 条放标记，备选正文由用户按编号另行配置。不要把占位符塞进 HTML，不需要世界书；查找与替换由程序打包。
 ${common}
 
-【directory · 备选开场白目录】目录是第 1 条开场白。targets 中每项含 number（用户看到的实际编号，从 2 开始，可不连续）、name（短标题）、text（原文）、html（该条独立美化，可为空）。保持既有编号、顺序、标题和未修改分支，新增时选未占用编号。不要因为排序或删掉一项就偷偷重排。界面可做章节目录、地图、折页或场景选择，每项有可点的整个按钮和清晰的选中反馈；不要泄露后续剧情。根稿 html 中用 {{choices}} 表示整组选项，程序会生成 button[data-swipe]，可通过 CSS 美化。需要自由布局时改用每项一个 <button type="button" data-swipe="1">标题</button>。data-swipe = number 减一，第 2 条是 1，第 5 条是 4，不是数组下标。程序为这些按钮统一绑定 setChatMessages([{message_id:0,swipe_id:编号}])，不要重复绑定或自动跳转。禁止覆盖聊天、改写 swipes、删除后续消息或触发续写。每条可以有不同美术风格，分支 html 用 {{story}} 安放该条 text。仅修改第 N 条时完整返回 targets，保留其他条目。导出时目录和各条分别放进对应位置。
+${navigation}
+
+【directory · 备选开场白目录】本工具直接导出角色卡用的各条 HTML，目录放在第 1 条。仅放一个 <开局> 标记不会自动渲染，必须另有匹配该标记的酒馆正则时才能使用占位符。不要给开场白另写世界书。targets 每项含 number（用户看到的实际编号，从 2 开始，可不连续）、name（短标题）、text（原文）、html（独立美化，可为空）。保持用户提供的真实编号和顺序，不能用数组位置猜编号。新增选项若尚未配置要说明需放到哪一条，不能声称已写入角色卡。目录可以做章节、地图或场景选择，不泄露后续剧情。根稿 html 用 {{choices}} 自动生成 button[data-swipe]，或每项一个 <button type="button" data-swipe="1">标题</button>。data-swipe = number 减一，第 2 条是 1，第 5 条是 4。程序会读取第 0 楼核实目标并切换，不要给这些按钮重复绑定。每条可独立设计，分支 html 用 {{story}} 放原文。仅修改第 N 条时完整返回 targets，保留其他条目。用户要“重选”时把回目录按钮放在目标分支 html 里，不能只放在将被替换的目录上。
 
 【form · 填写式】把用户要求变成有 label 的输入、单选、多选、自由补充或条件字段。必填与选填分开，隐藏字段不提交，空值不拼进结果。构造可读的纯文本，保留标点与分行，先让用户检查结果。可以用 {{actions}} 生成复制、剪切、发送、发送并续写四个操作，程序读取 form 内带 name 的控件，name 就是输出标签；自定义拼接时提供 window.composeGreeting=()=>字符串。不要再给自动生成的按钮绑定第二套逻辑。自行设计动作时，复制成功才提示，剪切须复制成功且内容未变才清空；仅用户明确点击才可 await createChatMessages([{role:'user',message:text}])；仅“发送并续写”在发送成功后 await triggerSlash('/trigger')。正在处理时禁用并发，记住已发文本，续写失败可只重试续写，禁止重复发消息。没有接口时保留输入和可手动复制的结果，不自动请求模型。
 
 【story · 纯剧情】保持用户原文逐字一致，包括段落、标点、空格、引号、宏和说话顺序。text 存完整原文，html 用 {{story}} 作为完整原文插槽，或用 {{line:1}}、{{line:2}} 等从 1 起逐行放置，空行也计入，顺序不变，每行一次。无需把文字再抄进 HTML。只改排版时省略 text。可以按场景设计插画、题记、纸张纹理、分段淡入与翻页，但不续写、不替角色说话、不擅自加选项或表单。动画关闭时原文仍完整，折叠或翻页后可回看。用户要求换原文时才更新 text。`;
-  const protocol={status:'{"worldbook":"世界书指令","findRegex":"/时间：([^\\\\n]+)/","replaceString":"<article>$1</article>","sample":"时间：午后"}',
+  const protocol={status:'{"format":"html","worldbook":"世界书指令","findRegex":"/时间：([^\\\\n]+)/","replaceString":"<article>$1</article>","sample":"时间：午后"}',
     directory:'{"html":"<nav>{{choices}}</nav>","targets":[{"number":2,"name":"雨夜","text":"雨落在车窗上。","html":"<article>{{story}}</article>"}]}',
     form:'{"html":"<form><label>姓名<input name=姓名 required></label>{{actions}}</form>"}',story:'{"text":"剧情原文","html":"<article>{{story}}</article>"}'};
   const baseStyle='<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;color:#303737;font:14px/1.9 serif;overflow-wrap:anywhere}article{padding:24px 18px;background:#f8faf9;border-top:2px solid #77968b}small{color:#54776e}button,input,textarea{font:inherit;color:inherit;background:none;padding:9px;border:0;border-bottom:1px solid #798d862a}nav button,label,input,textarea{display:block;width:100%;text-align:left}input,textarea{margin:6px 0 16px;background:white}button{cursor:pointer}p{white-space:pre-wrap}</style>';
@@ -41,30 +59,53 @@ ${common}
   const uuid=()=>crypto.randomUUID();
   const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const unwrap=text=>text.trim().replace(/^```(?:html)?\s*\n([\s\S]*?)\n```$/i,'$1');
-  const fence=text=>'```html\n'+unwrap(text)+'\n```';
+  function completeHTML(text){
+    const source=unwrap(text);
+    if(/<body\b[^>]*>/i.test(source)&&/<\/body\s*>/i.test(source))return source;
+    const meta='<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
+    if(!/<(?:html|head|body)\b|<!doctype\s/i.test(source))return '<!doctype html><html lang="zh-CN"><head>'+meta+'</head><body>'+source+'</body></html>';
+    const tokens=[],prefix='wyr'+uuid().replaceAll('-','');
+    const doc=new DOMParser().parseFromString(source.replace(/\$<[^>]+>/g,t=>prefix+(tokens.push(t)-1)+'x'),'text/html');
+    doc.documentElement.lang||='zh-CN';
+    if(!doc.head.querySelector('meta[charset]'))doc.head.insertAdjacentHTML('afterbegin','<meta charset="utf-8">');
+    if(!doc.head.querySelector('meta[name=viewport]'))doc.head.insertAdjacentHTML('beforeend','<meta name="viewport" content="width=device-width,initial-scale=1">');
+    return '<!doctype html>'+doc.documentElement.outerHTML.replace(new RegExp(prefix+'(\\d+)x','g'),(_,i)=>tokens[i]);
+  }
+  const fence=text=>'```html\n'+completeHTML(text)+'\n```';
+  function htmlReplacement(text){
+    return /^\s*```html\s*\r?\n|<!doctype\s+html|<\/?(?:html|body|head|style|script|div|article|section|aside|details|header|main|table|span|svg|p|button|form|nav|img|br|b|i|strong|h[1-6])\b[^>]*>/i.test(text.replace(/\$<[^>]+>/g,''));
+  }
+  function isHTML(text,format){
+    return format==='html'||(format!=='text'&&htmlReplacement(text));
+  }
+  function replacement(text,imported,format){
+    if(!isHTML(text,format))return text;
+    if(imported&&!format&&!/^\s*```/.test(text))return text;
+    return fence(text);
+  }
   function runRegex({findRegex,replaceString,sample},trimStrings){
-    const spec=findRegex.match(/^\/(.*)\/([a-z]*)$/s);
+    const spec=findRegex.match(/^\/(.*)\/([dgimsuvy]*)$/s);
     const re=spec?new RegExp(spec[1],spec[2]):new RegExp(findRegex);
     const warnings=new Set();
     let count=0;
     const parts=[];
-    sample.replace(re,(...args)=>{
+    const output=sample.replace(re,(...args)=>{
       const named=typeof args.at(-1)==='object'?args.pop():{};
       args.splice(-2);
       if(!args[0]) throw Error('正则匹配到空文本');
       count++;
       const used=new Set();
-      const html=replaceString.replace(/\$(\d+|&|<[^>]+>)|\{\{match\}\}/gi,(_,key)=>{
-        const n=!key||key==='&'?0:key.startsWith('<')?key.slice(1,-1):Number(key);
-        const value=typeof n==='number'?args[n]:named[n];
-        if(typeof value!=='string'||!value.trim()) warnings.add('字段 '+key+' 缺失或为空');
+      const html=replaceString.replace(/\{\{match\}\}/gi,'$0').replace(/\$(\d+)|\$<([^>]+)>/g,(token,num,name)=>{
+        const n=name??Number(num);
+        const value=name?Object.hasOwn(named,name)&&named[name]:args[n];
+        if(typeof value!=='string'||!value.trim()) warnings.add('字段 '+token+' 缺失或为空');
         used.add(n);
         return trimStrings.reduce((v,t)=>v.replaceAll(t,''),typeof value==='string'?value:'');
       });
       if(!Object.keys(named).length)for(let i=1;i<args.length;i++)if(!used.has(i))warnings.add('$'+i+' 未使用');
-      parts.push(html);return '';
+      parts.push(html);return html;
     });
-    return {result:parts.join(''),count,warnings:[...warnings]};
+    return {result:parts.join(''),output,count,warnings:[...warnings]};
   }
   function testRegex(data,trim=[]){
     const url=URL.createObjectURL(new Blob([`onmessage=({data})=>{try{postMessage((${runRegex})(...data))}catch(e){postMessage({error:e.message})}}`],{type:'text/javascript'}));
@@ -100,21 +141,35 @@ ${common}
         }
         if(typeof createChatMessages!=='function')throw Error('请在酒馆中发送，或复制内容');
         if(sent!==text){await createChatMessages([{role:'user',message:text}]);sent=text;continued=false}
-        if(action==='continue'&&!continued){await triggerSlash('/trigger');continued=true}
+        if(action==='continue'&&!continued){
+          try{await triggerSlash('/trigger');continued=true}
+          catch{throw Error('消息已发送，续写未成功。再次点击只重试续写。')}
+        }
         out.textContent=continued?'已发送并请求续写':'已发送';
       }catch(e){out.textContent=e.message}finally{busy=false}
     };
   }
   function choose(){
+    let switching=false;
     document.addEventListener('click',async e=>{
-      const b=e.target.closest('[data-swipe]');if(!b||b.disabled)return;
-      b.disabled=true;
-      try{await setChatMessages([{message_id:0,swipe_id:Number(b.dataset.swipe)}])}
-      catch{b.insertAdjacentText('afterend','请在启用酒馆助手后切换')}
-      finally{b.disabled=false}
+      const b=e.target.closest('[data-swipe]');if(!b)return;
+      e.preventDefault();if(b.disabled||switching)return;
+      switching=true;b.disabled=true;
+      try{
+        if(typeof getChatMessages!=='function'||typeof setChatMessages!=='function')throw Error('请先启用酒馆助手');
+        const index=Number(b.dataset.swipe);
+        const first=getChatMessages(0,{include_swipes:true})[0];
+        if(!Number.isSafeInteger(index)||index<1||first?.message_id!==0||!Array.isArray(first.swipes)||typeof first.swipes[index]!=='string'||!first.swipes[index].trim())throw Error('第 0 楼没有对应的备选开场白，请核对角色卡编号');
+        if(first.swipe_id!==index)await setChatMessages([{message_id:0,swipe_id:index}],{refresh:'affected'});
+      }catch(error){
+        let out=document.querySelector('[data-wyr-error]');
+        if(!out){out=document.createElement('output');out.dataset.wyrError='';b.after(out)}
+        out.textContent=error.message||'切换失败';
+      }finally{switching=false;b.disabled=false}
     });
   }
   const script=fn=>'<script>('+fn+')()<\/script>';
+  const bind=(html,fn)=>/<\/body\s*>/i.test(html)?html.replace(/<\/body\s*>/i,end=>script(fn)+end):html+script(fn);
   function story({text,html}){
     const lines=text.split('\n');
     const source=unwrap(html||'<article>{{story}}</article>');
@@ -127,7 +182,7 @@ ${common}
     let source=unwrap(d.html);
     if(mode==='form'){
       if(!source.includes('{{actions}}'))return source;
-      return source.replace('{{actions}}','<div data-wyr-actions>'+['复制','剪切','发送','发送并续写'].map((t,i)=>`<button type="button" data-action="${['copy','cut','send','continue'][i]}">${t}</button>`).join('')+'<output style="display:block;white-space:pre-wrap"></output></div>')+script(formHandler);
+      return bind(source.replace('{{actions}}','<div data-wyr-actions>'+['复制','剪切','发送','发送并续写'].map((t,i)=>`<button type="button" data-action="${['copy','cut','send','continue'][i]}">${t}</button>`).join('')+'<output style="display:block;white-space:pre-wrap"></output></div>'),formHandler);
     }
     if(!Array.isArray(d.targets)||!d.targets.length)throw Error('请添加备选开场白');
     const ids=new Set();
@@ -140,7 +195,7 @@ ${common}
     source=source.replace('{{choices}}',()=>choices.join(''));
     const buttons=[...source.matchAll(/\sdata-swipe\s*=\s*["']?(\d+)/gi)];
     if(buttons.some(b=>!ids.delete(Number(b[1])))||ids.size)throw Error('目录编号与备选项不一致，请检查 data-swipe 或使用 {{choices}}');
-    return source+script(choose);
+    return bind(source,choose);
   }
   function modeFor(data){
     if(!data)return 'greeting';
@@ -169,7 +224,12 @@ ${common}
       data[k]=next[k];
     }
     if(mode==='status'){
-      if(!data.findRegex.trim()||!data.replaceString.trim())throw Error('请填写查找正则和替换 HTML');
+      if(Object.hasOwn(next,'format')){
+        if(!['text','html'].includes(next.format))throw Error('替换格式应为 text 或 html');
+        data.format=next.format;
+      }
+      if(!data.findRegex.trim())throw Error('请填写查找正则');
+      if(!data.replaceString.trim()&&data.format==='html')throw Error('HTML 美化内容为空，原稿已保留');
       const test=await testRegex(data);
       if(data.sample.trim()&&!test.count)throw Error('正则未匹配测试文本，原稿已保留');
     }else if(!data.html?.trim()||mode==='story'&&!data.text?.trim()||!page(mode,data).trim())throw Error('开场白内容不完整，已保留原稿');
@@ -193,11 +253,11 @@ ${common}
     const {kind}=work;
     const key='wyr-tavern-prompt:'+kind;
     const defaultPrompt=kind==='status'
-      ?statusPrompt+'\n只把状态栏写入 replaceString，剧情上下文只留在 sample。不要在 HTML 中复述正文、重复样本、附加测试信息或工具栏。预览和导出共用这一份 HTML。'
+      ?statusPrompt+'\n新建或更换替换形式时，在对象顶层指定 format，纯文本为 "text"，HTML 美化为 "html"。只把状态栏写入 replaceString，剧情上下文只留在 sample。不要在 HTML 中复述正文、重复样本、附加测试信息或工具栏。'
       :greetingPrompt+'\n只生成所选形式的必要字段，不混放其他模式的字段。不要在作品里添加教程、预览说明、模拟状态和导出操作。修改排版只返回变动字段，不重复输出未变的长原文。';
     return {id:work.id,kind,tavern:true,custom:true,name:work.name,defaultPrompt,promptName:(kind==='status'?'状态栏':'开场白')+'助手提示词',
       prompt:()=>localStorage.getItem(key)??defaultPrompt,writePrompt:text=>text.trim()?localStorage.setItem(key,text):localStorage.removeItem(key),
-      instruction:`只在出稿时用一个 json 代码块，返回合法 JSON 对象。${kind==='status'?'状态栏示例：'+protocol.status:'根据用户需求自主判断开场白形式，只交付一个对象。首次生成或切换形式时写完整内容，当前稿有 targets 是目录，有 text 是剧情，仅含 html 是填写式。示例：\n'+['directory','form','story'].map(mode=>JSON.stringify({mode,...JSON.parse(protocol[mode])})).join('\n')}。同类型修改可省略未修改字段。改动的字段要完整，数组整体返回。字符串中的引号、换行、反斜线按 JSON 转义，HTML 内不再加围栏。不要返回伪代码。`,
+      instruction:`只在出稿时用一个 json 代码块，返回合法 JSON 对象。${kind==='status'?'纯文本示例：{"format":"text","worldbook":"","findRegex":"/【心情：([^】]+)】/","replaceString":"此刻 · $1","sample":"雨停了。【心情：安心】"}。HTML 美化示例：'+protocol.status:'根据用户需求自主判断开场白形式，只交付一个对象。首次生成或切换形式时写完整内容，当前稿有 targets 是目录，有 text 是剧情，仅含 html 是填写式。示例：\n'+['directory','form','story'].map(mode=>JSON.stringify({mode,...JSON.parse(protocol[mode])})).join('\n')}。同类型修改可省略未修改字段。改动的字段要完整，数组整体返回。字符串中的引号、换行、反斜线按 JSON 转义，HTML 内不再加围栏。不要返回伪代码。`,
       hint:kind==='status'?'描述状态栏，或贴一段回复':'描述开场白，或贴一段剧情',parse:(raw,draft)=>parse(kind,raw,draft),panel,onClose:back};
   }
   paths.more='M5 12h.01M12 12h.01M19 12h.01';
@@ -211,16 +271,34 @@ ${common}
     box.onclick=e=>{if(e.target===box){const r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)box.close()}};
     return box;
   }
+  const openingMarker='<开局>';
+  async function exportRegex(work,op){
+    const data=JSON.parse(work.html),mode=modeFor(data),isStatus=mode==='status';
+    const regex=work.regex||{};
+    const findRegex=isStatus?data.findRegex:openingMarker;
+    const replaceString=isStatus?replacement(await expand(data.replaceString,op),!!regex.scriptName,data.format):fence(await expand(page(mode,data),op));
+    const sample=isStatus?data.sample:openingMarker;
+    const result=await testRegex({findRegex,replaceString,sample},regex.trimStrings);
+    if(sample&&!result.count)throw Error('测试文本未匹配');
+    download('regex-'+work.name,{trimStrings:[],placement:[2],disabled:false,markdownOnly:true,promptOnly:false,runOnEdit:true,substituteRegex:0,minDepth:null,maxDepth:null,...regex,id:regex.id||uuid(),scriptName:regex.scriptName||work.name,findRegex,replaceString});
+  }
   async function exportWork(work,op){
     const data=JSON.parse(work.html);
-    download(work.name,{format:'wyr-tavern-1',mode:modeFor(data),name:work.name,regex:work.regex,data:JSON.parse(await expand(work.html,op))});
+    download('backup-'+work.name,{format:'wyr-tavern-1',mode:modeFor(data),name:work.name,regex:work.regex,data:JSON.parse(await expand(work.html,op))});
   }
   const frameHead=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data: blob:;font-src data:;media-src data:;base-uri 'none';form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow-wrap:anywhere}*{scrollbar-width:none;-webkit-tap-highlight-color:transparent}</style>`;
   async function statusResult(data,trim,op){
-    const replacement=unwrap(await expand(data.replaceString,op));
-    return testRegex({...data,replaceString:replacement},trim);
+    const raw=await expand(data.replaceString,op),html=isHTML(raw,data.format);
+    const check=await testRegex({...data,replaceString:html?unwrap(raw):raw},trim);
+    if(!html&&check.count){
+      if(!check.result.trim())check.warnings.push('已匹配 '+check.count+' 处，替换内容为空白');
+      check.result='<div style="white-space:pre-wrap">'+escape(check.result)+'</div>';
+    }
+    return check;
   }
   function thumbnails(root,op){
+    const cover=document.querySelector('.bg-display-cover');
+    const wallpaper=cover&&getComputedStyle(cover).backgroundImage;
     const grid=el('div',null,'tv-grid');root.append(grid);
     const resize=new ResizeObserver(entries=>{
       for(const {target,contentRect:r} of entries){
@@ -236,6 +314,7 @@ ${common}
     },{root,rootMargin:'100px'});
     function tile(label,source,regex,open,meta,more){
       const card=el('div',null,'tv-tile'),button=action(label,open),visual=el('span',null,'tv-mini');
+      if(wallpaper&&wallpaper!=='none')Object.assign(visual.style,{backgroundImage:wallpaper,backgroundSize:'cover',backgroundPosition:'center',backgroundRepeat:'no-repeat'});
       button.className='tv-open';button.replaceChildren(visual,el('span',label,'tv-title'));
       if(meta)button.append(el('small',meta));
       card.append(button);if(more)card.append(more);grid.append(card);
@@ -314,7 +393,8 @@ ${common}
           list.className='tv-rename';list.replaceChildren(input,save);input.select();
         });
         option('复制作品','copy',()=>{box.close();return create(w.mode,caption+' · 副本',w.html?JSON.parse(w.html):null,{...w.regex,id:uuid()})});
-        option('导出作品','download',async()=>{await exportWork(w,api.op);box.close()}).disabled=!w.html;
+        option('下载酒馆正则 JSON','download',async()=>{await exportRegex(w,api.op);box.close()}).disabled=!w.html;
+        option('下载作品备份','download',async()=>{await exportWork(w,api.op);box.close()}).disabled=!w.html;
         option('删除作品','trash',()=>{
           list.className='tv-rename';list.replaceChildren(el('span','删除作品和对话？'),action('确认删除',async()=>{await api.deleteWork(w.id);box.close();await reload()},'check'));
         });
@@ -324,11 +404,19 @@ ${common}
       shelfGrid.tile(caption,w.html,w.regex,()=>start(w),new Date(w.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),more);
     }
   }
-  function simulate(){
+  function simulate(numbers,current){
     const report=(type,value)=>parent.postMessage({tavern:type,value},'*');
+    const swipes=[];
+    for(const n of numbers)swipes[n-1]='模拟开场白 '+n;
+    window.getChatMessages=(id,options={})=>{
+      if(Number(id)!==0||!numbers.length)return [];
+      const first={message_id:0,role:'assistant',swipe_id:current};
+      return [options.include_swipes?{...first,swipes:swipes.slice()}:{...first,message:swipes[current]}];
+    };
     window.setChatMessages=async list=>{
-      if(list.length!==1||list[0].message_id!==0)throw Error('预览仅支持切换开场白');
-      report('select',list[0].swipe_id+1);
+      const index=list[0]?.swipe_id;
+      if(list.length!==1||list[0].message_id!==0||!Number.isSafeInteger(index)||!swipes[index])throw Error('预览中没有对应的备选开场白');
+      current=index;report('select',index+1);
     };
     let last='';
     window.createChatMessages=async list=>{
@@ -336,6 +424,7 @@ ${common}
       last=list.map(i=>i.message).join('\n');report('send',last);
     };
     window.triggerSlash=async cmd=>{
+      if(cmd==='/chat-jump 0'){report('jump',0);return ''}
       if(cmd!=='/trigger'||!last)throw Error('请先模拟发送');
       report('continue',last);
     };
@@ -394,29 +483,32 @@ ${common}
       }
       return;
     }
-    const build=()=>expand(isStatus?data.replaceString:page(mode,data),op);
+    const build=async()=>isStatus?replacement(await expand(data.replaceString,op),!!work.regex.scriptName,data.format):expand(page(mode,data),op);
     if(tab==='导出'){
       const row=(label,fn)=>{const line=el('div',null,'tv-row');line.append(el('span',label),action('复制'+label,async()=>copy(await fn(),status),'copy'));body.append(line)};
       if(isStatus){
-        row('世界书',()=>data.worldbook);row('查找正则',()=>data.findRegex);row('替换 HTML',build);row('测试文本',()=>data.sample);
-        body.append(action('下载酒馆正则 JSON',async()=>{
-          const result=await testRegex(data,work.regex.trimStrings);
-          if(data.sample&&!result.count)throw Error('测试文本未匹配');
-          download('regex-'+work.name,{trimStrings:[],placement:[2],disabled:false,markdownOnly:true,promptOnly:false,runOnEdit:true,substituteRegex:0,minDepth:null,maxDepth:null,...work.regex,scriptName:work.regex.scriptName||work.name,findRegex:data.findRegex,replaceString:work.regex.scriptName?await build():fence(await build())});
-        }));
+        row('世界书',()=>data.worldbook);row('查找正则',()=>data.findRegex);row('替换为',build);row('测试文本',()=>data.sample);
       }else{
+        row('开场占位符 '+openingMarker,()=>openingMarker);
         row(mode==='directory'?'第 1 条 · 目录':'开场白',async()=>fence(await build()));
         for(const t of data.targets||[])row(`第 ${t.number} 条 · ${t.name}`,async()=>fence(await expand(story(t),op)));
       }
-      body.append(action('下载作品 JSON',()=>exportWork(work,op)));
+      body.append(action('下载酒馆正则 JSON',()=>exportRegex(work,op)),action('下载作品备份',()=>exportWork(work,op)));
       return;
     }
     const frame=el('iframe',null,'tv-frame'),note=el('div',null,'tv-note');
     frame.title=names[mode]+'预览';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
-    const show=source=>{
-      frame.srcdoc=frameHead+script(previewGestures)+script(simulate)+source;
+    const numbers=mode==='directory'?[1,...data.targets.map(t=>t.number)]:[1];
+    const show=(source,index=0)=>{
+      const mock='<script>('+simulate+')('+JSON.stringify(numbers)+','+index+')<\/script>';
+      frame.srcdoc=frameHead+script(previewGestures)+mock+source;
     };
     if(isStatus){
+      const receive=e=>{
+        if(e.source!==frame.contentWindow||e.origin!=='null')return;
+        if(e.data?.tavern==='jump')status('模拟定位：第 0 楼');
+      };
+      window.addEventListener('message',receive);api.cleanup(()=>window.removeEventListener('message',receive));
       const sample=el('textarea');
       sample.setAttribute('aria-label','粘贴回复测试');sample.value=data.sample;sample.placeholder='粘贴回复';
       let serial=0;
@@ -450,10 +542,12 @@ ${common}
       const receive=async e=>{
         if(e.source!==frame.contentWindow||e.origin!=='null'||!e.data?.tavern)return;
         const {tavern,value}=e.data;
+        if(tavern==='jump'){note.textContent='模拟定位：第 0 楼';return}
         if(tavern==='select'){
+          if(value===1&&mode==='directory'){show(source);back.hidden=true;note.textContent='';return}
           const t=data.targets?.find(t=>t.number===value);
           if(!t){note.textContent='未找到对应的开场白';return}
-          show(await expand(story(t),op));back.hidden=false;note.textContent='';
+          show(await expand(story(t),op),t.number-1);back.hidden=false;note.textContent='';
         }else note.textContent=({send:'模拟发送',continue:'模拟发送并请求续写',error:'预览异常'}[tavern]||'预览')+'：'+String(value);
       };
       window.addEventListener('message',receive);api.cleanup(()=>window.removeEventListener('message',receive));show(source);
