@@ -1,5 +1,5 @@
 (() => {
-  const menu = document.querySelector('#home-star-panel');
+  const menu = document.querySelector('.cover-tools > .cover-tools-panel');
   const cover = document.querySelector('.page-bg');
   const wallpaper = cover?.querySelector('.bg-display-cover');
   const root = document.documentElement;
@@ -206,6 +206,7 @@
     }).catch(error=>{ if (view===currentView) setMessage(error?.message || '方案无法读取'); });
   }
   const shortcut = button('开屏对话',()=>{
+    menu.classList.add('hidden');
     if (settings.open) return;
     const opened = showList();
     settings.showModal();

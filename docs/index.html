@@ -1814,7 +1814,7 @@ function drawMarks(){if(curPage!=='bookmarks')return;const role=getCurCharId();m
     const home=markIcon(smallAction('',()=>updateMarks(role,list=>list.map(v=>v.id===m.id?{...v,home:!v.home}:v))),'home',m.home?'移出主页':'放到主页');home.setAttribute('aria-pressed',String(!!m.home));
     row.append(open,home,markIcon(smallAction('',()=>showConfirmModal('移除这条书签？',ok=>{if(ok)updateMarks(role,list=>list.filter(v=>v.id!==m.id)).catch(()=>toast('书签保存失败'))})),'remove','删除书签'));markShelf.append(row)}
 }
-function mountShelf(){const panel=document.getElementById('home-star-panel');if(!panel)return;const b=markIcon(smallAction('',()=>{backToMark=null;returnShelf()}),'book','书签');b.className='bar-icon';panel.append(b)}
+function mountShelf(){const panel=document.querySelector('.cover-tools > .cover-tools-panel');if(!panel)return;const b=markIcon(smallAction('',()=>{panel.classList.add('hidden');backToMark=null;returnShelf()}),'book','书签');b.className='bar-icon';panel.append(b)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountShelf,{once:true});else mountShelf();
 const quoteBar=document.createElement('div');quoteBar.className='wyr-quote wyr-letter-tools';quoteBar.hidden=true;quoteBar.append(document.createElement('span'),smallAction('移除引用',()=>{localStorage.removeItem('wyr.quote:'+getCurCharId());paintQuote()}));$('.letter-input').before(quoteBar);
 function paintQuote(){const q=L('wyr.quote:'+getCurCharId(),null);quoteBar.hidden=!q;quoteBar.firstChild.textContent=q?.text||''}

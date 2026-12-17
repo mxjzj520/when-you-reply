@@ -20,7 +20,7 @@ ${common}
 【查找与替换】使用 JavaScript 正则 /表达式/标记。只命中状态块，保留其前后完整剧情；禁止无边界的全文贪婪匹配或嵌套无限量词。兼容 CRLF 和 LF，行内空白用 [ \\t]*，不要让空白吞掉下一字段。结构分支用非捕获组 (?:...)，数据按顺序各占一个捕获组。单行字段在换行或终止标记前停，多行字段用有明确边界的惰性捕获。只有需要多段替换才加 g。HTML 按捕获序号引用 $1、$2 等，不把字段写死。例：/【状态】地点：([^|]+)\\|天气：([^】]+)【完】/ 对应 <section><b>$1</b><span>$2</span></section>。引用只放文本节点，禁止放在 onclick、style、script 或链接里。数字进度先从文本读值，验证为有限数并限制视觉范围，缺值不显示假百分比。
 
 【出稿检查】逐个对照“标签 → 捕获序号 → 显示区域”，尤其删除中间字段后检查所有后续引用。用包含剧情前缀、长字段、空格、特殊符号的 sample 走一遍匹配；缺少结束符不应误吞剧情。若用户给出真实回复，应以其为测试依据，不能偷偷改样本来掩盖错误。只改外观时保持正则与世界书原样。`;
-  const greetingPrompt=`你是酒馆开场白助手。当前 mode 决定作品的用途，严格区分 directory、form、story。开场白直接交付给角色卡，不生成状态栏、世界书或查找正则。
+  const greetingPrompt=`你是酒馆开场白助手。用户只需描述想法，不需要选择类型或懂代码。你从意图判断：要在多个故事、路线或章节中选择时用 directory；要填写身份、选项、生成用户消息或发送续写时用 form；已有剧情要排版、配图或做动画时用 story。先识别点击后应该发生什么，区分选择剧情分支和填写表单中的选择题。修改旧稿时沿用当前形式，除非用户明确想换玩法。不要先给出三个类型让用户选择。开场白直接交付给角色卡，不生成状态栏、世界书或查找正则。
 ${common}
 
 【directory · 备选开场白目录】目录是第 1 条开场白。targets 中每项含 number（用户看到的实际编号，从 2 开始，可不连续）、name（短标题）、text（原文）、html（该条独立美化，可为空）。保持既有编号、顺序、标题和未修改分支，新增时选未占用编号。不要因为排序或删掉一项就偷偷重排。界面可做章节目录、地图、折页或场景选择，每项有可点的整个按钮和清晰的选中反馈；不要泄露后续剧情。根稿 html 中用 {{choices}} 表示整组选项，程序会生成 button[data-swipe]，可通过 CSS 美化。需要自由布局时改用每项一个 <button type="button" data-swipe="1">标题</button>。data-swipe = number 减一，第 2 条是 1，第 5 条是 4，不是数组下标。程序为这些按钮统一绑定 setChatMessages([{message_id:0,swipe_id:编号}])，不要重复绑定或自动跳转。禁止覆盖聊天、改写 swipes、删除后续消息或触发续写。每条可以有不同美术风格，分支 html 用 {{story}} 安放该条 text。仅修改第 N 条时完整返回 targets，保留其他条目。导出时目录和各条分别放进对应位置。
@@ -146,11 +146,26 @@ ${common}
     if(buttons.some(b=>!ids.delete(Number(b[1])))||ids.size)throw Error('目录编号与备选项不一致，请检查 data-swipe 或使用 {{choices}}');
     return source+script(choose);
   }
+  function modeFor(data){
+    if(!data)return 'greeting';
+    if('findRegex' in data)return 'status';
+    if('targets' in data)return 'directory';
+    return 'text' in data?'story':'form';
+  }
   async function parse(mode,raw,draft){
-    const data=JSON.parse(draft);
+    let data=JSON.parse(draft||'null');
     let next;
     try{next=raw.trimStart().startsWith('<')?{[mode==='status'?'replaceString':'html']:raw}:JSON.parse(raw)}catch{throw Error('作品 JSON 不完整或转义有误，已保留原稿')}
-    if(next?.artifact)next=next.artifact;
+    if(next?.artifact)next={mode:next.mode,...next.artifact};
+    if(mode!=='status'){
+      const prior=modeFor(data);
+      mode=next.mode||('targets' in next?'directory':'text' in next?'story':/\{\{actions\}\}|<form\b/i.test(next.html)?'form':prior);
+      if(mode==='greeting'&&next.html)mode='form';
+      if(!['form','directory','story'].includes(mode))throw Error('开场白格式不完整，已保留原稿');
+      if(mode!==prior)data={};
+      if(mode==='story'&&!next.html&&!data.html)data.html='<article>{{story}}</article>';
+      if(mode==='directory'&&!next.html&&!data.html)data.html='<nav>{{choices}}</nav>';
+    }
     const keys=Object.keys(seed[mode]);
     if(!keys.some(k=>Object.hasOwn(next,k)))throw Error('没有识别到作品字段');
     for(const k of keys)if(Object.hasOwn(next,k)){
@@ -161,7 +176,7 @@ ${common}
       if(!data.findRegex.trim()||!data.replaceString.trim())throw Error('请填写查找正则和替换 HTML');
       const test=await testRegex(data);
       if(data.sample.trim()&&!test.count)throw Error('正则未匹配测试文本，原稿已保留');
-    }else if(!page(mode,data).trim())throw Error('开场白为空');
+    }else if(!data.html?.trim()||mode==='story'&&!data.text?.trim()||!page(mode,data).trim())throw Error('开场白内容不完整，已保留原稿');
     return JSON.stringify(data);
   }
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
@@ -179,13 +194,13 @@ ${common}
     b.className='bar-icon';menu.append(b);
   }
   function context(work,back){
-    const {mode,kind}=work;
+    const {kind}=work;
     const key='wyr-tavern-prompt:'+kind;
     const defaultPrompt=kind==='status'?statusPrompt:greetingPrompt;
     return {id:work.id,kind,tavern:true,custom:true,name:work.name,defaultPrompt,promptName:(kind==='status'?'状态栏':'开场白')+'助手提示词',
       prompt:()=>localStorage.getItem(key)??defaultPrompt,writePrompt:text=>text.trim()?localStorage.setItem(key,text):localStorage.removeItem(key),
-      instruction:`当前模式 ${mode} · ${names[mode]}。只在出稿时用一个 json 代码块，返回合法 JSON 对象。形状示例：${protocol[mode]}。可省略未修改字段。改动的字段要完整，数组整体返回。字符串中的引号、换行、反斜线按 JSON 转义，HTML 内不再加围栏。不要返回伪代码。`,
-      hint:kind==='status'?'描述状态栏，或贴一段回复':'描述你想要的'+names[mode],parse:(raw,draft)=>parse(mode,raw,draft),panel,onClose:back};
+      instruction:`只在出稿时用一个 json 代码块，返回合法 JSON 对象。${kind==='status'?'状态栏示例：'+protocol.status:'根据用户需求自主判断开场白形式，只交付一个对象。首次生成或切换形式时写完整内容，当前稿有 targets 是目录，有 text 是剧情，仅含 html 是填写式。示例：\n'+['directory','form','story'].map(mode=>JSON.stringify({mode,...JSON.parse(protocol[mode])})).join('\n')}。同类型修改可省略未修改字段。改动的字段要完整，数组整体返回。字符串中的引号、换行、反斜线按 JSON 转义，HTML 内不再加围栏。不要返回伪代码。`,
+      hint:kind==='status'?'描述状态栏，或贴一段回复':'描述开场白，或贴一段剧情',parse:(raw,draft)=>parse(kind,raw,draft),panel,onClose:back};
   }
   async function shelf(kind,api){
     await api.flush();
@@ -199,8 +214,8 @@ ${common}
     library.replaceChildren(header,main,el('output'));
     if(!library.open)library.showModal();
     const create=async(mode,name=names[mode],data=seed[mode],regex={})=>{
-      const html=JSON.stringify(data);
-      const w={id:prefix+uuid(),kind,mode,name,regex:{...regex,id:regex.id||uuid()},html,versions:[{no:1,html}],messages:[],files:[],draft:'',time:Date.now()};
+      const html=data?JSON.stringify(data):'';
+      const w={id:prefix+uuid(),kind,mode,name,regex:{...regex,id:regex.id||uuid()},html,versions:html?[{no:1,html}]:[],messages:[],files:[],draft:'',time:Date.now()};
       await api.op('work','put',w,w.id);await start(w);
     };
     const file=el('input');file.type='file';file.accept='.json';file.hidden=true;
@@ -217,19 +232,18 @@ ${common}
         await create('status',regex.scriptName||'导入正则',{findRegex,replaceString,worldbook:'',sample:''},regex);
       }catch(e){library.lastChild.textContent=e.message}finally{file.value=''}
     };
-    const choices=el('div',null,'tv-modes');
-    for(const mode of kind==='status'?['status']:['directory','form','story'])choices.append(action(names[mode],()=>create(mode)));
     const records=await api.op('work','getAll',IDBKeyRange.bound(prefix,prefix+'\uffff'));
-    choices.hidden=!!records.length;
-    tools.append(action('导入'+title,()=>file.click(),'upload'),action('新建'+title,()=>kind==='status'?create('status'):choices.hidden=!choices.hidden,'add'));
-    main.append(file,choices);
+    tools.append(action('导入'+title,()=>file.click(),'upload'),action('新建'+title,()=>create(kind,title,kind==='status'?seed.status:null),'add'));
+    main.append(file);
+    if(!records.length)main.append(el('p','暂无作品','tv-empty'));
     for(const w of records.sort((a,b)=>b.time-a.time)){
-      const line=el('div',null,'tv-row'),open=action(w.name,()=>start(w));
-      open.append(el('small',names[w.mode]+' · '+new Date(w.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})));
+      const caption=w.name===title?w.messages.find(m=>m.role==='user'&&m.text)?.text.split('\n')[0]||title:w.name;
+      const line=el('div',null,'tv-row'),open=action(caption,()=>start(w));
+      open.append(el('small',new Date(w.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})));
       const remove=action('删除作品',()=>{
         const row=el('div',null,'tv-row');row.append(el('span','删除作品和对话？'),action('取消删除',()=>row.replaceWith(line),'close'),action('确认删除',async()=>{await api.deleteWork(w.id);await reload()},'check'));line.replaceWith(row);
       },'trash');
-      line.append(open,action('复制作品',()=>create(w.mode,w.name+' · 副本',JSON.parse(w.html),{...w.regex,id:uuid()}),'copy'),remove);main.append(line);
+      line.append(open,action('复制作品',()=>create(w.mode,w.name+' · 副本',w.html?JSON.parse(w.html):null,{...w.regex,id:uuid()}),'copy'),remove);main.append(line);
     }
   }
   function simulate(){
@@ -290,51 +304,17 @@ ${common}
     }
     await draw();
   }
-  function edit({work,commit,subpage,render},data){
-    const {mode}=work;
-    const {main}=subpage('编辑作品',async()=>{
-      const html=JSON.stringify(data);
-      if(mode!=='status')page(mode,data);
-      await commit(html,title.value.trim()||work.name);render();
-    });
-    main.classList.add('tv-fields');
-    function field(root,label,value,change,rows=1){
-      const block=el('label',label),input=el(rows===1?'input':'textarea');input.value=value||'';input.rows=rows;
-      input.setAttribute('aria-label',label);input.oninput=()=>change(input.value);block.append(input);root.append(block);return input;
-    }
-    const title=field(main,'作品名称',work.name,()=>{});
-    const labels={worldbook:'世界书',findRegex:'查找正则',replaceString:'替换 HTML',sample:'测试文本',html:'开场白 HTML',text:'剧情原文'};
-    for(const key of Object.keys(seed[mode]))if(key!=='targets')field(main,labels[key],data[key],v=>data[key]=v,key==='findRegex'?3:6);
-    if(mode==='directory'){
-      const branches=el('section');
-      function draw(){
-        branches.replaceChildren();
-        for(const t of data.targets){
-          const box=el('details');box.append(el('summary',`第 ${t.number} 条 · ${t.name}`));
-          field(box,'开场白编号',t.number,v=>t.number=Number(v)).inputMode='numeric';
-          field(box,'标题',t.name,v=>t.name=v);
-          field(box,'原文',t.text,v=>t.text=v,5);
-          field(box,'独立美化 HTML',t.html,v=>t.html=v,5);
-          box.append(action('移除备选',()=>{data.targets=data.targets.filter(x=>x!==t);draw()},'trash'));branches.append(box);
-        }
-      }
-      draw();main.append(branches,action('添加备选',()=>{
-        data.targets.push({number:Math.max(1,...data.targets.map(t=>t.number))+1,name:'新开场白',text:'',html:''});draw();branches.lastChild.open=true;
-      },'add'));
-    }
-  }
   async function panel(api){
     const {tab,body,work,op,status,version,previewGestures}=api;
-    const {mode}=work,data=JSON.parse(work.html),isStatus=mode==='status';
     if(tab==='共享素材')return assets(api);
+    if(!work.html){body.append(el('p','暂无作品','empty'));return}
+    const data=JSON.parse(work.html),mode=modeFor(data),isStatus=mode==='status';
     if(tab==='版本'){
       for(const v of [...work.versions].reverse()){
         const b=action('第 '+v.no+' 稿',()=>version(v.no));b.className='row';body.append(b);
       }
       return;
     }
-    const bar=el('div',null,'tv-bar');body.append(bar);
-    bar.append(action('编辑作品',()=>edit(api,structuredClone(data)),'edit'));
     const build=()=>expand(isStatus?data.replaceString:page(mode,data),op);
     if(tab==='导出'){
       const row=(label,fn)=>{const line=el('div',null,'tv-row');line.append(el('span',label),action('复制'+label,async()=>copy(await fn(),status),'copy'));body.append(line)};
@@ -354,12 +334,6 @@ ${common}
     }
     const frame=el('iframe',null,'tv-frame'),note=el('div',null,'tv-note');
     frame.title=names[mode]+'预览';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
-    const scale=()=>{const w=Number(frame.dataset.width)||body.clientWidth;frame.style.width=w+'px';frame.style.zoom=Math.min(1,body.clientWidth/w)};
-    for(const [title,width] of [['窄屏',320],['手机',390],['桌面',900]]){
-      const b=action(title,()=>{frame.dataset.width=width;scale();for(const c of bar.querySelectorAll('[aria-pressed]'))c.setAttribute('aria-pressed',String(c===b))});
-      b.setAttribute('aria-pressed',String(width===390));bar.append(b);
-    }
-    frame.dataset.width='390';
     const show=source=>{
       frame.srcdoc=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data: blob:;font-src data:;media-src data:;base-uri 'none';form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow-wrap:anywhere}*{scrollbar-width:none;-webkit-tap-highlight-color:transparent}</style>`+script(previewGestures)+script(simulate)+source;
     };
@@ -381,8 +355,9 @@ ${common}
       test.append(action('测试',()=>testNow(sample.value)),action('长文本',()=>testNow(sample.value.replace(/([：:])([^\r\n]+)/g,(_,p,v)=>p+v.repeat(15)))),action('缺字段',()=>testNow(sample.value.replace(/([：:])[^\r\n]+/,'$1'))));
       testNow(sample.value);
     }else{
-      const source=await build();if(!bar.isConnected)return;
-      const back=action('目录',()=>{show(source);back.hidden=true;note.textContent=''});back.hidden=true;bar.append(back);
+      const back=action('返回目录',()=>{show(source);back.hidden=true;note.textContent=''},'back');
+      back.hidden=true;back.className='tv-directory';body.append(back);
+      const source=await build();if(!back.isConnected)return;
       const receive=async e=>{
         if(e.source!==frame.contentWindow||e.origin!=='null'||!e.data?.tavern)return;
         const {tavern,value}=e.data;
@@ -395,6 +370,5 @@ ${common}
       window.addEventListener('message',receive);api.cleanup(()=>window.removeEventListener('message',receive));show(source);
     }
     body.append(note,frame);
-    const observer=new ResizeObserver(scale);observer.observe(body);api.cleanup(()=>observer.disconnect());scale();
   }
 })();
