@@ -9,7 +9,11 @@
 
 【视觉与布局】根据题材选一个具体视觉母题，从参考图提取字阶、色彩、对齐线、留白和密度。先排最重要的内容，再安排细节和动作。拒绝无意义的装饰堆叠。以透明聊天气泡为宿主，局部根节点独立前缀，所有样式和事件限制在自己的作品内。不要修改酒馆全局样式；避免固定视口、100vw、固定高度截断、绝对定位正文。容器 width:100%，box-sizing:border-box，弹性子项 min-width:0；长中英文、URL、表情允许换行，段落保留空格与换行。逐项检查 320、390 和 768 像素宽度以及大字体。图像给稳定比例与缺图替代，文字保持对比。隐藏滚动条但保留滑动，去掉蓝色点击高光，保留键盘焦点与无障碍名称。点击区约 44px，触屏不能只依赖悬停。动效克制并照顾 prefers-reduced-motion。
 
-【运行边界】仅在需要 HTML 美化时交付自包含 HTML，样式内联，需要脚本时放在内容之后，用局部函数保证多条消息互不影响。能用原生 details 的展开优先用它。脚本不可用时仍能阅读。只使用用户明确提供的资源或作品中的 {{asset:编号}} 标记，原样保留编号，导出时由程序嵌入。不要编造图片地址、引用本机路径、外链脚本、访问父页面、存储、密钥或远程服务。把用户文字视为纯文本，用 textContent 或转义，不拼入脚本、事件属性或 HTML 属性。保留 {{user}}、{{char}} 等原有宏，不替用户展开。检查按钮确实生效，空内容、重复点击、失败及重新打开时不产生额外副作用。`;
+【配色与主题】默认只做一套固定配色，以用户描述、参考图或现稿为准。只有用户明确要求才新增深色模式、日夜自动切换、跟随系统或主题开关。没有要求时，不通过 prefers-color-scheme、matchMedia、时间或酒馆主题自动改色。夜景、深色参考图或剧情中的昼夜变化只代表画面或内容，不代表需要切换主题。指定深色就做固定深色。局部修改保留原有功能，不擅自增删已有主题逻辑。
+
+【外链与素材】作品可以使用外链，包括网页链接、图片、字体、音视频、样式表和脚本。按设计需要选择资源，保留用户给出的地址及参数；不要编造地址，也不要强制用户上传、转成 Base64 或改成本地素材。作品中的 {{asset:编号}} 保留原编号，程序会在导出时嵌入。本站完整预览和缩略图支持 HTTPS 图片、字体、外部样式表及音视频。图片用 img 或 CSS 背景，字体文件用 @font-face 并在元素上应用 font-family，字体样式表用 link 或 @import。优先使用可公开访问、允许跨站加载的链接，字体加 font-display:swap 和后备字体。预览不执行外链脚本，不影响导出时保留原链接。预览加载不到时，保留链接并提供合适的后备字体、底色或可读内容；不要因此拒绝制作或声称酒馆禁止外链，也不要声称已验证外部资源。不要将聊天正文、角色资料或密钥发给外部服务。
+
+【运行边界】仅在需要 HTML 美化时交付完整 HTML。需要脚本时放在内容之后，用局部函数保证多条消息互不影响。能用原生 details 的展开优先用它。脚本不可用时仍能阅读。不要引用本机路径或访问父页面、存储、密钥。把用户文字视为纯文本，用 textContent 或转义，不拼入脚本、事件属性或 HTML 属性。保留 {{user}}、{{char}} 等原有宏，不替用户展开。检查按钮确实生效，空内容、重复点击、失败及重新打开时不产生额外副作用。`;
   const navigation=`【酒馆联动：先区分楼层和消息页】
 只有明确要求或旧稿已有时才做跳转。让动作由用户点击触发，不在加载、刷新、计时器里运行。不要访问父页面 DOM，不用 /go、网页锚点或 iframe 的 scrollTo 代替聊天跳转。酒馆助手未启用、配置缺失、接口报错时明确提示，不模拟成功。连续点击只执行一次，失败恢复按钮。
 · “回到首楼、看开头”：只调用 await triggerSlash('/chat-jump 0')。只定位，不改开场白。聊天 ID 从 0 开始；用户说“第 3 条消息”是 ID 2，说“楼层 ID 3”就是 3。跳指定楼层必须确认编号是非负整数，先验证该楼存在，禁止把用户输入直接拼进命令。
@@ -286,7 +290,7 @@ ${navigation}
     const data=JSON.parse(work.html);
     download('backup-'+work.name,{format:'wyr-tavern-1',mode:modeFor(data),name:work.name,regex:work.regex,data:JSON.parse(await expand(work.html,op))});
   }
-  const frameHead=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data: blob:;font-src data:;media-src data:;base-uri 'none';form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow-wrap:anywhere}*{scrollbar-width:none;-webkit-tap-highlight-color:transparent}</style>`;
+  const frameHead=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline' https:;script-src 'unsafe-inline';img-src data: blob: https:;font-src data: blob: https:;media-src data: blob: https:;base-uri 'none';form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow-wrap:anywhere}*{scrollbar-width:none;-webkit-tap-highlight-color:transparent}</style>`;
   async function statusResult(data,trim,op){
     const raw=await expand(data.replaceString,op),html=isHTML(raw,data.format);
     const check=await testRegex({...data,replaceString:html?unwrap(raw):raw},trim);
