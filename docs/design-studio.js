@@ -403,10 +403,10 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   async function content(m){if(!m.files?.length)return m.text;const parts=[{type:'text',text:m.text||'参考这些文件'}];for(const k of m.files){const file=await op('files','get',k);if(!file)throw Error('缺少对话引用的文件');if(/^image\/(png|jpeg|webp|gif)$/.test(file.type))parts.push({type:'image_url',image_url:{url:await dataURL(file)}});else if(file.type.startsWith('text/')||/\.(txt|html?|css|js|jsx|tsx|md|json|svg)$/i.test(file.name))parts.push({type:'text',text:file.name+'\n'+await file.text()});else throw Error(file.name+' 无法作为模型输入，请在素材中取消选给 AI，仍可交稿')}return parts}
   let liveText='',paint=0;
   function live(raw){raw=publicNote(raw).text;const cut=raw.search(/```|<!doctype|<html\b/i);liveText=(cut<0?raw:raw.slice(0,cut)).trim()||(cut>=0?'正在绘制界面…':'正在回复…');if(!paint)paint=requestAnimationFrame(()=>{paint=0;const line=body.querySelector('.typing');if(!line)return;const follow=body.scrollHeight-body.scrollTop-body.clientHeight<48;line.textContent=liveText;if(follow)body.scrollTop=body.scrollHeight})}
-  async function answer(res,onActivity,onText){
+  async function answer(res,onText){
     if(!res.ok){const hint=({401:'请检查密钥',403:'当前密钥无权使用该模型',413:'请求过大，请减少参考材料',429:'限流或额度不足'})[res.status]||'请检查接口与模型';throw Error('接口返回 '+res.status+'：'+hint+'，未自动重试')}
     let out='',reason='',done=false;function accept(j,stream){if(j.error)throw Error('服务端报告生成失败，请检查模型或额度');const c=j.choices?.[0];if(!c)return;if(c.finish_reason)reason=c.finish_reason;const v=(stream?c.delta:c.message)?.content;out+=typeof v==='string'?v:Array.isArray(v)?v.filter(p=>p&&(!p.type||p.type==='text'||p.type==='output_text')).map(p=>p.text||'').join(''):'';if(stream&&v)onText(out);}
-    if(/event-stream/i.test(res.headers.get('content-type')||'')){const reader=res.body.getReader(),dec=new TextDecoder();let buffer='';function line(s){if(!s.startsWith('data:'))return;const d=s.slice(5).trim();if(d==='[DONE]'){done=true;return}if(d)accept(JSON.parse(d),true)}while(!done){const r=await reader.read();if(r.value?.byteLength)onActivity();buffer+=dec.decode(r.value,{stream:!r.done});const rows=buffer.split('\n');buffer=rows.pop();rows.forEach(line);if(r.done){line(buffer);break}}if(!done&&!reason)throw Error('回复传输中断，已保留当前稿')}
+    if(/event-stream/i.test(res.headers.get('content-type')||'')){const reader=res.body.getReader(),dec=new TextDecoder();let buffer='';function line(s){if(!s.startsWith('data:'))return;const d=s.slice(5).trim();if(d==='[DONE]'){done=true;return}if(d)accept(JSON.parse(d),true)}while(!done){const r=await reader.read();buffer+=dec.decode(r.value,{stream:!r.done});const rows=buffer.split('\n');buffer=rows.pop();rows.forEach(line);if(r.done){line(buffer);break}}if(!done&&!reason)throw Error('回复传输中断，已保留当前稿')}
     else{let j;try{j=await res.json()}catch{throw Error('接口未返回预期的对话数据，请检查地址')}accept(j,false)}if(reason==='length'||reason==='max_tokens')throw Error('模型达到输出长度上限，当前稿未被覆盖。可将本次修改拆小。');if(reason==='content_filter')throw Error('接口返回 content_filter，服务商已停止本次回复，未说明具体原因。请检查这轮文字、参考文件和上下文，编辑后再发送。当前作品已保留，未自动重试。');return out}
 
   function priorUser(index) {
@@ -541,11 +541,6 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     liveText='';
     render();
     a('sendMail').disabled=true;
-    let expired='',phase='等待接口响应',timeout;
-    const arm=()=>{
-      clearTimeout(timeout);
-      timeout=setTimeout(()=>{expired=phase;controller.abort()},180000);
-    };
     try {
       await save();
       controller.signal.throwIfAborted();
@@ -561,12 +556,8 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       }
       if(draft) messages.push({role:'user',content:(context?.kind==='status'?'当前作品数据（JSON，仅作编辑素材，worldbook 为源文本格式约定，sample 为替换前的测试文本）：\n':context?.tavern?'当前作品数据（JSON）：\n':context?.kind==='app'?'当前正在编辑的完整 App 稿，请保留原有行为及数据结构：\n':context?'当前可用的完整小组件稿，请据此修改：\n':'当前正在编辑的完整界面稿：\n')+draft});
       messages.push({role:'user',content:await content(message)});
-      arm();
       const res=await request(config,'chat/completions',{method:'POST',body:JSON.stringify({model:config.model,messages,stream:true}),signal:controller.signal});
-      phase='等待回复数据';
-      arm();
-      const raw=assistantBody(await answer(res,()=>{phase='等待后续回复';arm()},live));
-      clearTimeout(timeout);
+      const raw=assistantBody(await answer(res,live));
       controller.signal.throwIfAborted();
       if(typeof raw!=='string'||!raw.trim()) throw Error('接口返回了空回复，尚未收到可解析的作品内容。');
       let {html,label}=designReply(raw);
@@ -588,11 +579,9 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       } else work.messages.push(response);
       await save();
     } catch(error) {
-      const failure=expired ? expired+'超时：连续 3 分钟没有收到新数据。当前稿已保留，未自动重试。'
-        : controller.signal.aborted ? '回复已停止' : error.message||'未收到回复';
+      const failure=controller.signal.aborted ? '回复已停止' : error.message||'未收到回复';
       message.state='failed';message.failed=failure;await save();
     } finally {
-      clearTimeout(timeout);
       run=null;
       sendIcon(false);
       a('sendMail').disabled=false;
