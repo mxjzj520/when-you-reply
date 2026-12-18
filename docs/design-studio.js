@@ -190,8 +190,8 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   function sendIcon(stopping){const b=a('generate'),label=stopping?'停止':'发送';b.setAttribute('aria-label',label);b.title=label;b.innerHTML='<svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(stopping?'<rect x="6" y="6" width="12" height="12" rx="1"/>':'<path d="m6 11 6-6 6 6M12 5v15"/>')+'</svg>'}
   const md=window.markdownit({html:false,breaks:true}).disable('image');
   function formatted(text){const box=node('div',null,'md');box.innerHTML=md.render(String(text||''));box.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'});return box}
-  const noteFormat='默认用中文回答。需要说明设计取舍时，只给面向用户的一两句中文设计说明，用单独的 <design-note>说明</design-note> 放在回复开头、代码块之外。正常答复写在其后。不输出内部推理过程。';
-  function publicNote(raw){const text=String(raw||'').trimStart(),tag='<design-note>';if(!text||tag.startsWith(text)&&text!==tag)return {note:'',text:''};if(!text.startsWith(tag))return {note:'',text};const end=text.indexOf('</design-note>',tag.length);return end<0?{note:'',text:''}:{note:text.slice(tag.length,end).trim(),text:text.slice(end+14).trimStart()}}
+  const assistantBody=window.wyrAssistantBody;
+  function publicNote(raw){const text=assistantBody(raw),tag='<design-note>';if(!text||tag.startsWith(text)&&text!==tag)return {note:'',text:''};if(!text.startsWith(tag))return {note:'',text};const end=text.indexOf('</design-note>',tag.length);return end<0?{note:'',text:''}:{note:text.slice(tag.length,end).trim(),text:text.slice(end+14).trimStart()}}
   function displayTurn(row,m){if(m.role==='assistant'){const out=publicNote(m.label||m.text);if(out.note){const fold=node('details',null,'turn-note');fold.append(node('summary','设计说明'),formatted(out.note));row.append(fold)}if(out.text)row.append(formatted(out.text));return}if(m.text)row.append(node('p',m.text));if(!m.files?.length)return;const list=node('div',null,'turn-files'),legacy=String(m.label||'').slice(m.text?.length||0).trimStart().split('\n');m.files.forEach((key,i)=>{const name=m.fileNames?.[i]||ws.files.find(x=>x.id===key)?.name||legacy[i]||'参考文件';const badge=node('span',null,'turn-file');badge.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.4 11.6-8.8 8.8a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>';badge.append(node('span',name));list.append(badge)});row.append(list)}
   dialog.querySelector('style').append(`#wyr-design .turn-files{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;margin-block:4px}#wyr-design .turn-file{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid rgb(0 0 0 / .12);border-radius:0;background:transparent;padding:4px 7px;line-height:1.45;font-size:.92em;text-align:start}#wyr-design .turn-file svg{flex:none}#wyr-design .turn-file span{min-width:0;overflow-wrap:anywhere}.wyr-night #wyr-design .turn-file{border-color:rgb(255 255 255 / .2)}#wyr-design .turn-note summary{cursor:pointer;font-size:.92em;color:var(--muted);padding-block:5px}`);
   function tavernReply(input) {
@@ -405,7 +405,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   function live(raw){raw=publicNote(raw).text;const cut=raw.search(/```|<!doctype|<html\b/i);liveText=(cut<0?raw:raw.slice(0,cut)).trim()||(cut>=0?'正在绘制界面…':'正在回复…');if(!paint)paint=requestAnimationFrame(()=>{paint=0;const line=body.querySelector('.typing');if(!line)return;const follow=body.scrollHeight-body.scrollTop-body.clientHeight<48;line.textContent=liveText;if(follow)body.scrollTop=body.scrollHeight})}
   async function answer(res,onActivity,onText){
     if(!res.ok){const hint=({401:'请检查密钥',403:'当前密钥无权使用该模型',413:'请求过大，请减少参考材料',429:'限流或额度不足'})[res.status]||'请检查接口与模型';throw Error('接口返回 '+res.status+'：'+hint+'，未自动重试')}
-    let out='',reason='',done=false;function accept(j,stream){if(j.error)throw Error('服务端报告生成失败，请检查模型或额度');const c=j.choices?.[0];if(!c)return;if(c.finish_reason)reason=c.finish_reason;const v=(stream?c.delta:c.message)?.content;out+=typeof v==='string'?v:Array.isArray(v)?v.map(p=>p.text||'').join(''):'';if(stream&&v)onText(out);}
+    let out='',reason='',done=false;function accept(j,stream){if(j.error)throw Error('服务端报告生成失败，请检查模型或额度');const c=j.choices?.[0];if(!c)return;if(c.finish_reason)reason=c.finish_reason;const v=(stream?c.delta:c.message)?.content;out+=typeof v==='string'?v:Array.isArray(v)?v.filter(p=>p&&(!p.type||p.type==='text'||p.type==='output_text')).map(p=>p.text||'').join(''):'';if(stream&&v)onText(out);}
     if(/event-stream/i.test(res.headers.get('content-type')||'')){const reader=res.body.getReader(),dec=new TextDecoder();let buffer='';function line(s){if(!s.startsWith('data:'))return;const d=s.slice(5).trim();if(d==='[DONE]'){done=true;return}if(d)accept(JSON.parse(d),true)}while(!done){const r=await reader.read();if(r.value?.byteLength)onActivity();buffer+=dec.decode(r.value,{stream:!r.done});const rows=buffer.split('\n');buffer=rows.pop();rows.forEach(line);if(r.done){line(buffer);break}}if(!done&&!reason)throw Error('回复传输中断，已保留当前稿')}
     else{let j;try{j=await res.json()}catch{throw Error('接口未返回预期的对话数据，请检查地址')}accept(j,false)}if(reason==='length'||reason==='max_tokens')throw Error('模型达到输出长度上限，当前稿未被覆盖。可将本次修改拆小。');if(reason==='content_filter')throw Error('接口返回 content_filter，服务商已停止本次回复，未说明具体原因。请检查这轮文字、参考文件和上下文，编辑后再发送。当前作品已保留，未自动重试。');return out}
 
@@ -550,18 +550,22 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       await save();
       controller.signal.throwIfAborted();
       const system=context ? [context.prompt(),context.instruction].filter(Boolean).join('\n\n')
-        : [config.system||baseSystem,config.style,noteFormat].filter(Boolean).join('\n\n');
+        : [config.system||baseSystem,config.style,'默认用中文回答。'].filter(Boolean).join('\n\n');
       const messages=[{role:'system',content:system}];
       for(const prev of history) {
-        messages.push({role:prev.role,content:prev.role==='assistant'&&prev.version ? (prev.label||'已生成设计稿') : await content(prev)});
+        if(prev.role==='assistant'){
+          const text=publicNote(prev.version?prev.label:prev.text).text || (prev.version?'已生成设计稿':'');
+          if(context?.kind==='status'&&!prev.version&&/请求似乎要求模型提供内部推理过程/.test(text))continue;
+          if(text)messages.push({role:'assistant',content:text});
+        }else messages.push({role:prev.role,content:await content(prev)});
       }
-      if(draft) messages.push({role:'user',content:(context?.tavern?'当前作品数据（JSON）：\n':context?.kind==='app'?'当前正在编辑的完整 App 稿，请保留原有行为及数据结构：\n':context?'当前可用的完整小组件稿，请据此修改：\n':'当前正在编辑的完整界面稿：\n')+draft});
+      if(draft) messages.push({role:'user',content:(context?.kind==='status'?'当前作品数据（JSON，仅作编辑素材，worldbook 为源文本格式约定，sample 为替换前的测试文本）：\n':context?.tavern?'当前作品数据（JSON）：\n':context?.kind==='app'?'当前正在编辑的完整 App 稿，请保留原有行为及数据结构：\n':context?'当前可用的完整小组件稿，请据此修改：\n':'当前正在编辑的完整界面稿：\n')+draft});
       messages.push({role:'user',content:await content(message)});
       arm();
       const res=await request(config,'chat/completions',{method:'POST',body:JSON.stringify({model:config.model,messages,stream:true}),signal:controller.signal});
       phase='等待回复数据';
       arm();
-      const raw=await answer(res,()=>{phase='等待后续回复';arm()},live);
+      const raw=assistantBody(await answer(res,()=>{phase='等待后续回复';arm()},live));
       clearTimeout(timeout);
       controller.signal.throwIfAborted();
       if(typeof raw!=='string'||!raw.trim()) throw Error('接口返回了空回复，尚未收到可解析的作品内容。');

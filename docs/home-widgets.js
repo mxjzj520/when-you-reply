@@ -67,6 +67,11 @@
   state.extraPages = Array.isArray(state.extraPages) ? state.extraPages : [];
   let pageIndex = Number.isInteger(state.pageIndex) && state.pageIndex > 0 && state.pageIndex <= state.extraPages.length ? state.pageIndex : 0;
   const layout = () => pageIndex ? state.extraPages[pageIndex-1] : state;
+  // 旧版 App 使用页码。首次删页时保留原编号，此后不再复用已删页的编号。
+  window.wyrHomePages = Object.freeze({
+    current: () => pageIndex ? layout().appPageId ?? pageIndex : 0,
+    has: id => id===0 || state.extraPages.some((p,i)=>(p.appPageId ?? i+1)===id)
+  });
   const builtinVisible = kind => pageIndex ? layout().builtins.includes(kind) : !state.hiddenBuiltins[kind];
   const customVisible = item => !!item && (pageIndex ? layout().customIds.includes(item.id) : !!item.visible);
   const pageTarget = homeLabel => pageIndex ? homeLabel.replace('主页','本页') : homeLabel;
@@ -857,7 +862,11 @@
   }
   function showHomePage(index, direction, create=false) {
     const next = {...state,pageIndex:index};
-    if (create) next.extraPages = [...state.extraPages,{builtins:[],customIds:[],positions:{},shifts:{}}];
+    if (create) {
+      const appPageId = state.nextAppPageId ?? state.extraPages.length+1;
+      next.nextAppPageId = appPageId+1;
+      next.extraPages = [...state.extraPages,{appPageId,builtins:[],customIds:[],positions:{},shifts:{}}];
+    }
     try { localStorage.setItem(storage,JSON.stringify(next)); }
     catch { animateArt(0); showHomeNotice('页面保存失败'); return; }
     state = next;
@@ -1090,6 +1099,42 @@
     overview.append(sample, toggleRow);
     body.append(overview);
   }
+  function confirmPageRemoval() {
+    const index = pageIndex;
+    if (!index || !layout() || libraryBusy) return;
+    const box = element('dialog');
+    box.className = 'home-widget-confirm';
+    box.setAttribute('aria-label','确认删除主页');
+    const title = element('p','删除第 '+(index+1)+' 页？');
+    const note = element('small','仅移除本页布局，保留小组件、App 和数据。');
+    const footer = element('footer');
+    const cancel = button('取消',()=>box.close());
+    const submit = button('删除',()=>{
+      if (!box.open || index!==pageIndex || libraryBusy) return;
+      let next;
+      try {
+        const latest = JSON.parse(localStorage.getItem(storage));
+        if (!latest || latest.pageIndex!==index || JSON.stringify(latest.extraPages)!==JSON.stringify(state.extraPages)) {
+          note.textContent='布局已变化，请刷新后再试。';
+          return;
+        }
+        const pages = latest.extraPages.map((p,i)=>({...p,appPageId:p.appPageId ?? i+1}));
+        next = {...latest,pageIndex:index-1,nextAppPageId:latest.nextAppPageId ?? pages.length+1,
+          extraPages:pages.filter((_,i)=>i!==index-1)};
+        localStorage.setItem(storage,JSON.stringify(next));
+      } catch { note.textContent='保存失败，页面已保留。'; return; }
+      state=next;
+      pageIndex=next.pageIndex;
+      box.close();
+      manager.close();
+      renderHome();
+    });
+    footer.append(cancel,submit);
+    box.append(title,note,footer);
+    box.addEventListener('close',()=>box.remove(),{once:true});
+    manager.append(box);
+    box.showModal();
+  }
   function open(kind, focusToggle = false) {
     const custom = kind && customItem(kind);
     const title = custom ? custom.name : kind ? types[kind].name : pageIndex ? '第 '+(pageIndex+1)+' 页小组件' : '主页小组件';
@@ -1122,7 +1167,14 @@
     const library = element('div');
     library.className = 'widget-library-actions';
     library.append(importControl(),action('多选组件',openSelection,'select'));
-    arrangement.append(arrange,library);
+    arrangement.append(arrange);
+    if (pageIndex) {
+      const remove = action('删除当前主页',confirmPageRemoval,'trash');
+      remove.style.marginRight='auto';
+      remove.style.width='44px';
+      arrangement.append(remove);
+    }
+    arrangement.append(library);
     body.append(arrangement);
     for (const [key, type] of Object.entries(types)) {
       const current = state.drafts.find(draft=>draft.id===state.active[key] && draft.kind===key);

@@ -167,7 +167,13 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     });
   }
   let apps = [];
-  const readApps = async () => { apps = await transact('apps','readonly',store=>store.getAll()); };
+  const readApps = async () => {
+    apps = await transact('apps','readonly',store=>store.getAll());
+    // 已移除的页面不再挂载图标。只更新仓库视图，保留原始记录和运行数据。
+    for (const app of apps) {
+      if (window.wyrHomePages?.has(app.page)===false) app.enabled=false;
+    }
+  };
   async function saveApp(item) {
     await transact('apps','readwrite',store=>store.put(item));
     const index = apps.findIndex(app=>app.id===item.id);
@@ -555,7 +561,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     await window.openHomeWidgetStudio(context);
   }
 
-  const currentPage = () => Math.max(0,Number(cover.dataset.homePage)||0);
+  const currentPage = () => window.wyrHomePages?.current() ?? Math.max(0,Number(cover.dataset.homePage)||0);
   const shortcutInsets = () => {
     const {width,height} = shortcuts.getBoundingClientRect();
     const style = getComputedStyle(shortcuts);
