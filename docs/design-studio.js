@@ -194,8 +194,30 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
   function publicNote(raw){const text=String(raw||'').trimStart(),tag='<design-note>';if(!text||tag.startsWith(text)&&text!==tag)return {note:'',text:''};if(!text.startsWith(tag))return {note:'',text};const end=text.indexOf('</design-note>',tag.length);return end<0?{note:'',text:''}:{note:text.slice(tag.length,end).trim(),text:text.slice(end+14).trimStart()}}
   function displayTurn(row,m){if(m.role==='assistant'){const out=publicNote(m.label||m.text);if(out.note){const fold=node('details',null,'turn-note');fold.append(node('summary','设计说明'),formatted(out.note));row.append(fold)}if(out.text)row.append(formatted(out.text));return}if(m.text)row.append(node('p',m.text));if(!m.files?.length)return;const list=node('div',null,'turn-files'),legacy=String(m.label||'').slice(m.text?.length||0).trimStart().split('\n');m.files.forEach((key,i)=>{const name=m.fileNames?.[i]||ws.files.find(x=>x.id===key)?.name||legacy[i]||'参考文件';const badge=node('span',null,'turn-file');badge.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.4 11.6-8.8 8.8a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>';badge.append(node('span',name));list.append(badge)});row.append(list)}
   dialog.querySelector('style').append(`#wyr-design .turn-files{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;margin-block:4px}#wyr-design .turn-file{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid rgb(0 0 0 / .12);border-radius:0;background:transparent;padding:4px 7px;line-height:1.45;font-size:.92em;text-align:start}#wyr-design .turn-file svg{flex:none}#wyr-design .turn-file span{min-width:0;overflow-wrap:anywhere}.wyr-night #wyr-design .turn-file{border-color:rgb(255 255 255 / .2)}#wyr-design .turn-note summary{cursor:pointer;font-size:.92em;color:var(--muted);padding-block:5px}`);
+  function tavernReply(input) {
+    const start=input.search(/\{\s*"(?:mode|artifact|worldbook|findRegex|replaceString|sample|format|html|targets|text)"\s*:/);
+    if(start<0||/^\s*</.test(input.slice(0,start)))return null;
+    let depth=0,quoted=false;
+    for(let i=start;i<input.length;i++){
+      const ch=input[i];
+      if(quoted&&ch==='\\'){i++;continue}
+      if(ch==='"'){quoted=!quoted;continue}
+      if(quoted)continue;
+      if(ch==='{')depth++;
+      if(ch==='}'&&--depth===0){
+        const before=input.slice(0,start).replace(/(?:`{3,}|~{3,})(?:jsonc?|application\/json)?\s*$/i,'');
+        const after=input.slice(i+1).replace(/^\s*(?:`{3,}|~{3,})/,'');
+        return {html:input.slice(start,i+1),label:[before.trim(),after.trim()].filter(Boolean).join('\n')};
+      }
+    }
+    throw Error('作品格式：JSON 没有完整结束，请检查输出长度或字符串中的引号。当前稿已保留。');
+  }
   function designReply(raw) {
     const input = raw.replace(/\r\n?/g,'\n');
+    if(widget?.tavern){
+      const result=tavernReply(input);
+      if(result)return result;
+    }
     const rows = input.split('\n');
     const fences = md.parse(input,{}).filter(token=>token.type==='fence'&&token.map);
     for (const token of fences) {
@@ -391,20 +413,58 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     for(let i=index-1;i>=0;i--) if(ws.messages[i].role==='user') return i;
     return -1;
   }
+  function replyOwner(index) {
+    const turn=ws.messages[index];
+    return turn.replyTo??priorUser(index);
+  }
+  function removeTurn(index){
+    const list=ws.messages;
+    for(let i=0;i<list.length;i++){
+      const turn=list[i];
+      if(turn.role==='assistant'){
+        const owner=replyOwner(i);
+        if(owner===index)turn.replyTo=-1;
+        else if(owner>index)turn.replyTo=owner-1;
+      }
+      if(turn.revises===index)delete turn.revises;
+      else if(turn.revises>index)turn.revises--;
+    }
+    list.splice(index,1);
+  }
+  function confirmTurnDelete(message){
+    if(run)return;
+    const box=node('dialog',null,'sheet message-edit');
+    box.setAttribute('aria-label','删除消息');
+    const footer=node('footer');
+    footer.append(iconAction('取消删除','close',()=>box.close()),iconAction('确认删除消息','check',async()=>{
+      const index=ws.messages.indexOf(message);
+      if(run||index<0)return;
+      box.close();removeTurn(index);render();await save();
+    }));
+    box.append(node('h3','删除这条消息？'),footer);
+    dialog.append(box);box.onclose=()=>box.remove();box.showModal();
+  }
   function addTurnAction(row,message) {
     if(message.state==='waiting') return;
     const index=ws.messages.indexOf(message);
     const userMessage=message.role==='user';
-    const userIndex=userMessage ? index : message.replyTo ?? priorUser(index);
-    if(ws.messages[userIndex]?.role!=='user') return;
+    const userIndex=userMessage ? index : replyOwner(index);
+    const linked=ws.messages[userIndex]?.role==='user';
+    if(!linked&&!widget?.tavern)return;
     const control=userMessage
       ? iconAction('编辑并重新发送','edit',()=>editMessage(index))
       : iconAction('重新回复','retry',()=>generate({source:userIndex,replaceReply:index}));
     control.disabled=!!run;
     const content=node('div',null,'turn-content');
     content.append(...row.childNodes);
-    row.append(content,control);
+    row.append(content);
+    if(linked)row.append(control);
     control.classList.add('turn-action');
+    if(widget?.tavern){
+      const del=iconAction('删除消息','trash',()=>confirmTurnDelete(message));
+      del.classList.add('turn-action');del.disabled=!!run;
+      if(userMessage)row.prepend(del);else row.append(del);
+    }
   }
   function editMessage(index) {
     if(run) return;
@@ -462,7 +522,11 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     const userIndex=existing ? source : work.messages.push(message)-1;
     if(existing) {
       work.messages[userIndex]=message;
-      if(replaceReply!==null){
+      if(context?.tavern){
+        for(let i=work.messages.length-1;i>source;i--){
+          if(work.messages[i].role==='assistant'&&replyOwner(i)===source)removeTurn(i);
+        }
+      }else if(replaceReply!==null){
         work.messages.splice(replaceReply,1);
         for(const turn of work.messages){
           if(turn.replyTo>replaceReply)turn.replyTo--;
@@ -500,7 +564,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       const raw=await answer(res,()=>{phase='等待后续回复';arm()},live);
       clearTimeout(timeout);
       controller.signal.throwIfAborted();
-      if(typeof raw!=='string'||!raw.trim()) throw Error('接口没有返回文字');
+      if(typeof raw!=='string'||!raw.trim()) throw Error('接口返回了空回复，尚未收到可解析的作品内容。');
       let {html,label}=designReply(raw);
       if(html&&context?.tavern) {
         if(work.html!==draft && !existing) throw Error('当前稿已更新，请重新发送');
@@ -538,6 +602,8 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     '#wyr-design .turn>.turn-action{flex:none;width:44px;height:36px;min-height:36px;margin-block-start:-6px;color:var(--muted)}' +
     '#wyr-design .turn[data-role=user]>.turn-action{order:-1}' +
     '#wyr-design .turn>.turn-action svg{width:13px;height:13px}' +
+    '#wyr-design.tavern-studio .turn>.turn-action{width:34px;height:36px}' +
+    '#wyr-design.tavern-studio .turn>[aria-label="删除消息"]{opacity:.75}' +
     '#wyr-design .message-edit textarea{display:block;padding:0;min-height:96px;background:transparent}' +
     '#wyr-design .message-edit footer{justify-content:flex-end}'
   );
