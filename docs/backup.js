@@ -62,7 +62,7 @@
   async function capture(selected=modules,secrets=false){
     await window.wyrOpeningReady;
     await window.wyrLetterBackup.ready();
-    const local=Object.keys(localStorage).sort().filter(k=>selected.includes(group(k))).map(k=>{
+    const local=Object.keys(localStorage).sort().filter(k=>!k.startsWith('wyr.quote:')&&selected.includes(group(k))).map(k=>{
       const value=localStorage.getItem(k);
       return [k,!secrets&&settingsKey.test(k)?JSON.stringify(redact(JSON.parse(value))):value];
     });
@@ -99,7 +99,7 @@
         for(const store of stores){const s=get(store);s.clear();for(const [k,v] of data.databases[name][store])s.keyPath?s.put(v):s.put(v,k)}
       });
     }
-    const next=new Map(data.local.filter(([k])=>selected.includes(group(k))));
+    const next=new Map(data.local.filter(([k])=>!k.startsWith('wyr.quote:')&&selected.includes(group(k))));
     // Free space for replacements before adding new values near the localStorage quota.
     for(const k of Object.keys(localStorage))if(selected.includes(group(k))&&localStorage.getItem(k)!==next.get(k))localStorage.removeItem(k);
     for(const [k,v] of next)if(localStorage.getItem(k)!==v)localStorage.setItem(k,v);
@@ -278,7 +278,6 @@
       if(c.charApi)local.set(keys.charApi+'_'+id,JSON.stringify(c.charApi));
       if(c.curLetter)local.set(keys.curLetter+'_'+id,c.curLetter);
       if(typeof c.replyPrompt==='string')local.set('replyPrompt'+suffix,c.replyPrompt);
-      if(c.quote)local.set('wyr.quote:'+id,JSON.stringify(c.quote));else if(c.quote===null)local.delete('wyr.quote:'+id);
     }
     const sorted=rows=>Array.from(rows).sort(([a],[b])=>indexedDB.cmp(a,b));
     db.fonts=sorted(fonts);db.data=sorted(records.values());data.local=Array.from(local);
