@@ -318,11 +318,12 @@ function identity(s){const artists=[s.artist].flat().map(norm).filter(Boolean).s
 let searchDone=Promise.resolve(),attempt=0;
 audio.ontimeupdate=sync;audio.onseeked=sync;
 audio.addEventListener('pause',sync);
-function selectGroup(group, fromList, resumeAt=null) {
+function selectGroup(group, fromList, resumeAt=null, fromCover=false) {
   resumePending=false;
   if (fromList !== undefined) currentList = fromList;
   const fromRecent = currentList === 'recent';
-  const fromPlayerList = currentList === 'cloud' || fromRecent;
+  const fromPlayerList = fromCover || currentList === 'cloud' || fromRecent;
+  if (fromCover) showLyrics(false, false);
   const playStatus = $('#playStatus');
   playStatus.textContent = '';
   if (fromPlayerList && !$('#panel').hidden) panel(false);
@@ -680,7 +681,7 @@ function showLibrary(){
     const art=group.map(s=>artMap.get(s.source+':'+(s.pic_id||s.id))).find(Boolean);
     const thumb=el(art?'img':'span','thumb');
     if(art){thumb.alt='';thumb.loading='lazy';thumb.src=art}else icon(thumb,'note');
-    const play = button(row, song.name, () => selectGroup(group, view));
+    const play = button(row, song.name, event => selectGroup(group, view, null, thumb.contains(event.target)));
     play.className = 'item library-track';
     if (key === loaded) play.setAttribute('aria-current', 'true');
     const details = el('span', 'library-track-text');
@@ -1159,7 +1160,11 @@ function openCloudTracks(name, action, params, library) {
       for (const item of songs) {
         const track = cloudSong(item), group = [track];
         rows.push(group);
-        accountRow(list,track.name,() => { cloudQueue = rows.slice(); closeAccount(); selectGroup(group,'cloud'); },{
+        accountRow(list,track.name,event => {
+          cloudQueue = rows.slice();
+          closeAccount();
+          selectGroup(group,'cloud',null,!!event.target.closest('.thumb'));
+        },{
           note:track.artist.filter(Boolean).join(' / '), graphic:'note', cover:track.cover, end:'play',
         });
       }
