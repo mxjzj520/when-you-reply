@@ -805,6 +805,8 @@ html.wyr-night.wyr-music-open,html.wyr-night.wyr-music-open body{background:#1c1
   <div class="overlay-wrap sty-ref-picker-overlay hidden"><div class="sm-modal"><div class="modal-title">选择引用样式</div><div class="sty-ref-list"></div><div class="modal-actions"><div class="btn-s sty-ref-cancel">取消</div></div></div></div>
 </div>
 
+<link rel="stylesheet" href="./letter-files.css">
+<script src="./letter-files.js"></script>
 <script>
 /* === PART 1 START === */
 (function(){
@@ -1212,9 +1214,9 @@ function renderAndApplyFonts(el,text,mode,snapshot){
     }
     tryApply()})}
 
-function renderWritePage(){var el=$('.letter-render');if(!el)return;var text=getCurrentLetterText();if(!text){el.innerHTML='';return}renderAndApplyFonts(el,text,'user')}
+function renderWritePage(){var el=$('.letter-render');if(!el)return;letterFiles.showDraft(el);var text=getCurrentLetterText();if(!text){el.innerHTML='';return}renderAndApplyFonts(el,text,'user')}
 
-function loadDraftEdit(){var ta=$('.letter-input');if(!ta)return;ta.value=getCurrentLetterText();setTimeout(function(){if(curPage==='draftEdit')ta.focus({preventScroll:true})},100)}
+function loadDraftEdit(){var ta=$('.letter-input');if(!ta)return;letterFiles.showDraft($('.draft-edit-inner'),true);ta.value=getCurrentLetterText();setTimeout(function(){if(curPage==='draftEdit')ta.focus({preventScroll:true})},100)}
 let _dsT;
 on('.letter-input','input',function(){
   clearTimeout(_dsT);
@@ -1222,17 +1224,18 @@ on('.letter-input','input',function(){
   _dsT = setTimeout(()=>saveCurrentLetterText(text,roleId),300);
 });
 var dTP=$('.draft-tools-panel');
+const letterFiles=window.createLetterFiles({root:W,role:getCurCharId,read:k=>rawGet(DT,k),write:(k,v)=>rawPut(DT,k,v),toast,confirm:showConfirmModal,closeTools:()=>dTP.classList.add('hidden'),icons:{"clip":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551\"/></svg>","back":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m12 19-7-7 7-7\"/><path d=\"M19 12H5\"/></svg>","x":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg>","download":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/></svg>","retry":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/></svg>","more":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg>"}});
 on('.draft-tools-toggle','click',function(e){e.stopPropagation();if(dTP)dTP.classList.toggle('hidden')});
 on('.draft-clear','click',function(event){
   event.stopPropagation();
   const draft = $('.letter-input');
-  if (!draft.value) return;
+  if (!draft.value && !$('.draft-edit-inner .lf-list')) return;
   const roleId = getCurCharId();
   showConfirmModal('清空这封草稿？', confirmed => {
     if (!confirmed || curPage !== 'draftEdit' || getCurCharId() !== roleId) return;
     clearTimeout(_dsT);
     draft.value = '';
-    saveCurrentLetterText('',roleId);
+    saveCurrentLetterText('',roleId);letterFiles.clear(roleId);
     dTP.classList.add('hidden');
   });
 });
@@ -1264,7 +1267,7 @@ on('.nav-draft-edit-back','click',function(){var ta=$('.letter-input');if(ta)sav
 on('.nav-to-reply','click',function(){show('reply')});
 on('.nav-reply-back','click',function(){if(readingLetter?.from==='history'){renderH();show('history')}else show('write')});
 on('.nav-to-history','click',function(){if(rP)rP.classList.add('hidden');renderH();show('history')});
-on('.nav-history-back','click',function(){restoreSnapshot();lastP=currentReply?.q || '';lastResp=currentReply?.a || '';lastReplyTurn=currentReply?.turn || null;if(!lR.classList.contains('loading')){viewedReply=currentReply;selectBar.hidden=true;renderAndApplyFonts(lR,lastResp,'char')}show('reply')});
+on('.nav-history-back','click',function(){restoreSnapshot();lastP=currentReply?.q || '';lastResp=currentReply?.a || '';lastReplyTurn=currentReply?.turn || null;if(!lR.classList.contains('loading')){viewedReply=currentReply;selectBar.hidden=true;renderAndApplyFonts(lR,lastResp,'char');displayReplyFiles(currentReply)}show('reply')});
 on('.nav-clear-history','click',function(){showConfirmModal('\u786e\u5b9a\u6e05\u7a7a\u6240\u6709\u5386\u53f2\uff1f',function(ok){if(ok){const removed=getH().splice(0);alterLetters(removed,true);renderH()}})});
 on('.nav-to-inbox','click',function(){if(rP)rP.classList.add('hidden');renderInbox();show('inbox')});
 on('.nav-inbox-back','click',function(){show('reply')});
@@ -1392,6 +1395,7 @@ function showArchivedReply(item){
   lastReplyTurn = item.turn || {id:crypto.randomUUID(), startedAt:item.ts, legacy:true};
   applySnapshot('reply',item.snapshot,'history');
   renderAndApplyFonts(lR,item.a,'char',item.snapshot);
+  displayReplyFiles(item);
   lR.scrollTop = 0;
   show('reply');selectBar.hidden=true;
 }
@@ -1399,6 +1403,7 @@ function showSentLetter(item){
   show('write');
   applySnapshot('write',item.snapshot,'inbox');
   renderAndApplyFonts($('.letter-render'),item.text,'user',item.snapshot);
+  letterFiles.display($('.letter-render'),item.files);
 }
 
 function flushRoleDraft(roleId) {
@@ -1420,6 +1425,7 @@ function switchCharacter(role) {
   restoreSnapshot();
   ++replyViewToken;
   lastP = lastResp = '';
+  letterFiles.close();letterFiles.display($('.draft-edit-inner'),[]);
   currentReply = lastReplyTurn = null;
   lR.replaceChildren();
   lR.classList.remove('loading');
@@ -1482,8 +1488,8 @@ async function bCtx(turn, retry) {
   });
   const recent = Array.from(turns.values()).filter(entry=>!entry.hidden).sort((a,b)=>(b.turn?.startedAt ?? b.ts ?? 0)-(a.turn?.startedAt ?? a.ts ?? 0)).slice(0,count);
   return (await readLetters(recent.reverse())).flatMap(entry=>[
-    {role:'user', content:stripForAI(entry.q)},
-    {role:'assistant', content:entry.a},
+    {role:'user', content:stripForAI(entry.q)+letterFiles.memory(entry.turn?.files)},
+    {role:'assistant', content:entry.a+letterFiles.memory(entry.files)},
   ]);
 }
 
@@ -1491,24 +1497,30 @@ const sending=new Set();
 function sendState(){const busy=sending.has(getCurCharId());for(const selector of ['.send-new-btn','.regen-btn']){const el=$(selector);if(el){el.setAttribute('aria-busy',String(busy));el.setAttribute('aria-disabled',String(busy));el.title=selector==='.regen-btn'?'重新生成':'寄信'}}}
 async function submitLetter(regenerate){
   const role=getCurCharId();if(roleCacheId!==role||sending.has(role))return;
-  const p=regenerate?lastP:getCurrentLetterText().trim();if(!p)return;
+  const p=regenerate?lastP:getCurrentLetterText().trim();
   const c=L(K.cfg,{});if(!c.url||!c.key){lR.textContent='请先配置 API';return}
   const key='wyr.pending-letter:'+role;
   sending.add(role);sendState();rP?.classList.add('hidden');restoreSnapshot();
   try{
+    const files=regenerate?(lastReplyTurn?.files||[]):await letterFiles.draft(role);
+    if(role!==getCurCharId()||(!p&&!files.length))return;
+    const prepared=await letterFiles.prepare(files,c);
+    if(role!==getCurCharId())return;
     const pending=await rawGet(DT,key);
     if(role!==getCurCharId())return;
-    const resume=pending?.text===p && pending.turn?.id && (!regenerate || lastReplyTurn?.id===pending.turn.id);
+    const resume=pending?.text===p && (pending.turn?.files||[]).map(f=>f.id).join()===files.map(f=>f.id).join() && pending.turn?.id && (!regenerate || lastReplyTurn?.id===pending.turn.id);
     const original=resume?pending.turn:regenerate?lastReplyTurn:null;
     const turn=original?{id:original.id,sentId:original.sentId,startedAt:original.startedAt,legacy:original.legacy}:regenerate?null:{id:crypto.randomUUID(),sentId:crypto.randomUUID(),startedAt:Date.now()};
     if(!turn)return;
+    if(files.length)turn.files=files;
     lastP=p;lastReplyTurn=turn;lR.classList.add('loading');lR.replaceChildren();
     if(!regenerate || resume){
       if(!getInbox().some(e=>e.id===turn.sentId))await addToInbox(p,role,turn,key);
     }
     if(role!==getCurCharId())return;
     if(!regenerate&&!resume)try{PluginAPI.onLetterSend?.(p)}catch{}
-    await doReq(c,p,turn,regenerate||resume);
+    await doReq(c,p,turn,regenerate||resume,prepared);
+    if(files.length&&(!regenerate||resume))await letterFiles.sent(role,files,!readingLetter);
 
   }catch(err){if(role===getCurCharId()){lR.classList.remove('loading');lR.textContent='未能完成回信，可重试：'+err.message}}
   finally{sending.delete(role);sendState()}
@@ -1529,7 +1541,7 @@ presetButton.onclick=()=>{if(!presetList.hidden)return closeBookPresets();preset
 function bookRow(x={}){const el=document.createElement('details');el.className='book-row';el.innerHTML='<summary><span class="book-title"></span><small></small></summary><div class="book-body"><input class="book-name" type="text" aria-label="区块名称" placeholder="区块名称"><div class="book-level-line"><span>优先级</span><div class="book-levels" role="group" aria-label="优先级"></div></div><textarea class="book-text" aria-label="区块内容" placeholder="区块内容"></textarea><div class="book-actions"><button type="button" class="book-import">导入文档</button><button type="button" class="book-remove">移除</button></div></div>';const q=s=>el.querySelector(s);q('.book-name').value=x.name||'';q('.book-text').value=x.text||'';const title=()=>q('.book-title').textContent=q('.book-name').value||'未命名区块';title();q('.book-name').oninput=title;function choose(v){el.dataset.priority=v;q('small').textContent=levelText[v];el.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.level===v)))}for(const v of levels){const b=document.createElement('button');b.type='button';b.dataset.level=v;b.textContent=levelText[v];b.onclick=()=>choose(v);q('.book-levels').append(b)}choose(level(x.priority));q('.book-remove').onclick=()=>el.remove();q('.book-import').onclick=()=>importPrompt(t=>q('.book-text').value=t);$('.world-rows').append(el);return el}
 on('.world-add','click',()=>{const el=bookRow();el.open=true;el.querySelector('input').focus()});
 function readBookForm(){return Array.from($$('.book-row'),el=>({name:el.querySelector('.book-name').value.trim(),priority:el.dataset.priority,text:el.querySelector('.book-text').value}))}
-async function doReq(c,p,turn,retry){
+async function doReq(c,p,turn,retry,prepared){
   const roleId=getCurCharId(),view=++replyViewToken;
   viewedReply=null;selectBar.hidden=true;lastReplyTurn = turn;
   const belongsToView = ()=>roleId === getCurCharId() && view === replyViewToken;
@@ -1539,26 +1551,30 @@ async function doReq(c,p,turn,retry){
   const book=bookPrompt();if(book)sys.push({role:'system',content:book});var ch=localStorage.getItem(K.chara);if(ch)sys.push({role:'system',content:'[\u89d2\u8272\u8bbe\u5b9a]\n'+ch});
   var up=localStorage.getItem(K.userP);if(up)sys.push({role:'system',content:'[\u7528\u6237\u4fe1\u606f]\n'+up});
   const rolePrompt = getRolePrompt(roleId).trim();
+  sys.push({role:"system",content:letterFiles.prompt(c)});
   if (rolePrompt) sys.push({role:'system', content:'[角色提示词]\n'+rolePrompt});
   var cleanText=stripForAI(p);var imgUrls=extractImgUrls(p);var ctx=await bCtx(turn,retry);
+  cleanText+=prepared.text;
   async function sendReq(userContent) {
     ctx.push({role:'user',content:userContent});
     let endpoint = c.url.replace(/\/+$/,'');
     if (!endpoint.includes('/v1/')) endpoint += '/v1/chat/completions';
     try {
       const response = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages:sys.concat(ctx),temperature:0.7,max_tokens:65536})});
-      if (!response.ok) throw new Error(response.status);
+      if (!response.ok) throw new Error(response.status===413?'请求太大，请缩短正文或拆分附件':response.status===400&&turn.files?'接口拒绝了信件，请检查上下文长度及图片支持（400）':response.status);
       const data = await response.json();
-      const result = pT(stripThinking(data.choices?.[0]?.message?.content || ''));
+      const parsed=await letterFiles.parse(stripThinking(data.choices?.[0]?.message?.content || ''),c);
+      const result = pT(parsed.body);
       const snapshot = await replySnapshot;
       if(!result.body.trim())throw Error('收到空回信');
-      const received=await addH(roleId,p,result.body,result.title,snapshot,turn);
+      const received=await addH(roleId,p,result.body,result.title,snapshot,turn,parsed);
       if (roleId === getCurCharId() && (!currentReply || currentReply.view < view)) currentReply = {...received,view};
       if (belongsToView()) {
         viewedReply=received;selectBar.hidden=true;
         lR.classList.remove('loading');
         lastResp = result.body;
         renderAndApplyFonts(lR,result.body,'char');
+        displayReplyFiles(received);
       }
     } catch (error) {
       if (belongsToView()) {
@@ -1568,9 +1584,44 @@ async function doReq(c,p,turn,retry){
       throw error;
     }
   }
-  if(imgUrls.length>0){return Promise.all(imgUrls.slice(0,4).map(function(u){return imgUrlToBase64(u).catch(function(){return null})})).then(function(b64s){var parts=[{type:'text',text:cleanText}];b64s.forEach(function(b){if(b)parts.push({type:'image_url',image_url:{url:b}})});return sendReq(parts)})}else{return sendReq(cleanText)}
+  if(imgUrls.length>0||prepared.pictures.length){return Promise.all(imgUrls.slice(0,4).map(function(u){return imgUrlToBase64(u).catch(function(){return null})})).then(function(b64s){var parts=[{type:'text',text:cleanText}];b64s.forEach(function(b){if(b)parts.push({type:'image_url',image_url:{url:b}})});return sendReq(parts.concat(prepared.pictures))})}else{return sendReq(cleanText)}
 }
-function addH(roleId,q,a,title,snapshot,turn){
+function displayReplyFiles(item){
+  letterFiles.display(lR,item?.files,item?.fileFailed?button=>retryLetterFiles(item,button):null);
+}
+async function retryLetterFiles(item,button){
+  const id=getCurCharId(),c=L(K.cfg,{});
+  if(!c.url||!c.key||c.fileMode==='off'){toast('请检查接口和附件设置');return}
+  if(button.disabled||sending.has(id))return;
+  const meta=getH().find(m=>m.ts===item.ts&&m.turn?.id===item.turn?.id);
+  if(!meta)return;
+  button.disabled=true;
+  try{
+    const prepared=await letterFiles.prepare(item.turn?.files||[],c);
+    if(getCurCharId()!==id||!button.isConnected)return;
+    const messages=[{role:'system',content:[c.system||DEFAULT_REPLY_SYSTEM,bookPrompt(),localStorage.getItem(K.chara),localStorage.getItem(K.userP),getRolePrompt(id),letterFiles.prompt(c)].filter(Boolean).join('\n')},
+      {role:'user',content:[{type:'text',text:stripForAI(item.q)+prepared.text},...prepared.pictures]},
+      {role:'assistant',content:item.a+letterFiles.memory(item.files)},
+      {role:'user',content:'只补寄上封回信中未成功生成的附件，用约定的附件标记。不要重写正文，不重复已有附件。'}];
+    if(!prepared.pictures.length)messages[1].content=messages[1].content[0].text;
+    let url=c.url.replace(/\/+$/,'');if(!url.includes('/v1/'))url+='/v1/chat/completions';
+    const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages,temperature:0.7,max_tokens:65536})});
+    if(!response.ok)throw Error(response.status);
+    const result=await letterFiles.parse(stripThinking((await response.json()).choices?.[0]?.message?.content||''),c);
+    if(!result.files.length)throw Error('未收到完整附件');
+    const key=['body',meta.bucket,meta.rid];let updated;
+    await ledgerTx(await openDB(),'readwrite',st=>{
+      const req=st.get(key);req.onsuccess=()=>{
+        const old=req.result;if(!old?.fileFailed)return;
+        updated={...old,files:[...(old.files||[]),...result.files],fileFailed:result.failed};st.put(updated,key);
+      };
+    });
+    if(!updated)return;
+    for(const row of [item,currentReply,viewedReply])if(row?.ts===item.ts&&row.turn?.id===item.turn.id)Object.assign(row,updated);
+    if(id===getCurCharId()&&viewedReply?.ts===item.ts)displayReplyFiles(updated);
+  }catch(e){if(id===getCurCharId())toast('附件重试失败：'+e.message)}finally{button.disabled=false}
+}
+function addH(roleId,q,a,title,snapshot,turn,parsed){
   return runRoleTask(async ()=>{
     if (roleId === 'default' && namedDefaultRole) roleId = namedDefaultRole;
     const key = charDK('hist',roleId);
@@ -1579,6 +1630,8 @@ function addH(roleId,q,a,title,snapshot,turn){
     const legacy=turn.legacy?entries.find(e=>!e.turn && e.ts===turn.startedAt):null;
     const hidden=!!(entries.find(e=>e.turn?.id===turn.id)||legacy)?.hidden;
     const record={q,a,title:title||'',ts:Date.now(),pinned:false,hidden,snapshot,turn};
+    if(parsed?.files.length)record.files=parsed.files;
+    if(parsed?.failed)record.fileFailed=true;
     const meta=await ledgerTx(await openDB(),'readwrite',st=>{
       if(legacy){legacy.turn=turn;st.put(legacy,['meta',key,legacy.rid])}
       const pendingKey='wyr.pending-letter:'+roleId, pending=st.get(pendingKey);
@@ -1612,7 +1665,7 @@ function renderH(){var h=getH(),el=$('.history-list');if(!el)return;el._letterVe
 
 async function addToInbox(text,role,turn,pendingKey){
   const snapshot=await takeSnapshot('write');
-  const item={id:turn.sentId,text,name:fmtTs(turn.startedAt),ts:turn.startedAt,pinned:false,hidden:false,snapshot};
+  const item={...(turn.files?{files:turn.files}:{}),id:turn.sentId,text,name:fmtTs(turn.startedAt),ts:turn.startedAt,pinned:false,hidden:false,snapshot};
   await runRoleTask(async()=>{const meta=await ledgerTx(await openDB(),'readwrite',st=>{st.put({text,turn},pendingKey);return writeLetter(st,charDK('inbox',role),item,Date.now())});
     if(roleCacheId===role && getCurCharId()===role)getInbox().unshift(meta);
   });
@@ -1821,7 +1874,7 @@ async function readMark(mark,mine){
   const [day,night]=await Promise.all([readerPaper(store,snapshot?.version===2?snapshot.day:snapshot?.bgReply),readerPaper(store,snapshot?.night)]);
   if(revision!==readerRevision||curPage!=='markReader')return;
   applySnapshot('markReader',snapshot,'bookmarks',[['day',day],['night',night]]);
-  readBody.className=mine?'letter-render':'letter-response';readBody.style.cssText='flex:1;overflow:auto;min-height:0';renderAndApplyFonts(readBody,mine?item.q:item.a,mine?'user':'char',snapshot);readBody.scrollTop=0;
+  readBody.className=mine?'letter-render':'letter-response';readBody.style.cssText='flex:1;overflow:auto;min-height:0';renderAndApplyFonts(readBody,mine?item.q:item.a,mine?'user':'char',snapshot);letterFiles.display(readBody,mine?item.turn?.files:item.files);readBody.scrollTop=0;
   for(const b of reader.querySelectorAll('[data-mine]'))b.setAttribute('aria-pressed',String(mine===(b.dataset.mine==='true')));
   if(!mine)requestAnimationFrame(()=>{if(curPage==='markReader' && activeMark===mark && readBody.className==='letter-response')revealMarked(readBody,mark)});
 }
@@ -1982,14 +2035,14 @@ function renderPreS(sk,sel,del,exp){if(!sel)return;var l=getP(sk);sel.innerHTML=
 
 function regP(sb,ni,se,de,ex,sk,gf,lf){var sbe=$(sb),see=$(se),dee=$(de),exe=$(ex),nie=$(ni);if(!sbe||!see)return;sbe.onclick=function(){var n=nie?nie.value.trim():'';if(!n)return;var l=getP(sk);var data=gf();data.name=n;l.push(data);saveP(sk,l);if(nie)nie.value='';renderPreS(sk,see,dee,exe)};see.onchange=function(){var i=this.value;if(i===''){if(dee)dee.classList.add('hidden');if(exe)exe.classList.add('hidden');return}lf(getP(sk)[+i]);if(dee)dee.classList.remove('hidden');if(exe)exe.classList.remove('hidden')};if(dee)dee.onclick=function(){var i=see.value;if(i==='')return;var l=getP(sk);l.splice(+i,1);saveP(sk,l);renderPreS(sk,see,dee,exe)};if(exe)exe.onclick=function(){var i=see.value;if(i==='')return;var p=getP(sk)[+i];dlJ({type:'preset',name:p.name,data:p},(p.name||'\u9884\u8bbe')+'.json')}}
 
-on('.settings-btn','click',function(e){e.stopPropagation();if(cP)cP.classList.add('hidden');var c=L(K.cfg,{});var g=function(s,v){var el=$(s);if(el)el.value=v};g('.config-url',c.url||'');g('.config-key',c.key||'');g('.config-model-manual',c.model||'');g('.config-system',c.system||DEFAULT_REPLY_SYSTEM);g('.config-reply-format',c.replyFormat??DEFAULT_REPLY_FORMAT);g('.config-chara',localStorage.getItem(K.chara)||'');g('.config-user-persona',localStorage.getItem(K.userP)||'');var t=L(K.theme,{});fillLook(t);g('.theme-bg-color',t.bg||'#ffffff');g('.theme-bg-input',t.bg||'#ffffff');g('.theme-text-color',t.text||'#2c2c2c');g('.theme-text-input',t.text||'#2c2c2c');g('.theme-accent-color',t.accent||'#1a1a1a');g('.theme-accent-input',t.accent||'#1a1a1a');g('.theme-font-size',t.fsize||14);var sv=$('.theme-font-size + .size-val');if(sv)sv.textContent=(t.fsize||14)+'px';g('.font-url-input',localStorage.getItem(K.fontUrl)||'');g('.font-user-url-input',localStorage.getItem(K.fontUrlU)||'');g('.font-char-url-input',localStorage.getItem(K.fontUrlC)||'');var cx=getCtx();g('.ctx-letter-count',cx.letterCount??'5');g('.ctx-asst-count',cx.asstCount??L(K.asstCfg,{}).ctxCount??'20');for(const k of assistantKinds)g('.ctx-'+k,cx[k]??'');renderPreS(K.preConn,$('.conn-preset-select'),$('.conn-preset-del'),$('.conn-preset-exp'));renderPreS(K.preSys,$('.sys-preset-select'),$('.sys-preset-del'),$('.sys-preset-exp'));renderPreS(K.preTheme,$('.theme-preset-select'),$('.theme-preset-del'),$('.theme-preset-exp'));renderPreS(K.preChar,$('.char-preset-select'),$('.char-preset-del'),$('.char-preset-exp'));(function(){var _cid=getCurCharId();if(_cid!=='default'){var _cps=getP(K.preChar);for(var _ci=0;_ci<_cps.length;_ci++){if(_cps[_ci].charId===_cid){var _cs=$('.char-preset-select');if(_cs){_cs.value=_ci;var _cd=$('.char-preset-del'),_ce=$('.char-preset-exp');if(_cd)_cd.classList.remove('hidden');if(_ce)_ce.classList.remove('hidden')}break}}}})();
+on('.settings-btn','click',function(e){e.stopPropagation();if(cP)cP.classList.add('hidden');var c=L(K.cfg,{});var g=function(s,v){var el=$(s);if(el)el.value=v};letterFiles.load(c);g('.config-url',c.url||'');g('.config-key',c.key||'');g('.config-model-manual',c.model||'');g('.config-system',c.system||DEFAULT_REPLY_SYSTEM);g('.config-reply-format',c.replyFormat??DEFAULT_REPLY_FORMAT);g('.config-chara',localStorage.getItem(K.chara)||'');g('.config-user-persona',localStorage.getItem(K.userP)||'');var t=L(K.theme,{});fillLook(t);g('.theme-bg-color',t.bg||'#ffffff');g('.theme-bg-input',t.bg||'#ffffff');g('.theme-text-color',t.text||'#2c2c2c');g('.theme-text-input',t.text||'#2c2c2c');g('.theme-accent-color',t.accent||'#1a1a1a');g('.theme-accent-input',t.accent||'#1a1a1a');g('.theme-font-size',t.fsize||14);var sv=$('.theme-font-size + .size-val');if(sv)sv.textContent=(t.fsize||14)+'px';g('.font-url-input',localStorage.getItem(K.fontUrl)||'');g('.font-user-url-input',localStorage.getItem(K.fontUrlU)||'');g('.font-char-url-input',localStorage.getItem(K.fontUrlC)||'');var cx=getCtx();g('.ctx-letter-count',cx.letterCount??'5');g('.ctx-asst-count',cx.asstCount??L(K.asstCfg,{}).ctxCount??'20');for(const k of assistantKinds)g('.ctx-'+k,cx[k]??'');renderPreS(K.preConn,$('.conn-preset-select'),$('.conn-preset-del'),$('.conn-preset-exp'));renderPreS(K.preSys,$('.sys-preset-select'),$('.sys-preset-del'),$('.sys-preset-exp'));renderPreS(K.preTheme,$('.theme-preset-select'),$('.theme-preset-del'),$('.theme-preset-exp'));renderPreS(K.preChar,$('.char-preset-select'),$('.char-preset-del'),$('.char-preset-exp'));(function(){var _cid=getCurCharId();if(_cid!=='default'){var _cps=getP(K.preChar);for(var _ci=0;_ci<_cps.length;_ci++){if(_cps[_ci].charId===_cid){var _cs=$('.char-preset-select');if(_cs){_cs.value=_ci;var _cd=$('.char-preset-del'),_ce=$('.char-preset-exp');if(_cd)_cd.classList.remove('hidden');if(_ce)_ce.classList.remove('hidden')}break}}}})();
   loadRolePrompt();
   $('.world-rows').replaceChildren();blocks().forEach(x=>bookRow(x));
   showConfigTab($('.config-overlay .tab-item[data-tab="conn"]'));
   var co=$('.config-overlay');if(co)co.classList.remove('hidden')});
 on('.config-cancel','click',function(){applyTheme(L(K.theme,{}));var co=$('.config-overlay');if(co)co.classList.add('hidden')});
 on('.config-overlay','click',function(e){if(e.target===$('.config-overlay'))$('.config-cancel').click()});
-on('.config-save','click',function(){saveRolePromptField();SV(bookKey,readBookForm());SV(K.cfg,{url:gv('.config-url'),key:gv('.config-key'),model:gv('.config-model-manual')||'gpt-4o',system:gv('.config-system'),replyFormat:gv('.config-reply-format')});localStorage.setItem(K.chara,gv('.config-chara'));localStorage.setItem(K.userP,gv('.config-user-persona'));SV(K.theme,{...readLook(),toolMask:Number(gv('.tool-mask')),bg:gv('.theme-bg-color')||'#ffffff',text:gv('.theme-text-color')||'#2c2c2c',accent:gv('.theme-accent-color')||'#1a1a1a',fsize:+(gv('.theme-font-size'))||14});applyTheme(L(K.theme,{}));localStorage.setItem(K.fontUrl,gv('.font-url-input'));localStorage.setItem(K.fontUrlU,gv('.font-user-url-input'));localStorage.setItem(K.fontUrlC,gv('.font-char-url-input'));applyFont();SV(K.ctx,{letterCount:gv('.ctx-letter-count')||'5',letterHidden:getCtx().letterHidden||'',asstCount:gv('.ctx-asst-count')||'20',...Object.fromEntries(assistantKinds.map(k=>[k,gv('.ctx-'+k)]))});var co=$('.config-overlay');if(co)co.classList.add('hidden')});
+on('.config-save','click',function(){saveRolePromptField();SV(bookKey,readBookForm());SV(K.cfg,{...letterFiles.config(),url:gv('.config-url'),key:gv('.config-key'),model:gv('.config-model-manual')||'gpt-4o',system:gv('.config-system'),replyFormat:gv('.config-reply-format')});localStorage.setItem(K.chara,gv('.config-chara'));localStorage.setItem(K.userP,gv('.config-user-persona'));SV(K.theme,{...readLook(),toolMask:Number(gv('.tool-mask')),bg:gv('.theme-bg-color')||'#ffffff',text:gv('.theme-text-color')||'#2c2c2c',accent:gv('.theme-accent-color')||'#1a1a1a',fsize:+(gv('.theme-font-size'))||14});applyTheme(L(K.theme,{}));localStorage.setItem(K.fontUrl,gv('.font-url-input'));localStorage.setItem(K.fontUrlU,gv('.font-user-url-input'));localStorage.setItem(K.fontUrlC,gv('.font-char-url-input'));applyFont();SV(K.ctx,{letterCount:gv('.ctx-letter-count')||'5',letterHidden:getCtx().letterHidden||'',asstCount:gv('.ctx-asst-count')||'20',...Object.fromEntries(assistantKinds.map(k=>[k,gv('.ctx-'+k)]))});var co=$('.config-overlay');if(co)co.classList.add('hidden')});
 
 function showConfigTab(tab){
   const modal=tab.closest('.config-modal');
@@ -2031,6 +2084,7 @@ regP('.char-preset-save','.char-preset-name','.char-preset-select','.char-preset
       const [history,inbox] = await Promise.all([dbG(DT,charDK('hist','default')),dbG(DT,charDK('inbox','default'))]);
       await Promise.all([dbP(DT,charDK('hist',id),history || []),dbP(DT,charDK('inbox',id),inbox || [])]);
       const records=await dbAll(DT);const copied=[];
+      const draftFiles=await letterFiles.draft('default');if(draftFiles.length)await dbP(DT,letterFiles.key(id),draftFiles);
       for(const {key,data} of records)if(key===markKey('default'))copied.push(dbP(DT,markKey(id),data));
       await Promise.all(copied);
       if(getCurCharId()===id)await loadMarks();
