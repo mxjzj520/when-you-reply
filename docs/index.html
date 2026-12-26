@@ -1129,11 +1129,28 @@ var _ic=null;function impJ(cb){_ic=cb;oF($('.import-file-input'))}
 on('.import-file-input','change',function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(e){try{if(_ic)_ic(JSON.parse(e.target.result))}catch(ex){toast('\u683c\u5f0f\u9519\u8bef')}_ic=null};r.readAsText(f);this.value=''});
 on('.prompt-file-input','change',function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(e){if(_promptCb){_promptCb(e.target.result);_promptCb=null}else if(_fileCb){_fileCb(e.target.result);_fileCb=null}};r.readAsText(f);this.value=''});
 
-function pT(t){var m=t.match(/^\u3010\u6807\u9898[\uff1a:](.+?)\u3011/);return m?{title:m[1].trim(),body:t.slice(m[0].length).trim()}:{title:'',body:t}}
+function pT(t){
+  // Only a real title line starts a letter, not an inline example or a fenced snippet.
+  const first=t.match(/^【标题[：:]([^】\r\n]+)】/);
+  if(first)return {title:first[1].trim(),body:t.slice(first[0].length).trim()};
+  let fence='';
+  for(const m of t.matchAll(/^[ \t]*(?:(`{3,}|~{3,})[^\r\n]*|【标题[：:]([^】\r\n]+)】[ \t]*$)/gm)){
+    if(m[1]){
+      if(!fence)fence=m[1];
+      else if(m[1].startsWith(fence)&&m[0].trim()===m[1])fence='';
+    }else if(!fence&&m[2].trim())return {title:m[2].trim(),body:t.slice(m.index+m[0].length).trim()};
+  }
+  return {title:'',body:t};
+}
 function stripForAI(text){return(text||'').replace(/\[font:[^\]]*\]/g,'').replace(/\[\/font\]/g,'').replace(/\[img:[^\]]*\]/g,'').replace(/@\d+/g,'')}
 function extractImgUrls(text){var urls=[];var re=/\[img:([^\]]+)\]/g;var m;while((m=re.exec(text))!==null){var inner=m[1];var lc=inner.lastIndexOf(':');var url=lc>8&&/^\d+$/.test(inner.slice(lc+1))?inner.slice(0,lc).trim():inner.trim();if(url)urls.push(url)}return urls}
 function imgUrlToBase64(url){return fetch(url).then(function(r){return r.blob()}).then(function(b){return new Promise(function(r){var rd=new FileReader();rd.onloadend=function(){r(rd.result)};rd.readAsDataURL(b)})})}
-function stripThinking(t){return t.replace(/<think[\s\S]*?<\/think>/gi,'').replace(/<thinking[\s\S]*?<\/thinking>/gi,'').trim()}
+function stripThinking(t){
+  const file=t.search(/^[ \t]*<<<FILE\b/m);
+  const letter=file<0?t:t.slice(0,file);
+  const clean=letter.replace(/<(think|thinking|analysis|reasoning)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+  return (clean+(file<0?'':t.slice(file))).trim();
+}
 function assistantBody(value){
   const text=Array.isArray(value) ? value.filter(p=>p&&(!p.type||p.type==='text'||p.type==='output_text')).map(p=>p.text||'').join('') : typeof value==='string'?value:'';
   // 只处理回复开头的模型标记，保留作品代码里的同名标签。
@@ -1566,7 +1583,7 @@ async function bCtx(turn, retry) {
   const recent = Array.from(turns.values()).filter(entry=>!entry.hidden).sort((a,b)=>(b.turn?.startedAt ?? b.ts ?? 0)-(a.turn?.startedAt ?? a.ts ?? 0)).slice(0,count);
   return (await readLetters(recent.reverse())).flatMap(entry=>[
     {role:'user', content:stripForAI(entry.q)+letterFiles.memory(entry.turn?.files)},
-    {role:'assistant', content:entry.a+letterFiles.memory(entry.files)},
+    {role:'assistant', content:(entry.title?entry.a:pT(entry.a||'').body)+letterFiles.memory(entry.files)},
   ]);
 }
 
@@ -1624,7 +1641,7 @@ async function doReq(c,p,turn,retry,prepared){
   const belongsToView = ()=>roleId === getCurCharId() && view === replyViewToken;
   const replySnapshot = takeSnapshot('reply');
   const format = (typeof c.replyFormat === 'string' ? c.replyFormat : DEFAULT_REPLY_FORMAT).trim();
-  const sys = [{role:'system',content:[c.system || DEFAULT_REPLY_SYSTEM,format].filter(Boolean).join('\n\n')}];
+  const sys = [{role:'system',content:[c.system || DEFAULT_REPLY_SYSTEM,format,'只输出最终回信和需要的附件，直接从信件开始，不加前言、写作说明或草稿。'].filter(Boolean).join('\n\n')}];
   const book=bookPrompt();if(book)sys.push({role:'system',content:book});var ch=localStorage.getItem(K.chara);if(ch)sys.push({role:'system',content:'[\u89d2\u8272\u8bbe\u5b9a]\n'+ch});
   var up=localStorage.getItem(K.userP);if(up)sys.push({role:'system',content:'[\u7528\u6237\u4fe1\u606f]\n'+up});
   const rolePrompt = getRolePrompt(roleId).trim();
