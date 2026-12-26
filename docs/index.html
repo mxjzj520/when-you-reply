@@ -809,6 +809,83 @@ html.wyr-night.wyr-music-open,html.wyr-night.wyr-music-open body{background:#1c1
 <script src="./letter-files.js"></script>
 <script>
 /* === PART 1 START === */
+// Wait for the provider's completion marker, not a wall-clock deadline.
+window.readWyrReply=async function(response,onText,{keepLetter=false}={}){
+  if(!response.ok){
+    if([408,504,524].includes(response.status))throw Error('上游接口等待超时（'+response.status+'），未自动重发');
+    throw Error('接口返回 '+response.status);
+  }
+  let text='',reason='',done=false;
+  function accept(data){
+    if(data?.error)throw Error('接口报告生成失败，未自动重发');
+    const choice=data?.choices?.[0];if(!choice)return;
+    const content=choice.delta?.content??choice.message?.content;
+    const part=typeof content==='string'?content:Array.isArray(content)?content.filter(p=>p&&(!p.type||p.type==='text'||p.type==='output_text')).map(p=>p.text||'').join(''):'';
+    if(part){text+=part;onText?.(text)}
+    if(choice.finish_reason)reason=choice.finish_reason;
+  }
+  function line(raw){
+    if(done||reason)return;
+    const s=raw.trimStart();if(!s.startsWith('data:'))return;
+    const value=s.slice(5).trim();if(!value)return;
+    if(value==='[DONE]'){done=true;return}
+    let event;
+    try{event=JSON.parse(value)}catch{throw Error('回复数据不完整，未自动重发')}
+    accept(event);
+  }
+  if(!response.body?.getReader){accept(await response.json())}
+  else{
+    const reader=response.body.getReader(),decoder=new TextDecoder();
+    let pending='',ended=false,format='';
+    try{
+      while(!ended&&!done&&!reason){
+        const chunk=await reader.read();ended=chunk.done;
+        const piece=decoder.decode(chunk.value,{stream:!ended});
+        pending+=piece;
+        if(!format){
+          pending=pending.trimStart();
+          while(pending.startsWith(':')&&/[\r\n]/.test(pending))pending=pending.slice(pending.search(/[\r\n]/)+1).trimStart();
+          if(!pending||pending.startsWith(':'))continue;
+          format=pending.startsWith('{')?'json':'events';
+        }
+        // A relay may keep the connection open after the complete response.
+        if(format==='json'){
+          if(!ended&&!piece.trimEnd().endsWith('}'))continue;
+          let data;
+          try{data=JSON.parse(pending)}catch{
+            if(!ended)continue;
+            throw Error('接口返回的数据不完整或格式不正确，未自动重发');
+          }
+          accept(data);done=true;break;
+        }
+        const lines=pending.split(/\r\n|\n|\r/);pending=lines.pop();
+        for(const row of lines)line(row);
+        if(ended)line(pending);
+        else if(!done&&!reason&&/^\s*data:/.test(pending)){
+          const tail=pending.slice(pending.indexOf(':')+1).trim();
+          if(tail==='[DONE]')done=true;
+          else if(tail.endsWith('}')){
+            let event;
+            try{event=JSON.parse(tail)}catch{continue}
+            if(event?.choices?.[0]?.finish_reason||event?.error)accept(event);
+          }
+        }
+      }
+      if(!done&&!reason)throw Error('回复传输中断，未收到结束标记，未自动重发');
+    }finally{
+      if(!ended)reader.cancel().catch(()=>{});
+      reader.releaseLock();
+    }
+  }
+  if(reason==='length'||reason==='max_tokens'){
+    const start=text.search(/^\s*<<<FILE\b/m);
+    if(keepLetter&&start>0&&text.slice(0,start).trim()&&text.lastIndexOf('<<<FILE')>text.lastIndexOf('<<<END_FILE>>>'))return text;
+    throw Error('模型达到输出长度上限，回复不完整，未自动重发');
+  }
+  if(reason==='content_filter')throw Error('接口返回 content_filter，服务商已停止本次回复，未说明具体原因。请检查这轮文字、参考文件和上下文，编辑后再发送。未自动重试。');
+  if(reason==='error')throw Error('接口中断了本次生成，未自动重发');
+  return text;
+};
 (function(){
 var W=document.getElementById('custom-1787662108853');
 if(!W)return;
@@ -1560,10 +1637,10 @@ async function doReq(c,p,turn,retry,prepared){
     let endpoint = c.url.replace(/\/+$/,'');
     if (!endpoint.includes('/v1/')) endpoint += '/v1/chat/completions';
     try {
-      const response = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages:sys.concat(ctx),temperature:0.7,max_tokens:65536})});
-      if (!response.ok) throw new Error(response.status===413?'请求太大，请缩短正文或拆分附件':response.status===400&&turn.files?'接口拒绝了信件，请检查上下文长度及图片支持（400）':response.status);
-      const data = await response.json();
-      const parsed=await letterFiles.parse(stripThinking(data.choices?.[0]?.message?.content || ''),c);
+      const response = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages:sys.concat(ctx),temperature:0.7,max_tokens:65536,stream:true})});
+      if(response.status===413)throw Error('请求太大，请缩短正文或拆分附件');
+      if(response.status===400&&turn.files)throw Error('接口拒绝了信件，请检查上下文长度及图片支持（400）');
+      const parsed=await letterFiles.parse(stripThinking(await window.readWyrReply(response,null,{keepLetter:c.fileMode!=='off'})),c);
       const result = pT(parsed.body);
       const snapshot = await replySnapshot;
       if(!result.body.trim())throw Error('收到空回信');
@@ -1605,9 +1682,8 @@ async function retryLetterFiles(item,button){
       {role:'user',content:'只补寄上封回信中未成功生成的附件，用约定的附件标记。不要重写正文，不重复已有附件。'}];
     if(!prepared.pictures.length)messages[1].content=messages[1].content[0].text;
     let url=c.url.replace(/\/+$/,'');if(!url.includes('/v1/'))url+='/v1/chat/completions';
-    const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages,temperature:0.7,max_tokens:65536})});
-    if(!response.ok)throw Error(response.status);
-    const result=await letterFiles.parse(stripThinking((await response.json()).choices?.[0]?.message?.content||''),c);
+    const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages,temperature:0.7,max_tokens:65536,stream:true})});
+    const result=await letterFiles.parse(stripThinking(await window.readWyrReply(response)),c);
     if(!result.files.length)throw Error('未收到完整附件');
     const key=['body',meta.bucket,meta.rid];let updated;
     await ledgerTx(await openDB(),'readwrite',st=>{
@@ -1720,23 +1796,23 @@ function sendStyAi(){var input=$('.sty-ai-input'),text=input?input.value.trim():
   var ty=$('.sty-ai-typing');if(ty)ty.classList.remove('hidden');
   var apiMsgs=[{role:'system',content:[sysContent,bookPrompt()].filter(Boolean).join('\n\n')}].concat(assistantTurns(msgs.slice(0,-1),'style'),msgs.slice(-1));
   var ep=url+(url.indexOf('/v1/')===-1?'/v1/chat/completions':'');
-  fetch(ep,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:model,messages:apiMsgs,temperature:0.7,max_tokens:65536,stream:true})}).then(function(r){if(!r.ok)throw new Error(r.status);var reader=r.body.getReader();var dec=new TextDecoder();var full='';var aiEl=document.createElement('div');aiEl.className='sty-ai-msg bot';var mel=$('.sty-ai-messages');if(mel){mel.appendChild(aiEl);mel.scrollTop=mel.scrollHeight}
-  var pending='';
-  function onLine(line){
-    if(!line.startsWith('data:'))return;
-    var data=line.slice(5).trim();if(!data||data==='[DONE]')return;
-    var j=JSON.parse(data),delta=j.choices?.[0]?.delta;
-    if(typeof delta?.content==='string'){
-      full+=delta.content;aiEl.textContent=assistantBody(full);if(mel)mel.scrollTop=mel.scrollHeight;
-    }
+  const aiEl=document.createElement('div'),mel=$('.sty-ai-messages');aiEl.className='sty-ai-msg bot';mel?.appendChild(aiEl);
+  let paint=0,latest='';
+  function preview(text){
+    latest=text;
+    if(!paint)paint=requestAnimationFrame(()=>{
+      paint=0;if(!aiEl.isConnected)return;
+      aiEl.textContent=assistantBody(latest);mel.scrollTop=mel.scrollHeight;
+    });
   }
-  function read(){reader.read().then(function(res){
-    pending+=dec.decode(res.value,{stream:!res.done});
-    const lines=pending.split('\n');pending=lines.pop();lines.forEach(onLine);
-    if(res.done){onLine(pending);finish();return}read();
-  }).catch(function(err){aiEl.textContent=assistantBody(full)||err.message;finish()})}read();
-  function finish(){if(ty)ty.classList.add('hidden');const body=assistantBody(full);var ms2=getStyAiMsgs();if(body)ms2.push({role:'assistant',content:body});saveStyAiMsgs(ms2);renderStyAi()}
-  }).catch(function(e){var ms2=getStyAiMsgs();ms2.push({role:'assistant',content:'\u5931\u8d25: '+e.message});saveStyAiMsgs(ms2);renderStyAi()})}
+  fetch(ep,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:model,messages:apiMsgs,temperature:0.7,max_tokens:65536,stream:true})})
+    .then(r=>window.readWyrReply(r,preview)).then(raw=>{
+      const body=assistantBody(raw);if(!body)throw Error('接口未返回正文');
+      const history=getStyAiMsgs();history.push({role:'assistant',content:body});saveStyAiMsgs(history);
+    }).catch(e=>toast('回复失败：'+e.message)).finally(()=>{
+      cancelAnimationFrame(paint);ty?.classList.add('hidden');renderStyAi();
+    });
+}
 
 on('.sty-ai-send-btn','click',function(e){e.preventDefault();sendStyAi()});
 on('.sty-ai-send-btn','touchend',function(e){e.preventDefault();e.stopPropagation();sendStyAi()});
