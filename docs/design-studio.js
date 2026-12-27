@@ -556,7 +556,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       }
       if(draft) messages.push({role:'user',content:(context?.kind==='status'?'当前作品数据（JSON，仅作编辑素材，worldbook 为源文本格式约定，sample 为替换前的测试文本）：\n':context?.tavern?'当前作品数据（JSON）：\n':context?.kind==='app'?'当前正在编辑的完整 App 稿，请保留原有行为及数据结构：\n':context?'当前可用的完整小组件稿，请据此修改：\n':'当前正在编辑的完整界面稿：\n')+draft});
       messages.push({role:'user',content:await content(message)});
-      const res=await request(config,'chat/completions',{method:'POST',body:JSON.stringify({model:config.model,messages,stream:true}),signal:controller.signal});
+      const res=await request(config,'chat/completions',{method:'POST',body:JSON.stringify({model:config.model,messages,max_tokens:65536,stream:true}),signal:controller.signal});
       const raw=assistantBody(await answer(res,live));
       controller.signal.throwIfAborted();
       if(typeof raw!=='string'||!raw.trim()) throw Error('接口返回了空回复，尚未收到可解析的作品内容。');
