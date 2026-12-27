@@ -1120,6 +1120,30 @@ function runRoleTask(task) {
   roleTasks = result.catch(()=>{});
   return result;
 }
+async function cleanupOrphanedRoleData(){
+  try{
+    const active=new Set(['default',...getP(K.preChar).map(role=>role.charId).filter(Boolean)]);
+    const current=getCurCharId();
+    if(current!=='default'&&!active.has(current))setCurCharId('default');
+    const prefixes=[charDK('hist',''),charDK('inbox',''),'wyr.bookmarks:','wyr.letter-files:','wyr.pending-letter:',charDK('replyPrompt',''),K.curLetter+'_',K.charApi+'_'];
+    const orphaned=new Set();
+    const collect=(key,prefix)=>{if(key.startsWith(prefix)){const id=key.slice(prefix.length);if(id&&!active.has(id))orphaned.add(id)}};
+    const storageKeys=[];
+    for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key)storageKeys.push(key)}
+    for(const key of storageKeys)for(const prefix of prefixes)collect(key,prefix);
+    const db=await openDB();
+    const keysRequest=await ledgerTx(db,'readonly',st=>st.getAllKeys());
+    for(const key of keysRequest.result||[]){
+      if(typeof key==='string')for(const prefix of prefixes)collect(key,prefix);
+      else if(Array.isArray(key)&&(key[0]==='meta'||key[0]==='body')&&typeof key[1]==='string')for(const prefix of [charDK('hist',''),charDK('inbox','')])collect(key[1],prefix);
+    }
+    if(!orphaned.size)return;
+    const buckets=new Set(),direct=new Set();
+    for(const id of orphaned){buckets.add(charDK('hist',id));buckets.add(charDK('inbox',id));for(const prefix of ['wyr.bookmarks:','wyr.letter-files:','wyr.pending-letter:'])direct.add(prefix+id)}
+    await ledgerTx(db,'readwrite',st=>{const cursor=st.openCursor();cursor.onsuccess=()=>{const item=cursor.result;if(!item)return;const key=item.key;if(typeof key==='string'&&direct.has(key))item.delete();else if(Array.isArray(key)&&(key[0]==='meta'||key[0]==='body')&&buckets.has(key[1]))item.delete();item.continue()}});
+    for(const key of storageKeys)for(const prefix of prefixes)if(key.startsWith(prefix)&&orphaned.has(key.slice(prefix.length)))localStorage.removeItem(key);
+  }catch(error){console.warn('Orphaned role data cleanup failed:',error)}
+}
 function loadCharCache(roleId = getCurCharId()) {
   const load = runRoleTask(async () => {
     const [history, inbox] = await Promise.all([letterCatalog(charDK('hist',roleId)),letterCatalog(charDK('inbox',roleId))]);
@@ -2207,7 +2231,44 @@ regP('.char-preset-save','.char-preset-name','.char-preset-select','.char-preset
   }
   return role;
 },function(){});
-$('.char-preset-select').onchange = function(){
+async function deleteCharacterRole(roleId){
+  if(!roleId||roleId==='default')return;
+  if(sending.has(roleId)){toast('该角色正在回信，完成后再删除');return}
+  showConfirmModal('删除这个角色及其全部信件、附件和书签？',async ok=>{
+    if(!ok)return;
+    if(sending.has(roleId)){toast('该角色正在回信，完成后再删除');return}
+    try{
+      if(getCurCharId()===roleId){
+        switchCharacter({charId:'default',chara:'',userP:''});
+        $('.config-chara').value=localStorage.getItem(K.chara)||'';
+        $('.config-user-persona').value=localStorage.getItem(K.userP)||'';
+      }
+      await letterFiles.clear(roleId);
+      const hist=charDK('hist',roleId),inbox=charDK('inbox',roleId);
+      const direct=new Set([hist,inbox,letterFiles.key(roleId),markKey(roleId),'wyr.pending-letter:'+roleId]);
+      await runRoleTask(async()=>ledgerTx(await openDB(),'readwrite',st=>{
+        const cursor=st.openCursor();
+        cursor.onsuccess=()=>{
+          const item=cursor.result;if(!item)return;
+          const key=item.key;
+          if(typeof key==='string'&&direct.has(key))item.delete();
+          else if(Array.isArray(key)&&(key[0]==='meta'||key[0]==='body')&&(key[1]===hist||key[1]===inbox))item.delete();
+          item.continue();
+        };
+      }));
+      localStorage.removeItem(charDK('replyPrompt',roleId));
+      localStorage.removeItem(K.curLetter+'_'+roleId);
+      localStorage.removeItem(K.charApi+'_'+roleId);
+      const presets=getP(K.preChar).filter(role=>role.charId!==roleId);
+      saveP(K.preChar,presets);
+      if(namedDefaultRole===roleId)namedDefaultRole='';
+      renderPreS(K.preChar,$('.char-preset-select'),$('.char-preset-del'),$('.char-preset-exp'));
+      if(getCurCharId()==='default')loadRolePrompt();
+      toast('角色及绑定数据已删除');
+    }catch(error){console.error('角色删除失败',error);toast('删除失败，请重试；角色预设已保留')}
+  });
+}
+$('.char-preset-del').onclick=function(){const role=getP(K.preChar)[Number($('.char-preset-select').value)];if(role?.charId)deleteCharacterRole(role.charId)};$('.char-preset-select').onchange = function(){
   if (this.value === '') {
     $('.char-preset-del').classList.add('hidden');
     $('.char-preset-exp').classList.add('hidden');
@@ -2369,7 +2430,7 @@ function initApp(){
   return backgroundReady;
 }
 
-window.wyrOpeningReady = openDB().then(function(){return migrateData()}).then(function(){return loadCache()}).then(initApp).catch(function(e){console.warn('startup err:',e);return loadCache().then(initApp,initApp)});
+window.wyrOpeningReady = openDB().then(function(){return migrateData()}).then(function(){return cleanupOrphanedRoleData()}).then(function(){return loadCache()}).then(initApp).catch(function(e){console.warn('startup err:',e);return loadCache().then(initApp,initApp)});
 
 /* === PART 3 END === */
 })();

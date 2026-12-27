@@ -129,7 +129,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     '## 配套 App 图标\n每次制作或修改 App 都在 iconSvg 放一张完整的静态 SVG，作为仓库及主页图标。形状要体现 App 的核心用途，和页面用色呼应，缩到 20px 仍能辨认。用 xmlns="http://www.w3.org/2000/svg"、viewBox="0 0 24 24"、透明底和少量路径，保留四周留白。用明确的颜色值。支持 g、path、rect、circle、ellipse、line、polyline、polygon。不要文字、渐变、外链、动画或脚本。续改时如用途和风格未变，完整带回当前图标。',
     '## 可用能力\n使用原生 HTML、CSS 和 JS。可用 DOM、MutationObserver、ResizeObserver、定时器、requestAnimationFrame、CSS 动画、自定义属性、SVG、Canvas 2D、设备支持时的 WebGL，以及触控、键盘、拖拽与 contenteditable。表单可用文件、范围、日期、时间等原生输入。导入本地文件用 File.text() 或 FileReader 并校验格式。导出用 Blob、URL.createObjectURL 和 a.download，导出后释放 URL。图片和音视频可用 data: 或 blob:。Web Worker 使用本地 Blob。可用能力以浏览器支持为准，给无法使用的控件准备回退。',
     '## 宿主提供的接口\nWYR.store.get(key, fallback) 读取本 App 的一个值，缺少时返回 fallback。WYR.store.set(key, value) 保存一个可 JSON 序列化的值，WYR.store.remove(key) 删除一个键。三个方法都返回 Promise。使用非空字符串作为键。正式版通过 IndexedDB 持久化，实际可用空间由浏览器分配。预览使用本次预览的空白临时存储。预览中的数据不会进入正式版。',
-    '运行环境为隔离页面。使用 WYR.store 完成持久化。外部网络、CDN、宿主 DOM、账号与密钥，以及定位、相机和麦克风均未开放。站内表单使用 submit 事件和 preventDefault() 在 App 内处理。外部页面跳转不作为必需流程。用 SVG、文件导入或本地输入替代依赖外部资源的步骤。',
+    '运行环境为隔离页面。使用 WYR.store 完成持久化。页面可通过 HTTPS 访问外部网络、加载 HTTPS 图片、字体、样式、脚本和媒体，也可连接 WSS。外部服务仍需允许浏览器跨域访问（CORS）；部分服务会拒绝隔离页面发出的 Origin: null 请求。不要把密钥写进 App 源码或持久化数据。宿主 DOM 与账号不开放，定位、相机和麦克风不开放。站内表单使用 submit 事件和 preventDefault()；HTTPS 表单可提交到外部地址。',
     '使用 --app-paper、--app-ink、--app-wash、--app-rule、--app-font 获取跟随宿主的纸面、正文、浅底、分隔线和字体。JS 读取 document.documentElement.dataset.night === "true" 判断日夜。纸面和字体按需求可通过自己的主题变量扩展。在全屏内容区的非交互位置连续轻点三下可呼出宿主的退出按钮。',
     '## 完整示例 1：阅读记录（表单与持久化）\n'+JSON.stringify(example,null,2),
     '## 完整示例 2：待办清单（多视图、可调外观、设置持久化）\n'+JSON.stringify(taskExample,null,2),
@@ -658,7 +658,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     const moved=(event,point)=>Math.hypot(event.clientX-point.x,event.clientY-point.y);
     addEventListener('pointerdown',event=>{
       const interactive=event.composedPath().some(node=>node.isContentEditable || node.matches?.(
-        'button,a[href],input,textarea,select,label,summary,[role=button],[role=link],[tabindex],audio[controls],video[controls]'
+        'button,a[href],input,textarea,select,label,summary,[role=button],[role=link],audio[controls],video[controls]'
       ));
       if (!event.isPrimary || event.button!==0 || interactive) { reset();return; }
       start={id:event.pointerId,x:event.clientX,y:event.clientY,time:performance.now()};
@@ -752,7 +752,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();const title=
     frame.setAttribute('sandbox','allow-scripts allow-downloads allow-forms');
     frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'");
     frame.referrerPolicy='no-referrer';
-    const csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'";
+    const csp="default-src 'none'; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: blob: https:; media-src data: blob: https:; connect-src https: wss:; worker-src blob: https:; base-uri 'none'; form-action https:";
     const gestures=standaloneRunner ? listenForExitGesture : previewGestures;
     const gestureScript=gestures ? `(${gestures.toString()})();` : '';
     const pickerScript=standaloneRunner ? `(${listenForFilePicker.toString()})();` : '';
