@@ -850,9 +850,21 @@ window.readWyrReply=async function(response,onText){
     let hint='';try{const data=await response.json();hint=String(data?.error?.message||data?.message||'').slice(0,800).replace(/Bearer\s+\S+|sk-[\w-]+/gi,'[已隐藏]')}catch{}
     throw Error('接口返回 '+response.status+(hint?'：'+hint:''));
   }
-  let text='',reason='',done=false,recognized=false;
+  let text='',reason='',done=false,recognized=false,eventName='',eventData='';
+  const structures=new Set();
+  // Only protocol field names and types enter diagnostics. Never include response values.
+  const fields=new Set(['data','body','response','result','chunk','bytes','choices','delta','message','content','output','text','completion','type','stop_reason','stopReason','finish_reason','output_text','error','contentBlockDelta','messageStop']);
+  function shape(value,depth=0){
+    if(value===null)return 'null';
+    if(depth>=3&&value&&typeof value==='object')return Array.isArray(value)?'[]':'{}';
+    if(Array.isArray(value))return '['+(value.length?shape(value[0],depth+1):'')+']';
+    if(typeof value!=='object')return typeof value;
+    const keys=Object.keys(value),known=keys.filter(k=>fields.has(k));
+    return '{'+known.slice(0,8).map(k=>k+':'+shape(value[k],depth+1)).concat(keys.length>known.length?['其他字段']:[]).join(',')+'}';
+  }
+  function incompatible(){return Error('接口响应格式暂不兼容：没有找到可显示的文字。结构 '+([...structures].join(' / ')||'未收到可识别的数据字段'))}
   function add(value){
-    const parts=typeof value==='string'?[value]:Array.isArray(value)?value.filter(p=>p&&(!p.type||p.type==='text'||p.type==='output_text')).map(p=>p.text||''):[];
+    const parts=typeof value==='string'?[value]:Array.isArray(value)?value.filter(p=>p&&(!p.type||p.type==='text'||p.type==='output_text')).map(p=>typeof p.text==='string'?p.text:''):[];
     const part=parts.join('');if(part){text+=part;onText?.(text)}
   }
   function stop(value){
@@ -860,36 +872,70 @@ window.readWyrReply=async function(response,onText){
     const normalized=String(value).toLowerCase();
     reason=['max_tokens','max_output_tokens','length'].includes(normalized)?'length':normalized==='content_filter'?'content_filter':normalized==='error'?'error':'stop';
   }
-  function accept(data){
-    if(data?.error)throw window.wyrReplyTools.partialError('接口报告生成失败，未自动重发',text,'PROVIDER_ERROR');
-    const choice=data?.choices?.[0];
+  const namedTypes=new Set(['content_block_start','content_block_delta','message_delta','message_stop','response.output_text.delta','response.completed','response.incomplete','error']);
+  const converseTypes=new Set(['contentBlockDelta','contentBlockStart','messageStop']);
+  function accept(data,name='',depth=0){
+    if(depth>8)return;
+    if(typeof data==='string'){
+      let decoded;try{decoded=JSON.parse(data)}catch{return}
+      accept(decoded,name,depth+1);return;
+    }
+    if(!data||typeof data!=='object')return;
+    if(!depth&&structures.size<3)structures.add(shape(data));
+    // Unwrap explicit response envelopes before applying an SSE event name.
+    if(!data.type&&!data.choices&&!data.content&&!data.delta&&!data.output&&!data.output_text&&!data.completion&&!data.error){
+      const key=['data','body','response','result'].find(k=>data[k]&&['string','object'].includes(typeof data[k]));
+      if(key){accept(data[key],name,depth+1);return}
+    }
+    // SDK EventStream chunks contain JSON bytes, sometimes serialized as base64 by a relay.
+    if(data.chunk?.bytes!=null){
+      const bytes=data.chunk.bytes;
+      let decoded;
+      try{
+        const array=typeof bytes==='string'?Uint8Array.from(atob(bytes),c=>c.charCodeAt(0)):Array.isArray(bytes)?new Uint8Array(bytes):bytes?.type==='Buffer'&&Array.isArray(bytes.data)?new Uint8Array(bytes.data):bytes;
+        decoded=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(array));
+      }catch{throw Error('接口返回的字节数据不完整或格式不正确，未自动重发')}
+      accept(decoded,name,depth+1);return;
+    }
+    if(!data.type&&namedTypes.has(name))data={...data,type:name};
+    else if(converseTypes.has(name)&&!data[name])data={[name]:data};
+    if(data.error||data.type==='error')throw window.wyrReplyTools.partialError('接口报告生成失败，未自动重发',text,'PROVIDER_ERROR');
+    const choice=data.choices?.[0];
     if(choice){recognized=true;add(choice.delta?.content??choice.message?.content??choice.message?.refusal??choice.text);stop(choice.finish_reason);return}
-    const type=data?.type;
+    const type=data.type;
     if(type==='response.output_text.delta'){recognized=true;add(data.delta);return}
-    if(type==='response.completed'){if(!text&&data.response)accept(data.response);recognized=true;done=true;return}
-    if(type==='response.incomplete'){if(!text&&data.response)accept(data.response);recognized=true;stop(data.response?.incomplete_details?.reason==='max_output_tokens'?'length':'error');return}
-    if(type==='content_block_start'){recognized=true;add(data.content_block?.text);return}
-    if(type==='content_block_delta'){recognized=true;add(data.delta?.text??data.delta?.content);return}
+    if(type==='response.completed'){if(!text&&data.response)accept(data.response,'',depth+1);recognized=true;done=true;return}
+    if(type==='response.incomplete'){if(!text&&data.response)accept(data.response,'',depth+1);recognized=true;stop(data.response?.incomplete_details?.reason==='max_output_tokens'?'length':'error');return}
+    if(type==='content_block_start'){recognized=true;if(data.content_block?.type==='text')add(data.content_block.text);return}
+    if(type==='content_block_delta'){recognized=true;if(!data.delta?.type||data.delta.type==='text_delta')add(data.delta?.text??data.delta?.content);return}
     if(type==='message_delta'){recognized=true;stop(data.delta?.stop_reason);return}
     if(type==='message_stop'){recognized=true;done=true;return}
-    if(data?.content&&Array.isArray(data.content)){recognized=true;add(data.content);stop(data.stop_reason);return}
-    if(data?.output?.message?.content){recognized=true;add(data.output.message.content);stop(data.stopReason);return}
-    if(data?.contentBlockDelta){recognized=true;add(data.contentBlockDelta.delta?.text);return}
-    if(data?.contentBlockStart){recognized=true;add(data.contentBlockStart.start?.text);return}
-    if(data?.messageStop){recognized=true;stop(data.messageStop.stopReason);return}
-    if(typeof data?.output_text==='string'){recognized=true;add(data.output_text);if(data.status==='incomplete')stop(data.incomplete_details?.reason==='max_output_tokens'?'length':'error');return}
-    if(Array.isArray(data?.output)){
-      const blocks=data.output.flatMap(item=>item?.content||[]);if(blocks.length){recognized=true;add(blocks);stop(data.status==='incomplete'?(data.incomplete_details?.reason==='max_output_tokens'?'length':'error'):'stop')}
+    if(Array.isArray(data.content)){recognized=true;add(data.content);stop(data.stop_reason);return}
+    if(typeof data.completion==='string'){recognized=true;add(data.completion);stop(data.stop_reason);return}
+    if(data.output?.message?.content){recognized=true;add(data.output.message.content);stop(data.stopReason);return}
+    if(data.contentBlockDelta){recognized=true;add(data.contentBlockDelta.delta?.text);return}
+    if(data.contentBlockStart){recognized=true;add(data.contentBlockStart.start?.text);return}
+    if(data.messageStop){recognized=true;stop(data.messageStop.stopReason);return}
+    if(typeof data.output_text==='string'){recognized=true;add(data.output_text);if(data.status==='incomplete')stop(data.incomplete_details?.reason==='max_output_tokens'?'length':'error');return}
+    if(Array.isArray(data.output)){
+      const blocks=data.output.flatMap(item=>item?.content||[]);if(blocks.length){recognized=true;add(blocks);stop(data.status==='incomplete'?(data.incomplete_details?.reason==='max_output_tokens'?'length':'error'):'stop');return}
     }
+
+  }
+  function dispatch(value){
+    if(value.trim()==='[DONE]'){done=true;return true}
+    let event;try{event=JSON.parse(value)}catch{return false}
+    accept(event,eventName);return true;
   }
   function line(raw){
     if(done||reason)return;
-    const s=raw.trimStart();if(!s.startsWith('data:'))return;
-    const value=s.slice(5).trim();if(!value)return;
-    if(value==='[DONE]'){done=true;return}
-    let event;
-    try{event=JSON.parse(value)}catch{throw Error('回复数据不完整，未自动重发')}
-    accept(event);
+    const s=raw.trimStart();
+    if(!s){if(eventData&&!dispatch(eventData))throw Error('回复数据不完整，未自动重发');eventData='';eventName='';return}
+    if(s.startsWith('event:')){eventName=s.slice(6).trim();return}
+    if(!s.startsWith('data:'))return;
+    const value=s.slice(5).replace(/^ /,'');if(!value.trim()&&!eventData)return;
+    eventData+=(eventData?'\n':'')+value;
+    if(dispatch(eventData))eventData='';
   }
   if(!response.body?.getReader){accept(await response.json())}
   else{
@@ -898,8 +944,7 @@ window.readWyrReply=async function(response,onText){
     try{
       while(!ended&&!done&&!reason){
         const chunk=await reader.read();ended=chunk.done;
-        const piece=decoder.decode(chunk.value,{stream:!ended});
-        pending+=piece;
+        const piece=decoder.decode(chunk.value,{stream:!ended});pending+=piece;
         if(!format){
           pending=pending.trimStart();
           while(pending.startsWith(':')&&/[\r\n]/.test(pending))pending=pending.slice(pending.search(/[\r\n]/)+1).trimStart();
@@ -909,40 +954,43 @@ window.readWyrReply=async function(response,onText){
         // A relay may keep the connection open after the complete response.
         if(format==='json'){
           if(!ended&&!piece.trimEnd().endsWith('}'))continue;
-          let data;
-          try{data=JSON.parse(pending)}catch{
-            if(!ended)continue;
-            throw Error('接口返回的数据不完整或格式不正确，未自动重发');
-          }
+          let data;try{data=JSON.parse(pending)}catch{if(!ended)continue;throw Error('接口返回的数据不完整或格式不正确，未自动重发')}
           accept(data);done=true;break;
         }
-        const lines=pending.split(/\r\n|\n|\r/);pending=lines.pop();
-        for(const row of lines)line(row);
-        if(ended)line(pending);
+        // Keep a trailing CR until the next chunk so split CRLF does not create an empty event.
+        let match;
+        while((match=(ended?/\r\n|\n|\r/:/\r\n|\n|\r(?!$)/).exec(pending))){
+          const row=pending.slice(0,match.index);pending=pending.slice(match.index+match[0].length);line(row);
+          if(done||reason)break;
+        }
+        if(ended){line(pending);line('')}
         else if(!done&&!reason&&/^\s*data:/.test(pending)){
           const tail=pending.slice(pending.indexOf(':')+1).trim();
+          let event;try{event=JSON.parse(eventData?eventData+'\n'+tail:tail)}catch{}
+          // Only complete terminal events may finish without a newline. Normal deltas wait.
+          const type=event?.type||eventName;
           if(tail==='[DONE]')done=true;
-          else if(tail.endsWith('}')){
-            let event;
-            try{event=JSON.parse(tail)}catch{continue}
-            if(event?.choices?.[0]?.finish_reason||event?.error||event?.messageStop||event?.delta?.stop_reason||['message_stop','response.completed','response.incomplete'].includes(event?.type))accept(event);
+          else if(event&&(event.choices?.[0]?.finish_reason||event.error||event.messageStop||event.delta?.stop_reason||type==='messageStop'||['message_stop','response.completed','response.incomplete','error'].includes(type))){
+            accept(event,eventName);eventData='';pending='';
           }
         }
       }
-      if(!done&&!reason)throw window.wyrReplyTools.partialError('回复传输中断，未收到结束标记，已保留收到的内容',text,'STREAM_INTERRUPTED');
+      if(!done&&!reason){
+        if(!recognized&&structures.size)throw incompatible();
+        throw window.wyrReplyTools.partialError('回复传输中断，未收到结束标记，已保留收到的内容',text,'STREAM_INTERRUPTED');
+      }
     }catch(error){if(text&&!error.partialText){error.partialText=window.wyrReplyTools.partialError('',text).partialText;error.code=error.code||'STREAM_INTERRUPTED'}throw error}finally{
       if(!ended)reader.cancel().catch(()=>{});
       reader.releaseLock();
     }
   }
-  if(reason==='length'){
-    throw window.wyrReplyTools.partialError(text.trim()?'回复达到输出长度上限，可续写':'达到输出长度上限，接口没有返回可续写的正文',text,'MAX_TOKENS');
-  }
+  if(reason==='length')throw window.wyrReplyTools.partialError(text.trim()?'回复达到输出长度上限，可续写':'达到输出长度上限，接口没有返回可续写的正文',text,'MAX_TOKENS');
   if(reason==='content_filter')throw Error('接口返回 content_filter，服务商已停止本次回复，未说明具体原因。请检查这轮文字、参考文件和上下文，编辑后再发送。未自动重试。');
   if(reason==='error')throw Error('接口中断了本次生成，未自动重发');
-  if(!text.trim())throw Error(recognized?'接口已结束，但没有返回可显示的文字':'接口响应格式暂不兼容：没有找到 OpenAI、Claude 或 Bedrock 的文字内容字段');
+  if(!text.trim())throw recognized?Error('接口已结束，但没有返回可显示的文字'):incompatible();
   return text;
 };
+
 (function(){
 var W=document.getElementById('custom-1787662108853');
 if(!W)return;
