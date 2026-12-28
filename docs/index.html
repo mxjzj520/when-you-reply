@@ -696,7 +696,8 @@ html.wyr-night.wyr-music-open,html.wyr-night.wyr-music-open body{background:#1c1
 .wyr-selection[hidden]{display:none}.wyr-selection button{border-radius:99px;background:radial-gradient(ellipse at 24% 10%,#ffffff59,transparent 60%),#ffffff12;backdrop-filter:blur(9px) saturate(1.12);-webkit-backdrop-filter:blur(9px) saturate(1.12);box-shadow:inset 0 1px 1px #ffffff88,0 2px 7px #0001;padding:9px 13px;font-size:13px}
 .mark-layout{position:absolute;inset:max(18px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom));max-width:660px;margin:auto;padding:0 20px;display:flex;flex-direction:column;gap:14px;color:var(--text)}
 .mark-layout header{display:flex;align-items:center;gap:12px;min-height:44px}.mark-layout button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer}.mark-layout header button{padding:10px}.mark-layout svg{width:18px;height:18px;vertical-align:middle}.mark-layout header strong{font-size:1em;font-weight:500}.wyr-mark-shelf{overflow:auto;scrollbar-width:none}.mark-row{padding:12px 0;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent);display:flex;align-items:center;gap:4px}.mark-row button:first-child{min-width:0;flex:1;text-align:start;line-height:1.7;overflow-wrap:anywhere;white-space:pre-wrap}.mark-row small{display:block;font-size:.82em;opacity:.65;margin-top:4px}.mark-row button:not(:first-child){padding:10px}.mark-layout [aria-pressed=true]{text-decoration:underline;text-underline-offset:5px}::highlight(wyr-mark){background:rgba(195,159,87,.25);text-decoration:underline}
-</style></head><body>
+</style><style>button.wyr-continue,#wyr-design button.wyr-continue{appearance:none;background:transparent;border:0;box-shadow:none;padding:6px;width:34px;height:34px;color:inherit;display:inline-grid;place-items:center;vertical-align:middle;cursor:pointer;-webkit-tap-highlight-color:transparent}button.wyr-continue:disabled{opacity:.4}.wyr-paused{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.8}.wyr-interrupted{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body>
 <div id="custom-1787662108853" class="letter-widget">
   <div class="pages-wrap">
     <div class="page page-bg active immersive">
@@ -788,9 +789,9 @@ html.wyr-night.wyr-music-open,html.wyr-night.wyr-music-open body{background:#1c1
   <div class="plugin-panels-layer"></div>
   <input type="file" class="hidden-file bg-file-input" accept="image/*" multiple /><input type="file" class="hidden-file font-file-input" accept=".ttf,.otf,.woff2,.woff" /><input type="file" class="hidden-file font-user-file-input" accept=".ttf,.otf,.woff2,.woff" /><input type="file" class="hidden-file font-char-file-input" accept=".ttf,.otf,.woff2,.woff" /><input type="file" class="hidden-file chara-file-input" accept=".txt,.md,.text" /><input type="file" class="hidden-file user-file-input" accept=".txt,.md,.text" /><input type="file" class="hidden-file import-file-input" accept=".json" /><input type="file" class="hidden-file plugin-file-input" accept=".json" multiple /><input type="file" class="hidden-file plugin-img-input" accept="image/*" /><input type="file" class="hidden-file prompt-file-input" accept=".txt,.md,.text" /><input type="file" class="hidden-file sty-import-input" accept=".json" />
   <div class="overlay-wrap overlay-config-overlay hidden"><div class="sm-modal overlay-cfg-modal"><div class="modal-title">遮罩配置</div><div class="ov-preset-section"><div class="ov-preset-add-row"><input type="text" class="ov-preset-name" placeholder="预设名" /><div class="color-row"><input type="color" class="ov-preset-color" value="#ffffff" /><input type="text" class="color-input ov-preset-color-input" value="#ffffff" /></div><div class="size-row"><span style="font-size:10px;opacity:.5">浓度</span><input type="range" class="ov-preset-opacity" min="0" max="100" step="5" value="30" /><span class="size-val ov-preset-opacity-val">30%</span></div><div class="btn-s ov-preset-add">添加</div></div><div class="ov-preset-list"></div></div><div class="ov-assign-section"><div class="ov-assign-title">页面分配</div><div class="ov-assign-row" data-pg="cover"><span class="ov-assign-label">封面</span><select class="ov-assign-sel"></select></div><div class="ov-assign-row" data-pg="write"><span class="ov-assign-label">写信</span><select class="ov-assign-sel"></select></div><div class="ov-assign-row" data-pg="draftEdit"><span class="ov-assign-label">编辑</span><select class="ov-assign-sel"></select></div><div class="ov-assign-row" data-pg="reply"><span class="ov-assign-label">回信</span><select class="ov-assign-sel"></select></div><div class="ov-assign-row" data-pg="history"><span class="ov-assign-label">信箱</span><select class="ov-assign-sel"></select></div><div class="ov-assign-row" data-pg="drafts"><span class="ov-assign-label">收纳</span><select class="ov-assign-sel"></select></div></div><div class="modal-actions"><div class="btn-s ov-cfg-cancel">关闭</div><div class="btn-p ov-cfg-save">保存</div></div></div></div>
-  <div class="overlay-wrap char-api-overlay hidden"><div class="sm-modal"><div class="modal-title">角色专属API</div><div class="cf"><label>API地址（留空用主配置）</label><input type="text" class="char-api-url" /></div><div class="cf"><label>密钥</label><input type="text" class="char-api-key" autocomplete="off" /></div><div class="cf"><label>模型</label><input type="text" class="char-api-model" /></div><div class="cf"><label>角色管理指令</label><textarea class="char-api-prompt"></textarea><div class="upload-row" style="margin-top:5px"><div class="btn-s char-prompt-export">导出txt</div><div class="btn-s char-prompt-import">导入txt</div></div></div><div class="preset-section"><div class="preset-row"><input type="text" class="preset-input char-preset-api-name" placeholder="预设名" /><div class="btn-p char-preset-api-save">存</div></div><select class="preset-sel char-preset-api-select"><option value="">-- 角色API预设 --</option></select><div class="preset-acts"><div class="btn-del char-preset-api-del hidden">删除</div><div class="btn-exp char-preset-api-exp hidden">导出</div></div></div><div class="modal-actions"><div class="btn-s char-api-cancel">取消</div><div class="btn-p char-api-save">保存</div></div></div></div>
-  <div class="overlay-wrap asst-config-overlay hidden"><div class="sm-modal"><div class="modal-title">助手配置</div><div class="cf"><label>助手API地址</label><input type="text" class="asst-api-url" /></div><div class="cf"><label>助手密钥</label><input type="text" class="asst-api-key" autocomplete="off" /></div><div class="cf"><label>模型</label><div class="model-row"><input type="text" class="asst-api-model" placeholder="gpt-4o" /><div class="fetch-btn asst-fetch-btn">↻</div></div></div><div class="cf"><label>助手携带历史条数</label><input type="text" class="asst-ctx-count" placeholder="20" /></div><div class="cf"><label>语言风格</label><input type="text" class="asst-style" placeholder="简洁 / 可爱 / 专业…" /></div><div class="cf"><label>系统指令</label><textarea class="asst-system"></textarea><div class="upload-row" style="margin-top:5px"><div class="btn-s asst-system-export">导出txt</div><div class="btn-s asst-system-import">导入txt</div></div></div><div class="cf"><label>风格约束</label><textarea class="asst-style-constraint"></textarea><div class="upload-row" style="margin-top:5px"><div class="btn-s asst-constraint-export">导出txt</div><div class="btn-s asst-constraint-import">导入txt</div></div></div><div class="preset-section"><div class="preset-row"><input type="text" class="preset-input asst-constraint-preset-name" placeholder="风格约束预设名" /><div class="btn-p asst-constraint-preset-save">存</div></div><select class="preset-sel asst-constraint-preset-select"><option value="">-- 风格约束预设 --</option></select><div class="preset-acts"><div class="btn-del asst-constraint-preset-del hidden">删除</div><div class="btn-exp asst-constraint-preset-exp hidden">导出</div></div></div><div class="preset-section"><div class="preset-row"><input type="text" class="preset-input asst-preset-name" placeholder="预设名" /><div class="btn-p asst-preset-save">存</div></div><select class="preset-sel asst-preset-select"><option value="">-- 助手预设 --</option></select><div class="preset-acts"><div class="btn-del asst-preset-del hidden">删除</div><div class="btn-exp asst-preset-exp hidden">导出</div></div></div><div class="modal-actions"><div class="btn-s asst-config-cancel">取消</div><div class="btn-p asst-config-save">保存</div></div></div></div>
-  <div class="overlay-wrap config-overlay hidden"><div class="config-modal"><div class="tab-nav"><div class="tab-item active" data-tab="conn">连接</div><div class="tab-item" data-tab="prompt">提示词</div><div class="tab-item" data-tab="ctx">上下文</div><div class="tab-item" data-tab="theme">外观</div><div class="tab-item" data-tab="char">角色</div><div class="tab-item" data-tab="backup">备份</div></div><div class="tab-panel" data-panel="backup" id="wyr-backup"></div><div class="tab-panel active" data-panel="conn"><div class="cf"><label>API地址</label><input type="text" class="config-url" /></div><div class="cf"><label>API密钥</label><input type="text" class="config-key" autocomplete="off" spellcheck="false" /></div><div class="cf"><label>模型</label><div class="model-row"><select class="config-model-select"><option value="">请先拉取</option></select><div class="fetch-btn fetch-models-btn">↻</div></div><input type="text" class="config-model-manual" placeholder="或手动输入" /></div><div class="preset-section"><div class="preset-row"><input type="text" class="preset-input conn-preset-name" placeholder="API预设名" /><div class="btn-p conn-preset-save">存</div></div><select class="preset-sel conn-preset-select"><option value="">-- API预设 --</option></select><div class="preset-acts"><div class="btn-del conn-preset-del hidden">删除</div><div class="btn-exp conn-preset-exp hidden">导出</div></div><div class="import-row"><div class="btn-s conn-import-trigger">导入预设</div></div></div><div class="cf" style="margin-top:14px"><label>全局提示词</label><textarea class="config-system"></textarea><div class="upload-row" style="margin-top:5px"><div class="btn-s sys-prompt-export">导出txt</div><div class="btn-s sys-prompt-import">导入txt</div></div></div><div class="preset-section"><div class="preset-row"><input type="text" class="preset-input sys-preset-name" placeholder="提示词预设名" /><div class="btn-p sys-preset-save">存</div></div><select class="preset-sel sys-preset-select"><option value="">-- 提示词预设 --</option></select><div class="preset-acts"><div class="btn-del sys-preset-del hidden">删除</div><div class="btn-exp sys-preset-exp hidden">导出</div></div></div></div><div class="tab-panel" data-panel="prompt"><div class="prompt-home"><div class="cf reply-format-field">
+  <div class="overlay-wrap char-api-overlay hidden"><div class="sm-modal"><div class="modal-title">角色专属API</div><div class="cf"><label>API地址（留空用主配置）</label><input type="text" class="char-api-url" /></div><div class="cf"><label>密钥</label><input type="text" class="char-api-key" autocomplete="off" /></div><div class="cf"><label>模型</label><input type="text" class="char-api-model" /></div><div class="cf"><label>Max tokens</label><input inputmode="numeric" type="text" class="char-api-tokens" placeholder="留空使用渠道默认值" /></div><div class="cf"><label>角色管理指令</label><textarea class="char-api-prompt"></textarea><div class="upload-row" style="margin-top:5px"><div class="btn-s char-prompt-export">导出txt</div><div class="btn-s char-prompt-import">导入txt</div></div></div><div class="preset-section"><div class="preset-row"><input type="text" class="preset-input char-preset-api-name" placeholder="预设名" /><div class="btn-p char-preset-api-save">存</div></div><select class="preset-sel char-preset-api-select"><option value="">-- 角色API预设 --</option></select><div class="preset-acts"><div class="btn-del char-preset-api-del hidden">删除</div><div class="btn-exp char-preset-api-exp hidden">导出</div></div></div><div class="modal-actions"><div class="btn-s char-api-cancel">取消</div><div class="btn-p char-api-save">保存</div></div></div></div>
+  <div class="overlay-wrap asst-config-overlay hidden"><div class="sm-modal"><div class="modal-title">助手配置</div><div class="cf"><label>助手API地址</label><input type="text" class="asst-api-url" /></div><div class="cf"><label>助手密钥</label><input type="text" class="asst-api-key" autocomplete="off" /></div><div class="cf"><label>模型</label><div class="model-row"><input type="text" class="asst-api-model" placeholder="gpt-4o" /><div class="fetch-btn asst-fetch-btn">↻</div></div></div><div class="cf"><label>Max tokens</label><input inputmode="numeric" type="text" class="asst-api-tokens" placeholder="留空使用渠道默认值" /></div><div class="cf"><label>助手携带历史条数</label><input type="text" class="asst-ctx-count" placeholder="20" /></div><div class="cf"><label>语言风格</label><input type="text" class="asst-style" placeholder="简洁 / 可爱 / 专业…" /></div><div class="cf"><label>系统指令</label><textarea class="asst-system"></textarea><div class="upload-row" style="margin-top:5px"><div class="btn-s asst-system-export">导出txt</div><div class="btn-s asst-system-import">导入txt</div></div></div><div class="cf"><label>风格约束</label><textarea class="asst-style-constraint"></textarea><div class="upload-row" style="margin-top:5px"><div class="btn-s asst-constraint-export">导出txt</div><div class="btn-s asst-constraint-import">导入txt</div></div></div><div class="preset-section"><div class="preset-row"><input type="text" class="preset-input asst-constraint-preset-name" placeholder="风格约束预设名" /><div class="btn-p asst-constraint-preset-save">存</div></div><select class="preset-sel asst-constraint-preset-select"><option value="">-- 风格约束预设 --</option></select><div class="preset-acts"><div class="btn-del asst-constraint-preset-del hidden">删除</div><div class="btn-exp asst-constraint-preset-exp hidden">导出</div></div></div><div class="preset-section"><div class="preset-row"><input type="text" class="preset-input asst-preset-name" placeholder="预设名" /><div class="btn-p asst-preset-save">存</div></div><select class="preset-sel asst-preset-select"><option value="">-- 助手预设 --</option></select><div class="preset-acts"><div class="btn-del asst-preset-del hidden">删除</div><div class="btn-exp asst-preset-exp hidden">导出</div></div></div><div class="modal-actions"><div class="btn-s asst-config-cancel">取消</div><div class="btn-p asst-config-save">保存</div></div></div></div>
+  <div class="overlay-wrap config-overlay hidden"><div class="config-modal"><div class="tab-nav"><div class="tab-item active" data-tab="conn">连接</div><div class="tab-item" data-tab="prompt">提示词</div><div class="tab-item" data-tab="ctx">上下文</div><div class="tab-item" data-tab="theme">外观</div><div class="tab-item" data-tab="char">角色</div><div class="tab-item" data-tab="backup">备份</div></div><div class="tab-panel" data-panel="backup" id="wyr-backup"></div><div class="tab-panel active" data-panel="conn"><div class="cf"><label>API地址</label><input type="text" class="config-url" /></div><div class="cf"><label>API密钥</label><input type="text" class="config-key" autocomplete="off" spellcheck="false" /></div><div class="cf"><label>模型</label><div class="model-row"><select class="config-model-select"><option value="">请先拉取</option></select><div class="fetch-btn fetch-models-btn">↻</div></div><input type="text" class="config-model-manual" placeholder="或手动输入" /></div><div class="cf"><label>Max tokens</label><input inputmode="numeric" type="text" class="config-tokens" placeholder="留空使用渠道默认值" /></div><div class="preset-section"><div class="preset-row"><input type="text" class="preset-input conn-preset-name" placeholder="API预设名" /><div class="btn-p conn-preset-save">存</div></div><select class="preset-sel conn-preset-select"><option value="">-- API预设 --</option></select><div class="preset-acts"><div class="btn-del conn-preset-del hidden">删除</div><div class="btn-exp conn-preset-exp hidden">导出</div></div><div class="import-row"><div class="btn-s conn-import-trigger">导入预设</div></div></div><div class="cf" style="margin-top:14px"><label>全局提示词</label><textarea class="config-system"></textarea><div class="upload-row" style="margin-top:5px"><div class="btn-s sys-prompt-export">导出txt</div><div class="btn-s sys-prompt-import">导入txt</div></div></div><div class="preset-section"><div class="preset-row"><input type="text" class="preset-input sys-preset-name" placeholder="提示词预设名" /><div class="btn-p sys-preset-save">存</div></div><select class="preset-sel sys-preset-select"><option value="">-- 提示词预设 --</option></select><div class="preset-acts"><div class="btn-del sys-preset-del hidden">删除</div><div class="btn-exp sys-preset-exp hidden">导出</div></div></div></div><div class="tab-panel" data-panel="prompt"><div class="prompt-home"><div class="cf reply-format-field">
   <label for="reply-format">回信格式提示词</label>
   <textarea id="reply-format" class="config-reply-format"></textarea>
   <div class="upload-row"><button type="button" class="btn-s reply-format-reset">恢复默认</button></div>
@@ -807,10 +808,47 @@ html.wyr-night.wyr-music-open,html.wyr-night.wyr-music-open body{background:#1c1
 <script>
 /* === PART 1 START === */
 // Wait for the provider's completion marker, not a wall-clock deadline.
-window.readWyrReply=async function(response,onText,{keepLetter=false}={}){
+window.wyrReplyTools=(()=>{
+  const instruction='继续完成上一条未完成的回复。最后一条助手消息是已经收到的正文与代码，请紧接它的最后一个字符输出剩余部分。不要重写已有内容，不要添加续写说明，不要重开尚未结束的代码围栏或 JSON，不要省略必要的闭合符号。只输出最终正文或代码。';
+  function maxValue(c){return c.maxTokens==null?'65536':String(c.maxTokens)}
+  function tokens(c){const v=maxValue(c).trim();if(!v)return {};if(!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v))||Number(v)<=0)throw Error('Max tokens 请填写正整数，或留空使用渠道默认值');return {max_tokens:Number(v)}}
+  function endpoint(value,path='chat/completions',strict=false){const u=new URL(value);if((u.protocol!=='https:'&&(strict||u.protocol!=='http:'))||u.username||u.password||(strict&&u.search)||u.hash)throw Error('请输入不含账号和查询参数的 HTTPS 接口地址');let base=u.pathname.replace(/\/+$/,'').replace(/\/(?:chat\/completions|models)$/,'');if(!base)base='/v1';u.pathname=base+'/'+path;return u.href}
+  function append(base,next){
+    if(!base)return next;if(!next)return base;
+    if(next.startsWith(base)&&base.length>=12)return next;
+    // Short matches can be meaningful punctuation, indentation or closing braces.
+    for(let n=Math.min(base.length,next.length,8192);n>=12;n--){
+      if(base.endsWith(next.slice(0,n))&&next.slice(0,n).trim().length>=12)return base+next.slice(n);
+    }
+    return base+next;
+  }
+  function messages(list){const out=[];for(const m of list){if(!m||!['system','user','assistant'].includes(m.role)||!m.content)continue;const last=out.at(-1);if(last?.role===m.role){last.content=typeof last.content==='string'&&typeof m.content==='string'?last.content+'\n\n'+m.content:[...(Array.isArray(last.content)?last.content:[{type:'text',text:last.content}]),...(Array.isArray(m.content)?m.content:[{type:'text',text:m.content}])]}else out.push({role:m.role,content:typeof m.content==='string'?m.content:structuredClone(m.content)})}return out}
+  function continuing(base,partial){const visible=window.wyrAssistantBody?window.wyrAssistantBody(partial):partial;return messages([...base,{role:'assistant',content:visible},{role:'user',content:instruction}])}
+  function visible(text,continuation=false){
+    if(!text)return '';
+    return continuation&&!/^\s*<(think|thinking|reasoning|analysis)\b/i.test(text)?text:window.wyrAssistantBody(text);
+  }
+  function partialError(message,text,code){const e=Error(message);e.code=code;e.partialText=visible(text,true);return e}
+  async function receive(response,previous='',onText){
+    const merge=chunk=>append(previous,visible(chunk,!!previous));
+    try{
+      const part=await window.readWyrReply(response,onText);
+      if(!visible(part,!!previous).trim())throw Error('接口没有返回可显示的正文');
+      return merge(part);
+    }catch(error){
+      if(['MAX_TOKENS','STREAM_INTERRUPTED'].includes(error.code)&&error.partialText?.trim())error.partialText=merge(error.partialText);
+      else error.partialText='';
+      throw error;
+    }
+  }
+  function control(action,label='续写'){const b=document.createElement('button');b.type='button';b.className='wyr-continue';b.title=label;b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h8M5 11h5M5 16h6m3-5 5 5-5 5m5-5h-7"/></svg>';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await action(b)}catch(e){b.title=e.message}finally{b.disabled=false}};return b}
+  return {tokens,maxValue,endpoint,append,messages,continuing,partialError,control,receive};
+})();
+window.readWyrReply=async function(response,onText){
   if(!response.ok){
     if([408,504,524].includes(response.status))throw Error('上游接口等待超时（'+response.status+'），未自动重发');
-    throw Error('接口返回 '+response.status);
+    let hint='';try{const data=await response.json();hint=String(data?.error?.message||data?.message||'').slice(0,800).replace(/Bearer\s+\S+|sk-[\w-]+/gi,'[已隐藏]')}catch{}
+    throw Error('接口返回 '+response.status+(hint?'：'+hint:''));
   }
   let text='',reason='',done=false,recognized=false;
   function add(value){
@@ -823,10 +861,13 @@ window.readWyrReply=async function(response,onText,{keepLetter=false}={}){
     reason=['max_tokens','max_output_tokens','length'].includes(normalized)?'length':normalized==='content_filter'?'content_filter':normalized==='error'?'error':'stop';
   }
   function accept(data){
-    if(data?.error)throw Error('接口报告生成失败，未自动重发');
+    if(data?.error)throw window.wyrReplyTools.partialError('接口报告生成失败，未自动重发',text,'PROVIDER_ERROR');
     const choice=data?.choices?.[0];
-    if(choice){recognized=true;add(choice.delta?.content??choice.message?.content??choice.message?.refusal);stop(choice.finish_reason);return}
+    if(choice){recognized=true;add(choice.delta?.content??choice.message?.content??choice.message?.refusal??choice.text);stop(choice.finish_reason);return}
     const type=data?.type;
+    if(type==='response.output_text.delta'){recognized=true;add(data.delta);return}
+    if(type==='response.completed'){if(!text&&data.response)accept(data.response);recognized=true;done=true;return}
+    if(type==='response.incomplete'){if(!text&&data.response)accept(data.response);recognized=true;stop(data.response?.incomplete_details?.reason==='max_output_tokens'?'length':'error');return}
     if(type==='content_block_start'){recognized=true;add(data.content_block?.text);return}
     if(type==='content_block_delta'){recognized=true;add(data.delta?.text??data.delta?.content);return}
     if(type==='message_delta'){recognized=true;stop(data.delta?.stop_reason);return}
@@ -836,9 +877,9 @@ window.readWyrReply=async function(response,onText,{keepLetter=false}={}){
     if(data?.contentBlockDelta){recognized=true;add(data.contentBlockDelta.delta?.text);return}
     if(data?.contentBlockStart){recognized=true;add(data.contentBlockStart.start?.text);return}
     if(data?.messageStop){recognized=true;stop(data.messageStop.stopReason);return}
-    if(typeof data?.output_text==='string'){recognized=true;add(data.output_text);return}
+    if(typeof data?.output_text==='string'){recognized=true;add(data.output_text);if(data.status==='incomplete')stop(data.incomplete_details?.reason==='max_output_tokens'?'length':'error');return}
     if(Array.isArray(data?.output)){
-      const blocks=data.output.flatMap(item=>item?.content||[]);if(blocks.length){recognized=true;add(blocks);stop(data.status==='incomplete'?'max_output_tokens':'stop')}
+      const blocks=data.output.flatMap(item=>item?.content||[]);if(blocks.length){recognized=true;add(blocks);stop(data.status==='incomplete'?(data.incomplete_details?.reason==='max_output_tokens'?'length':'error'):'stop')}
     }
   }
   function line(raw){
@@ -884,20 +925,18 @@ window.readWyrReply=async function(response,onText,{keepLetter=false}={}){
           else if(tail.endsWith('}')){
             let event;
             try{event=JSON.parse(tail)}catch{continue}
-            if(event?.choices?.[0]?.finish_reason||event?.error)accept(event);
+            if(event?.choices?.[0]?.finish_reason||event?.error||event?.messageStop||event?.delta?.stop_reason||['message_stop','response.completed','response.incomplete'].includes(event?.type))accept(event);
           }
         }
       }
-      if(!done&&!reason)throw Error('回复传输中断，未收到结束标记，未自动重发');
-    }finally{
+      if(!done&&!reason)throw window.wyrReplyTools.partialError('回复传输中断，未收到结束标记，已保留收到的内容',text,'STREAM_INTERRUPTED');
+    }catch(error){if(text&&!error.partialText){error.partialText=window.wyrReplyTools.partialError('',text).partialText;error.code=error.code||'STREAM_INTERRUPTED'}throw error}finally{
       if(!ended)reader.cancel().catch(()=>{});
       reader.releaseLock();
     }
   }
   if(reason==='length'){
-    const start=text.search(/^\s*<<<FILE\b/m);
-    if(keepLetter&&start>0&&text.slice(0,start).trim()&&text.lastIndexOf('<<<FILE')>text.lastIndexOf('<<<END_FILE>>>'))return text;
-    throw Error('模型达到输出长度上限，回复不完整，未自动重发');
+    throw window.wyrReplyTools.partialError(text.trim()?'回复达到输出长度上限，可续写':'达到输出长度上限，接口没有返回可续写的正文',text,'MAX_TOKENS');
   }
   if(reason==='content_filter')throw Error('接口返回 content_filter，服务商已停止本次回复，未说明具体原因。请检查这轮文字、参考文件和上下文，编辑后再发送。未自动重试。');
   if(reason==='error')throw Error('接口中断了本次生成，未自动重发');
@@ -922,6 +961,8 @@ function dlTxt(t,f){var a=document.createElement('a');a.href=URL.createObjectURL
 function dlJ(d,f){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download=f;a.click()}
 function toast(text,ms){var t=document.createElement('div');t.className='toast-msg';t.textContent=text;W.appendChild(t);setTimeout(function(){if(t.parentNode)t.remove()},ms||2000)}
 function fmtTs(ts){var d=new Date(ts);return(d.getMonth()+1)+'/'+(d.getDate()<10?'0':'')+d.getDate()+' '+(d.getHours()<10?'0':'')+d.getHours()+':'+(d.getMinutes()<10?'0':'')+d.getMinutes()}
+const replyTools=window.wyrReplyTools;
+function validTokens(selector){try{replyTools.tokens({maxTokens:gv(selector)});return true}catch(e){toast(e.message);$(selector)?.focus();return false}}
 function gv(s){var el=$(s);return el?el.value.trim():''}
 
 function showInputModal(title,defVal,cb){
@@ -1046,7 +1087,7 @@ function saveP(k,l){SV(k,l)}
 var pages={bg:$('.page-bg'),write:$('.page-write'),reply:$('.page-reply'),history:$('.page-history'),inbox:$('.page-inbox'),gallery:$('.page-gallery'),material:$('.page-material'),assistant:$('.page-assistant'),archives:$('.page-archives'),plugins:$('.page-plugins'),draftEdit:$('.page-draft-edit'),styleAi:$('.page-style-ai')};
 var curPage='bg';
 let backgroundsReady=false,waitingPage=null;
-function show(k){if(!backgroundsReady&&pages[k]?.querySelector('.bg-display')){waitingPage=k;return}waitingPage=null;if(curPage==='markReader' && k!==curPage)releaseReaderPapers();if(readingLetter && k!==readingLetter.page)restoreSnapshot();Object.values(pages).forEach(function(p){if(p)p.classList.remove('active')});if(pages[k])pages[k].classList.add('active');curPage=k;if(k==='write')renderWritePage();if(k==='draftEdit')loadDraftEdit();if(PluginAPI.onPageChange)try{PluginAPI.onPageChange(k)}catch(e){}}
+function show(k){if(!backgroundsReady&&pages[k]?.querySelector('.bg-display')){waitingPage=k;return}waitingPage=null;if(curPage==='markReader' && k!==curPage)releaseReaderPapers();if(readingLetter && k!==readingLetter.page)restoreSnapshot();Object.values(pages).forEach(function(p){if(p)p.classList.remove('active')});if(pages[k])pages[k].classList.add('active');curPage=k;if(k==='reply'&&!readingLetter)restorePendingReply().catch(()=>{});if(k==='write')renderWritePage();if(k==='draftEdit')loadDraftEdit();if(PluginAPI.onPageChange)try{PluginAPI.onPageChange(k)}catch(e){}}
 const assistantKinds=['style','ui','widget','app','status','greeting'];
 function assistantHistory(entries,kind){
   const cfg=getCtx();
@@ -1151,6 +1192,7 @@ function loadCharCache(roleId = getCurCharId()) {
     _cache.hist = history || [];
     _cache.inbox = inbox || [];
     roleCacheId = roleId;
+    if(curPage==='reply')restorePendingReply().catch(()=>{});
   });
   roleLoads = load;
   return load;
@@ -1630,6 +1672,34 @@ async function bCtx(turn, retry) {
 }
 
 const sending=new Set();
+function showPartialLetter(role,data,notice){
+  if(role!==getCurCharId()||readingLetter)return;
+  lastP=data.text;lastReplyTurn=data.turn;viewedReply=null;
+  lR.classList.remove('loading');lR.replaceChildren();
+  const text=document.createElement('div'),actions=document.createElement('div');
+  text.className='wyr-interrupted';text.textContent=data.partial.split(/^[ \t]*<<<FILE\b/m)[0];
+  actions.className='wyr-paused';actions.append(notice||'回信未完成',replyTools.control(()=>resumeLetter(role,data)));
+  lR.append(text,actions);
+}
+async function restorePendingReply(){
+  const role=getCurCharId(),view=replyViewToken;
+  if(sending.has(role)||readingLetter||lR.querySelector('.wyr-paused'))return;
+  const data=await rawGet(DT,'wyr.pending-letter:'+role);
+  if(data?.partial&&data.base&&view===replyViewToken&&!sending.has(role)&&curPage==='reply')showPartialLetter(role,data);
+}
+async function resumeLetter(role,data){
+  if(sending.has(role)||role!==getCurCharId()||role!==roleCacheId)return;
+  const c=L(K.cfg,{});if(!c.url||!c.key)return toast('请先配置 API');
+  sending.add(role);sendState();
+  try{
+    const stored=await rawGet(DT,'wyr.pending-letter:'+role);
+    if(role!==getCurCharId()||stored?.turn?.id!==data.turn.id||stored.partial!==data.partial)return;
+    lR.classList.add('loading');lR.replaceChildren();
+    if(await doReq(c,data.text,data.turn,true,null,data)===false)return;
+    if(data.turn.files?.length)await letterFiles.sent(role,data.turn.files,!readingLetter);
+  }catch(e){if(role===getCurCharId())showPartialLetter(role,data,e.message)}
+  finally{sending.delete(role);sendState()}
+}
 function sendState(){const busy=sending.has(getCurCharId());for(const selector of ['.send-new-btn','.regen-btn']){const el=$(selector);if(el){el.setAttribute('aria-busy',String(busy));el.setAttribute('aria-disabled',String(busy));el.title=selector==='.regen-btn'?'重新生成':'寄信'}}}
 async function submitLetter(regenerate){
   const role=getCurCharId();if(roleCacheId!==role||sending.has(role))return;
@@ -1655,7 +1725,7 @@ async function submitLetter(regenerate){
     }
     if(role!==getCurCharId())return;
     if(!regenerate&&!resume)try{PluginAPI.onLetterSend?.(p)}catch{}
-    await doReq(c,p,turn,regenerate||resume,prepared);
+    if(await doReq(c,p,turn,regenerate||resume,prepared)===false)return;
     if(files.length&&(!regenerate||resume))await letterFiles.sent(role,files,!readingLetter);
 
   }catch(err){if(role===getCurCharId()){lR.classList.remove('loading');lR.textContent='未能完成回信，可重试：'+err.message}}
@@ -1677,11 +1747,12 @@ presetButton.onclick=()=>{if(!presetList.hidden)return closeBookPresets();preset
 function bookRow(x={}){const el=document.createElement('details');el.className='book-row';el.innerHTML='<summary><span class="book-title"></span><small></small></summary><div class="book-body"><input class="book-name" type="text" aria-label="区块名称" placeholder="区块名称"><div class="book-level-line"><span>优先级</span><div class="book-levels" role="group" aria-label="优先级"></div></div><textarea class="book-text" aria-label="区块内容" placeholder="区块内容"></textarea><div class="book-actions"><button type="button" class="book-import">导入文档</button><button type="button" class="book-remove">移除</button></div></div>';const q=s=>el.querySelector(s);q('.book-name').value=x.name||'';q('.book-text').value=x.text||'';const title=()=>q('.book-title').textContent=q('.book-name').value||'未命名区块';title();q('.book-name').oninput=title;function choose(v){el.dataset.priority=v;q('small').textContent=levelText[v];el.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.level===v)))}for(const v of levels){const b=document.createElement('button');b.type='button';b.dataset.level=v;b.textContent=levelText[v];b.onclick=()=>choose(v);q('.book-levels').append(b)}choose(level(x.priority));q('.book-remove').onclick=()=>el.remove();q('.book-import').onclick=()=>importPrompt(t=>q('.book-text').value=t);$('.world-rows').append(el);return el}
 on('.world-add','click',()=>{const el=bookRow();el.open=true;el.querySelector('input').focus()});
 function readBookForm(){return Array.from($$('.book-row'),el=>({name:el.querySelector('.book-name').value.trim(),priority:el.dataset.priority,text:el.querySelector('.book-text').value}))}
-async function doReq(c,p,turn,retry,prepared){
+async function doReq(c,p,turn,retry,prepared,paused=null){
   const roleId=getCurCharId(),view=++replyViewToken;
   viewedReply=null;selectBar.hidden=true;lastReplyTurn = turn;
   const belongsToView = ()=>roleId === getCurCharId() && view === replyViewToken;
-  const replySnapshot = takeSnapshot('reply');
+  const replySnapshot = paused?.snapshot||takeSnapshot('reply');
+  if(paused)return sendReq(null,paused.base);
   const format = (typeof c.replyFormat === 'string' ? c.replyFormat : DEFAULT_REPLY_FORMAT).trim();
   const sys = [{role:'system',content:[c.system || DEFAULT_REPLY_SYSTEM,format,'只输出最终回信和需要的附件，直接从信件开始，不加前言、写作说明或草稿。'].filter(Boolean).join('\n\n')}];
   const book=bookPrompt();if(book)sys.push({role:'system',content:book});var ch=localStorage.getItem(K.chara);if(ch)sys.push({role:'system',content:'[\u89d2\u8272\u8bbe\u5b9a]\n'+ch});
@@ -1691,15 +1762,14 @@ async function doReq(c,p,turn,retry,prepared){
   if (rolePrompt) sys.push({role:'system', content:'[角色提示词]\n'+rolePrompt});
   var cleanText=stripForAI(p);var imgUrls=extractImgUrls(p);var ctx=await bCtx(turn,retry);
   cleanText+=prepared.text;
-  async function sendReq(userContent) {
-    ctx.push({role:'user',content:userContent});
-    let endpoint = c.url.replace(/\/+$/,'');
-    if (!endpoint.includes('/v1/')) endpoint += '/v1/chat/completions';
+  async function sendReq(userContent,saved){
+    const base=saved||replyTools.messages([...sys,...ctx,{role:'user',content:userContent}]);
+    const messages=paused?replyTools.continuing(base,paused.partial):base;
     try {
-      const response = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages:sys.concat(ctx),temperature:0.7,max_tokens:65536,stream:true})});
+      const endpoint=replyTools.endpoint(c.url);
+      const response = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages,temperature:0.7,...replyTools.tokens(c),stream:true})});
       if(response.status===413)throw Error('请求太大，请缩短正文或拆分附件');
-      if(response.status===400&&turn.files)throw Error('接口拒绝了信件，请检查上下文长度及图片支持（400）');
-      const parsed=await letterFiles.parse(stripThinking(await window.readWyrReply(response,null,{keepLetter:c.fileMode!=='off'})),c);
+      const parsed=await letterFiles.parse(stripThinking(await replyTools.receive(response,paused?.partial)),c);
       const result = pT(parsed.body);
       const snapshot = await replySnapshot;
       if(!result.body.trim())throw Error('收到空回信');
@@ -1713,9 +1783,11 @@ async function doReq(c,p,turn,retry,prepared){
         displayReplyFiles(received);
       }
     } catch (error) {
-      if (belongsToView()) {
-        lR.classList.remove('loading');
-        lR.textContent = '失败：'+error.message;
+      if(error.partialText||paused){
+        const data=error.partialText?{text:p,turn,snapshot:await replySnapshot,base,partial:error.partialText}:paused;
+        if(error.partialText)await rawPut(DT,'wyr.pending-letter:'+roleId,data);
+        if(belongsToView())showPartialLetter(roleId,data,error.message);
+        return false;
       }
       throw error;
     }
@@ -1723,7 +1795,9 @@ async function doReq(c,p,turn,retry,prepared){
   if(imgUrls.length>0||prepared.pictures.length){return Promise.all(imgUrls.slice(0,4).map(function(u){return imgUrlToBase64(u).catch(function(){return null})})).then(function(b64s){var parts=[{type:'text',text:cleanText}];b64s.forEach(function(b){if(b)parts.push({type:'image_url',image_url:{url:b}})});return sendReq(parts.concat(prepared.pictures))})}else{return sendReq(cleanText)}
 }
 function displayReplyFiles(item){
-  letterFiles.display(lR,item?.files,item?.fileFailed?button=>retryLetterFiles(item,button):null);
+  letterFiles.display(lR,item?.files,item?.fileFailed&&!item.filePause?button=>retryLetterFiles(item,button):null);
+  lR.querySelector('.wyr-paused')?.remove();
+  if(item?.filePause){const bar=document.createElement('div');bar.className='wyr-paused';bar.append('附件未完成',replyTools.control(()=>retryLetterFiles(item,bar),'续写附件'));lR.append(bar)}
 }
 async function retryLetterFiles(item,button){
   const id=getCurCharId(),c=L(K.cfg,{});
@@ -1740,15 +1814,19 @@ async function retryLetterFiles(item,button){
       {role:'assistant',content:item.a+letterFiles.memory(item.files)},
       {role:'user',content:'只补寄上封回信中未成功生成的附件，用约定的附件标记。不要重写正文，不重复已有附件。'}];
     if(!prepared.pictures.length)messages[1].content=messages[1].content[0].text;
-    let url=c.url.replace(/\/+$/,'');if(!url.includes('/v1/'))url+='/v1/chat/completions';
-    const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages,temperature:0.7,max_tokens:65536,stream:true})});
-    const result=await letterFiles.parse(stripThinking(await window.readWyrReply(response)),c);
-    if(!result.files.length)throw Error('未收到完整附件');
+    let result,partial;
+    const base=item.filePause?.base||messages;
+    try{
+      const input=item.filePause?replyTools.continuing(base,item.filePause.text):base;
+      const response=await fetch(replyTools.endpoint(c.url),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages:input,temperature:0.7,...replyTools.tokens(c),stream:true})});
+      result=await letterFiles.parse(stripThinking(await replyTools.receive(response,item.filePause?.text)),c);
+      if(!result.files.length)throw Error('未收到完整附件');
+    }catch(e){if(!e.partialText)throw e;partial={base,text:e.partialText}}
     const key=['body',meta.bucket,meta.rid];let updated;
     await ledgerTx(await openDB(),'readwrite',st=>{
       const req=st.get(key);req.onsuccess=()=>{
         const old=req.result;if(!old?.fileFailed)return;
-        updated={...old,files:[...(old.files||[]),...result.files],fileFailed:result.failed};st.put(updated,key);
+        updated=partial?{...old,filePause:partial}:{...old,files:[...(old.files||[]),...result.files],fileFailed:result.failed,filePause:null};st.put(updated,key);
       };
     });
     if(!updated)return;
@@ -1844,17 +1922,19 @@ on('.sty-ref-picker-overlay','click',function(e){if(e.target===$('.sty-ref-picke
 on('.sty-ai-ref-close','click',function(){_styAiRef=null;var bar=$('.sty-ai-ref-bar');if(bar)bar.classList.add('hidden')});
 on('.sty-ai-clear-btn','click',function(e){e.preventDefault();e.stopPropagation();showConfirmModal('\u6e05\u7a7a\u5bf9\u8bdd\uff1f',function(ok){if(!ok)return;saveStyAiMsgs([]);_styAiRef=null;var bar=$('.sty-ai-ref-bar');if(bar)bar.classList.add('hidden');renderStyAi()})});
 
-function renderStyAi(){var msgs=getStyAiMsgs(),el=$('.sty-ai-messages');if(!el)return;el.innerHTML='';msgs.forEach(function(m){var d=document.createElement('div');d.className='sty-ai-msg '+(m.role==='user'?'user':'bot');d.textContent=m.role==='assistant'?assistantBody(m.content):m.content;if(m.role==='assistant'){var css=extractCssBlocks(assistantBody(m.content));if(css.hl||css.st||css.ti||css.tm||css.ln){var prev=document.createElement('div');prev.className='sty-msg-preview';prev.innerHTML=buildStyPreviewHtml(css.ti,css.hl,css.st,css.tm,css.ln);d.appendChild(prev);var acts=document.createElement('div');acts.className='sty-msg-actions';(function(c){var sb=document.createElement('div');sb.className='sty-msg-btn sty-msg-btn-primary';sb.textContent='\u5b58\u5165\u6837\u5f0f\u5e93';sb.onclick=function(){showInputModal('\u6837\u5f0f\u540d\u79f0','',function(n){if(!n)return;var stys=getStyles();stys.push({name:n,hl:c.hl,st:c.st,ti:c.ti,tm:c.tm,ln:c.ln,group:''});saveStyles(stys);renderWritePage();toast('\u5df2\u5b58\u5165')})};acts.appendChild(sb);var eb=document.createElement('div');eb.className='sty-msg-btn sty-msg-btn-ghost';eb.textContent='\u5bfc\u51fa';eb.onclick=function(){dlJ({type:'letter_style',name:'\u6837\u5f0f',hl:c.hl,st:c.st,ti:c.ti,tm:c.tm,ln:c.ln},'\u6837\u5f0f.json')};acts.appendChild(eb)})(css);d.appendChild(acts)}}el.appendChild(d)});el.scrollTop=el.scrollHeight;var ty=$('.sty-ai-typing');if(ty)ty.classList.add('hidden')}
+function renderStyAi(){var msgs=getStyAiMsgs(),el=$('.sty-ai-messages');if(!el)return;el.innerHTML='';msgs.forEach(function(m){var d=document.createElement('div');d.className='sty-ai-msg '+(m.role==='user'?'user':'bot');d.textContent=m.role==='assistant'?assistantBody(m.content):m.content;if(m.unfinished){d.append(replyTools.control(()=>sendStyAi(m)))}else if(m.role==='assistant'){var css=extractCssBlocks(assistantBody(m.content));if(css.hl||css.st||css.ti||css.tm||css.ln){var prev=document.createElement('div');prev.className='sty-msg-preview';prev.innerHTML=buildStyPreviewHtml(css.ti,css.hl,css.st,css.tm,css.ln);d.appendChild(prev);var acts=document.createElement('div');acts.className='sty-msg-actions';(function(c){var sb=document.createElement('div');sb.className='sty-msg-btn sty-msg-btn-primary';sb.textContent='\u5b58\u5165\u6837\u5f0f\u5e93';sb.onclick=function(){showInputModal('\u6837\u5f0f\u540d\u79f0','',function(n){if(!n)return;var stys=getStyles();stys.push({name:n,hl:c.hl,st:c.st,ti:c.ti,tm:c.tm,ln:c.ln,group:''});saveStyles(stys);renderWritePage();toast('\u5df2\u5b58\u5165')})};acts.appendChild(sb);var eb=document.createElement('div');eb.className='sty-msg-btn sty-msg-btn-ghost';eb.textContent='\u5bfc\u51fa';eb.onclick=function(){dlJ({type:'letter_style',name:'\u6837\u5f0f',hl:c.hl,st:c.st,ti:c.ti,tm:c.tm,ln:c.ln},'\u6837\u5f0f.json')};acts.appendChild(eb)})(css);d.appendChild(acts)}}el.appendChild(d)});el.scrollTop=el.scrollHeight;var ty=$('.sty-ai-typing');if(ty)ty.classList.add('hidden')}
 
-function sendStyAi(){var input=$('.sty-ai-input'),text=input?input.value.trim():'';if(!text)return;var msgs=getStyAiMsgs();
-  msgs.push({role:'user',content:text});saveStyAiMsgs(msgs);if(input)input.value='';renderStyAi();
+let styling=false;
+function sendStyAi(paused){if(styling)return;var input=$('.sty-ai-input'),text=input?input.value.trim():'';if(!text&&!paused)return;var msgs=getStyAiMsgs();
+  if(!paused){msgs.push({role:'user',content:text});saveStyAiMsgs(msgs);if(input)input.value='';renderStyAi()}
   var sysContent=STY_AI_SYS;
-  if(_styAiRef){sysContent+='\n\n\u3010\u5f15\u7528\u6837\u5f0f: '+_styAiRef.name+'\u3011\nHIGHLIGHT: '+(_styAiRef.data.hl||'')+'\nSTRIKETHROUGH: '+(_styAiRef.data.st||'')+'\nTITLE: '+(_styAiRef.data.ti||'')+'\nTIME: '+(_styAiRef.data.tm||'')+'\nHEADERLINE: '+(_styAiRef.data.ln||'');_styAiRef=null;var bar=$('.sty-ai-ref-bar');if(bar)bar.classList.add('hidden')}
+  if(!paused&&_styAiRef){sysContent+='\n\n\u3010\u5f15\u7528\u6837\u5f0f: '+_styAiRef.name+'\u3011\nHIGHLIGHT: '+(_styAiRef.data.hl||'')+'\nSTRIKETHROUGH: '+(_styAiRef.data.st||'')+'\nTITLE: '+(_styAiRef.data.ti||'')+'\nTIME: '+(_styAiRef.data.tm||'')+'\nHEADERLINE: '+(_styAiRef.data.ln||'');_styAiRef=null;var bar=$('.sty-ai-ref-bar');if(bar)bar.classList.add('hidden')}
   var ac=L(K.asstCfg,{});var url=(ac.url||L(K.cfg,{}).url||'').replace(/\/+$/,'');var key=ac.key||L(K.cfg,{}).key||'';var model=ac.model||L(K.cfg,{}).model||'gpt-4o';
   if(!url||!key)return toast('\u8bf7\u5148\u914d\u7f6eAPI');
   var ty=$('.sty-ai-typing');if(ty)ty.classList.remove('hidden');
-  var apiMsgs=[{role:'system',content:[sysContent,bookPrompt()].filter(Boolean).join('\n\n')}].concat(assistantTurns(msgs.slice(0,-1),'style'),msgs.slice(-1));
-  var ep=url+(url.indexOf('/v1/')===-1?'/v1/chat/completions':'');
+  const base=paused?.unfinished||[{role:'system',content:[sysContent,bookPrompt()].filter(Boolean).join('\n\n')}].concat(assistantTurns(msgs.slice(0,-1).filter(m=>!m.unfinished),'style'),msgs.slice(-1));
+  const apiMsgs=paused?replyTools.continuing(base,paused.content):base;
+  styling=true;
   const aiEl=document.createElement('div'),mel=$('.sty-ai-messages');aiEl.className='sty-ai-msg bot';mel?.appendChild(aiEl);
   let paint=0,latest='';
   function preview(text){
@@ -1864,12 +1944,16 @@ function sendStyAi(){var input=$('.sty-ai-input'),text=input?input.value.trim():
       aiEl.textContent=assistantBody(latest);mel.scrollTop=mel.scrollHeight;
     });
   }
-  fetch(ep,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:model,messages:apiMsgs,temperature:0.7,max_tokens:65536,stream:true})})
-    .then(r=>window.readWyrReply(r,preview)).then(raw=>{
-      const body=assistantBody(raw);if(!body)throw Error('接口未返回正文');
-      const history=getStyAiMsgs();history.push({role:'assistant',content:body});saveStyAiMsgs(history);
-    }).catch(e=>toast('回复失败：'+e.message)).finally(()=>{
-      cancelAnimationFrame(paint);ty?.classList.add('hidden');renderStyAi();
+  function update(content,unfinished){
+    const history=getStyAiMsgs(),entry={role:'assistant',content,unfinished,id:paused?.id||crypto.randomUUID()};
+    if(paused){const i=history.findIndex(m=>m.id===paused.id);if(i<0)return;history[i]=entry}
+    else history.push(entry);
+    try{localStorage.setItem(K.styAiMsgs,JSON.stringify(history))}catch{toast('本机样式对话存储空间不足')}
+  }
+  Promise.resolve().then(()=>fetch(replyTools.endpoint(url),{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:model,messages:apiMsgs,temperature:0.7,...replyTools.tokens(ac.maxTokens==null?L(K.cfg,{}):ac),stream:true})}))
+    .then(r=>replyTools.receive(r,paused?.content,preview)).then(body=>update(body))
+    .catch(e=>{if(e.partialText)update(e.partialText,base);toast('回复失败：'+e.message)}).finally(()=>{
+      styling=false;cancelAnimationFrame(paint);ty?.classList.add('hidden');renderStyAi();
     });
 }
 
@@ -2136,11 +2220,11 @@ on('.select-cancel-btn','click',function(){gMode='normal';gSel.clear();var sb=$(
 on('.select-del-btn','click',function(){if(!gSel.size)return;showConfirmModal('\u5220\u9664'+gSel.size+'\u5f20\uff1f',function(ok){if(!ok)return;var ps=[];gSel.forEach(function(k){Object.keys(nightImages).forEach(pg=>{if(nightImages[pg]===k)storeNight(pg,null)});ps.push(dbD(SB,k));const old=bgPool.get(k);bgPool.delete(k);if(old)old.then(u=>URL.revokeObjectURL(u),()=>{});Object.keys(bgKeys).forEach(function(pg){if(bgKeys[pg]===k)setBg(pg,null)})});Promise.all(ps).then(function(){gMode='normal';gSel.clear();var sb=$('.gallery-select-bar');if(sb)sb.classList.add('hidden');renderGal()})})});
 function renderGal(){dbAll(SB).then(function(items){var grid=$('.gallery-grid');if(!grid)return;const assigned=galleryNight?nightImages:bgKeys;grid.querySelectorAll('.gallery-item').forEach(el=>URL.revokeObjectURL(el.dataset.preview));grid.innerHTML='';['cover','write','draftEdit','reply','history','drafts'].forEach(function(pg){var el=$('.assign-preview-'+pg);if(el){el.textContent=assigned[pg]!=null?'\u5df2\u8bbe\u7f6e':'\u672a\u8bbe\u7f6e';el.classList.toggle('has-bg',assigned[pg]!=null)}});items.forEach(function(item){var d=document.createElement('div');d.className='gallery-item';if(Object.values(assigned).indexOf(item.key)!==-1)d.classList.add('assigned');if(gMode==='select'&&gSel.has(item.key))d.classList.add('selected');d.dataset.preview=URL.createObjectURL(new Blob([item.data]));d.style.backgroundImage='url('+d.dataset.preview+')';d.innerHTML='<div class="gallery-check">\u2713</div>';d.onclick=function(){if(gMode==='select'){gSel.has(item.key)?gSel.delete(item.key):gSel.add(item.key);d.classList.toggle('selected');var sc=$('.select-count');if(sc)sc.textContent='\u5df2\u9009 '+gSel.size}else if(gMode==='assign'&&gTarget){chooseBg(gTarget,item.key);gTarget=null;gMode='normal';$$('.assign-item').forEach(function(a){a.classList.remove('selecting')});renderGal()}else{chooseBg('cover',item.key);renderGal()}};grid.appendChild(d)})})}
 
-on('.asst-cfg-btn','click',function(e){e.preventDefault();e.stopPropagation();var c=L(K.asstCfg,{});var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.asst-api-url',c.url);g('.asst-api-key',c.key);g('.asst-api-model',c.model);g('.asst-ctx-count',getCtx().asstCount??c.ctxCount??'20');g('.asst-style',c.style);g('.asst-system',c.system||ASST_SYS);g('.asst-style-constraint',c.constraint);renderPreS(K.asstPre,$('.asst-preset-select'),$('.asst-preset-del'),$('.asst-preset-exp'));renderPreS(K.asstConPre,$('.asst-constraint-preset-select'),$('.asst-constraint-preset-del'),$('.asst-constraint-preset-exp'));var ov=$('.asst-config-overlay');if(ov)ov.classList.remove('hidden')});
+on('.asst-cfg-btn','click',function(e){e.preventDefault();e.stopPropagation();var c=L(K.asstCfg,{});var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.asst-api-url',c.url);g('.asst-api-key',c.key);g('.asst-api-model',c.model);g('.asst-api-tokens',replyTools.maxValue(c));g('.asst-ctx-count',getCtx().asstCount??c.ctxCount??'20');g('.asst-style',c.style);g('.asst-system',c.system||ASST_SYS);g('.asst-style-constraint',c.constraint);renderPreS(K.asstPre,$('.asst-preset-select'),$('.asst-preset-del'),$('.asst-preset-exp'));renderPreS(K.asstConPre,$('.asst-constraint-preset-select'),$('.asst-constraint-preset-del'),$('.asst-constraint-preset-exp'));var ov=$('.asst-config-overlay');if(ov)ov.classList.remove('hidden')});
 on('.asst-config-cancel','click',function(){var ov=$('.asst-config-overlay');if(ov)ov.classList.add('hidden')});
 on('.asst-config-overlay','click',function(e){if(e.target===$('.asst-config-overlay'))$('.asst-config-overlay').classList.add('hidden')});
-on('.asst-config-save','click',function(){SV(K.ctx,{...getCtx(),asstCount:gv('.asst-ctx-count')||'20'});SV(K.asstCfg,{url:gv('.asst-api-url'),key:gv('.asst-api-key'),model:gv('.asst-api-model'),ctxCount:gv('.asst-ctx-count'),style:gv('.asst-style'),system:gv('.asst-system'),constraint:gv('.asst-style-constraint')});var ov=$('.asst-config-overlay');if(ov)ov.classList.add('hidden')});
-on('.asst-fetch-btn','click',function(){var url=gv('.asst-api-url'),key=gv('.asst-api-key');if(!url||!key)return toast('\u5148\u586b');var btn=$('.asst-fetch-btn');if(btn)btn.classList.add('spinning');fetch(url.replace(/\/+$/,'')+'/v1/models',{headers:{'Authorization':'Bearer '+key}}).then(function(r){return r.json()}).then(function(d){var ms=(d.data||[]).map(function(m){return m.id}).sort();var input=$('.asst-api-model');if(ms.length&&input){var sel=document.createElement('select');sel.style.cssText='width:100%;padding:8px;border:.5px solid rgba(0,0,0,.06);background:rgba(255,255,255,.5);font-size:12px;border-radius:10px';ms.forEach(function(m){var o=document.createElement('option');o.value=m;o.textContent=m;if(m===input.value)o.selected=true;sel.appendChild(o)});sel.onchange=function(){input.value=sel.value;sel.parentNode.replaceChild(input,sel)};input.parentNode.replaceChild(sel,input)}}).catch(function(e){toast(e.message)}).finally(function(){if(btn)btn.classList.remove('spinning')})});
+on('.asst-config-save','click',function(){if(!validTokens('.asst-api-tokens'))return;SV(K.ctx,{...getCtx(),asstCount:gv('.asst-ctx-count')||'20'});SV(K.asstCfg,{url:gv('.asst-api-url'),key:gv('.asst-api-key'),maxTokens:gv('.asst-api-tokens'),model:gv('.asst-api-model'),ctxCount:gv('.asst-ctx-count'),style:gv('.asst-style'),system:gv('.asst-system'),constraint:gv('.asst-style-constraint')});var ov=$('.asst-config-overlay');if(ov)ov.classList.add('hidden')});
+on('.asst-fetch-btn','click',function(){var url=gv('.asst-api-url'),key=gv('.asst-api-key');if(!url||!key)return toast('\u5148\u586b');var btn=$('.asst-fetch-btn');if(btn)btn.classList.add('spinning');fetch(replyTools.endpoint(url,'models'),{headers:{'Authorization':'Bearer '+key}}).then(function(r){return r.json()}).then(function(d){var ms=(d.data||[]).map(function(m){return m.id}).sort();var input=$('.asst-api-model');if(ms.length&&input){var sel=document.createElement('select');sel.style.cssText='width:100%;padding:8px;border:.5px solid rgba(0,0,0,.06);background:rgba(255,255,255,.5);font-size:12px;border-radius:10px';ms.forEach(function(m){var o=document.createElement('option');o.value=m;o.textContent=m;if(m===input.value)o.selected=true;sel.appendChild(o)});sel.onchange=function(){input.value=sel.value;sel.parentNode.replaceChild(input,sel)};input.parentNode.replaceChild(sel,input)}}).catch(function(e){toast(e.message)}).finally(function(){if(btn)btn.classList.remove('spinning')})});
 on('.asst-clear-btn','click',function(e){e.preventDefault();e.stopPropagation();showConfirmModal('\u786e\u5b9a\u6e05\u7a7a\u5f53\u524d\u5bf9\u8bdd\uff1f',function(ok){if(!ok)return;saveCur({id:Date.now().toString(36),msgs:[]});renderAsst()})});
 on('.asst-clear-btn','touchend',function(e){e.preventDefault();e.stopPropagation()});
 
@@ -2148,7 +2232,7 @@ function renderAsst(){var cur=getCur(),el=$('.asst-messages');if(!el)return;el.i
 
 function sendA(){var input=$('.asst-input'),text=input?input.value.trim():'',cur=getCur();if(text){cur.msgs.push({role:'user',content:text});saveCur(cur);if(input)input.value='';renderAsst()}var ac=L(K.asstCfg,{});if(!ac.url||!ac.key){if(text)toast('\u8bf7\u5148\u914d\u7f6e\u52a9\u624bAPI');return}var ty=$('.asst-typing');if(ty)ty.classList.remove('hidden');var mel=$('.asst-messages');if(mel)mel.scrollTop=mel.scrollHeight;var st=ac.system||ASST_SYS;if(ac.style)st+='\n\n\u8bed\u8a00\u98ce\u683c\uff1a'+ac.style;if(ac.constraint)st+='\n\n\u3010\u98ce\u683c\u7ea6\u675f\u3011\n'+ac.constraint;
   var ePl=getPlugins().filter(function(p){return p.enabled});if(ePl.length){var pc='\n\n[\u5f53\u524d\u542f\u7528\u63d2\u4ef6]\n';ePl.forEach(function(p,i){pc+='[\u63d2\u4ef6'+i+':'+p.name+']\n';if(p.css)pc+='CSS:\n'+p.css+'\n';if(p.logic)pc+='Logic:\n'+p.logic+'\n'});st+=pc}
-  var msgs=[{role:'system',content:[st,bookPrompt()].filter(Boolean).join('\n\n')}].concat(assistantTurns(cur.msgs.slice(0,-1),'main'),assistantTurns(cur.msgs.slice(-1)));var ep=ac.url.replace(/\/+$/,'');if(ep.indexOf('/v1/')===-1)ep+='/v1/chat/completions';fetch(ep,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+ac.key},body:JSON.stringify({model:ac.model||'gpt-4o',messages:msgs,temperature:0.7,max_tokens:65536})}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){var rp=d.choices&&d.choices[0]&&d.choices[0].message?d.choices[0].message.content:'';rp=assistantBody(rp);if(!rp)throw Error('接口未返回正文');var c2=getCur();c2.msgs.push({role:'assistant',content:rp});saveCur(c2);renderAsst()}).catch(function(e){var c2=getCur();c2.msgs.push({role:'assistant',content:'\u5931\u8d25\uff1a'+e.message});saveCur(c2);renderAsst()})}
+  var msgs=[{role:'system',content:[st,bookPrompt()].filter(Boolean).join('\n\n')}].concat(assistantTurns(cur.msgs.slice(0,-1),'main'),assistantTurns(cur.msgs.slice(-1)));var ep=replyTools.endpoint(ac.url);fetch(ep,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+ac.key},body:JSON.stringify({model:ac.model||'gpt-4o',messages:msgs,temperature:0.7,...replyTools.tokens(ac)})}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){var rp=d.choices&&d.choices[0]&&d.choices[0].message?d.choices[0].message.content:'';rp=assistantBody(rp);if(!rp)throw Error('接口未返回正文');var c2=getCur();c2.msgs.push({role:'assistant',content:rp});saveCur(c2);renderAsst()}).catch(function(e){var c2=getCur();c2.msgs.push({role:'assistant',content:'\u5931\u8d25\uff1a'+e.message});saveCur(c2);renderAsst()})}
 
 function newConvo(){var cur=getCur();if(cur.msgs.length>0){var a=getArch();a.unshift({id:cur.id||'x',title:(cur.msgs[0]&&cur.msgs[0].content||'').slice(0,30),msgs:cur.msgs,ts:Date.now()});if(a.length>30)a.length=30;saveArch(a)}saveCur({id:Date.now().toString(36),msgs:[]});renderAsst();toast('\u5df2\u65b0\u5efa\u5bf9\u8bdd')}
 on('.asst-new-btn','click',function(e){e.preventDefault();e.stopPropagation();newConvo()});
@@ -2169,16 +2253,16 @@ function applyPl(){PluginAPI.clearIntervals();PluginAPI.clearDecor();$$('.plugin
 
 function renderPreS(sk,sel,del,exp){if(!sel)return;var l=getP(sk);sel.innerHTML='<option value="">-- \u9884\u8bbe --</option>';l.forEach(function(p,i){var o=document.createElement('option');o.value=i;o.textContent=p.name;sel.appendChild(o)});if(del)del.classList.add('hidden');if(exp)exp.classList.add('hidden')}
 
-function regP(sb,ni,se,de,ex,sk,gf,lf){var sbe=$(sb),see=$(se),dee=$(de),exe=$(ex),nie=$(ni);if(!sbe||!see)return;sbe.onclick=function(){var n=nie?nie.value.trim():'';if(!n)return;var l=getP(sk);var data=gf();data.name=n;l.push(data);saveP(sk,l);if(nie)nie.value='';renderPreS(sk,see,dee,exe)};see.onchange=function(){var i=this.value;if(i===''){if(dee)dee.classList.add('hidden');if(exe)exe.classList.add('hidden');return}lf(getP(sk)[+i]);if(dee)dee.classList.remove('hidden');if(exe)exe.classList.remove('hidden')};if(dee)dee.onclick=function(){var i=see.value;if(i==='')return;var l=getP(sk);l.splice(+i,1);saveP(sk,l);renderPreS(sk,see,dee,exe)};if(exe)exe.onclick=function(){var i=see.value;if(i==='')return;var p=getP(sk)[+i];dlJ({type:'preset',name:p.name,data:p},(p.name||'\u9884\u8bbe')+'.json')}}
+function regP(sb,ni,se,de,ex,sk,gf,lf){var sbe=$(sb),see=$(se),dee=$(de),exe=$(ex),nie=$(ni);if(!sbe||!see)return;sbe.onclick=function(){var n=nie?nie.value.trim():'';if(!n)return;var l=getP(sk);var data=gf();if('maxTokens' in data)try{replyTools.tokens(data)}catch(e){toast(e.message);return}data.name=n;l.push(data);saveP(sk,l);if(nie)nie.value='';renderPreS(sk,see,dee,exe)};see.onchange=function(){var i=this.value;if(i===''){if(dee)dee.classList.add('hidden');if(exe)exe.classList.add('hidden');return}lf(getP(sk)[+i]);if(dee)dee.classList.remove('hidden');if(exe)exe.classList.remove('hidden')};if(dee)dee.onclick=function(){var i=see.value;if(i==='')return;var l=getP(sk);l.splice(+i,1);saveP(sk,l);renderPreS(sk,see,dee,exe)};if(exe)exe.onclick=function(){var i=see.value;if(i==='')return;var p=getP(sk)[+i];dlJ({type:'preset',name:p.name,data:p},(p.name||'\u9884\u8bbe')+'.json')}}
 
-on('.settings-btn','click',function(e){e.stopPropagation();if(cP)cP.classList.add('hidden');var c=L(K.cfg,{});var g=function(s,v){var el=$(s);if(el)el.value=v};letterFiles.load(c);g('.config-url',c.url||'');g('.config-key',c.key||'');g('.config-model-manual',c.model||'');g('.config-system',c.system||DEFAULT_REPLY_SYSTEM);g('.config-reply-format',c.replyFormat??DEFAULT_REPLY_FORMAT);g('.config-chara',localStorage.getItem(K.chara)||'');g('.config-user-persona',localStorage.getItem(K.userP)||'');var t=L(K.theme,{});fillLook(t);g('.theme-bg-color',t.bg||'#ffffff');g('.theme-bg-input',t.bg||'#ffffff');g('.theme-text-color',t.text||'#2c2c2c');g('.theme-text-input',t.text||'#2c2c2c');g('.theme-accent-color',t.accent||'#1a1a1a');g('.theme-accent-input',t.accent||'#1a1a1a');g('.theme-font-size',t.fsize||14);var sv=$('.theme-font-size + .size-val');if(sv)sv.textContent=(t.fsize||14)+'px';g('.font-url-input',localStorage.getItem(K.fontUrl)||'');g('.font-user-url-input',localStorage.getItem(K.fontUrlU)||'');g('.font-char-url-input',localStorage.getItem(K.fontUrlC)||'');var cx=getCtx();g('.ctx-letter-count',cx.letterCount??'5');g('.ctx-asst-count',cx.asstCount??L(K.asstCfg,{}).ctxCount??'20');for(const k of assistantKinds)g('.ctx-'+k,cx[k]??'');renderPreS(K.preConn,$('.conn-preset-select'),$('.conn-preset-del'),$('.conn-preset-exp'));renderPreS(K.preSys,$('.sys-preset-select'),$('.sys-preset-del'),$('.sys-preset-exp'));renderPreS(K.preTheme,$('.theme-preset-select'),$('.theme-preset-del'),$('.theme-preset-exp'));renderPreS(K.preChar,$('.char-preset-select'),$('.char-preset-del'),$('.char-preset-exp'));(function(){var _cid=getCurCharId();if(_cid!=='default'){var _cps=getP(K.preChar);for(var _ci=0;_ci<_cps.length;_ci++){if(_cps[_ci].charId===_cid){var _cs=$('.char-preset-select');if(_cs){_cs.value=_ci;var _cd=$('.char-preset-del'),_ce=$('.char-preset-exp');if(_cd)_cd.classList.remove('hidden');if(_ce)_ce.classList.remove('hidden')}break}}}})();
+on('.settings-btn','click',function(e){e.stopPropagation();if(cP)cP.classList.add('hidden');var c=L(K.cfg,{});var g=function(s,v){var el=$(s);if(el)el.value=v};letterFiles.load(c);g('.config-url',c.url||'');g('.config-key',c.key||'');g('.config-model-manual',c.model||'');g('.config-tokens',replyTools.maxValue(c));g('.config-system',c.system||DEFAULT_REPLY_SYSTEM);g('.config-reply-format',c.replyFormat??DEFAULT_REPLY_FORMAT);g('.config-chara',localStorage.getItem(K.chara)||'');g('.config-user-persona',localStorage.getItem(K.userP)||'');var t=L(K.theme,{});fillLook(t);g('.theme-bg-color',t.bg||'#ffffff');g('.theme-bg-input',t.bg||'#ffffff');g('.theme-text-color',t.text||'#2c2c2c');g('.theme-text-input',t.text||'#2c2c2c');g('.theme-accent-color',t.accent||'#1a1a1a');g('.theme-accent-input',t.accent||'#1a1a1a');g('.theme-font-size',t.fsize||14);var sv=$('.theme-font-size + .size-val');if(sv)sv.textContent=(t.fsize||14)+'px';g('.font-url-input',localStorage.getItem(K.fontUrl)||'');g('.font-user-url-input',localStorage.getItem(K.fontUrlU)||'');g('.font-char-url-input',localStorage.getItem(K.fontUrlC)||'');var cx=getCtx();g('.ctx-letter-count',cx.letterCount??'5');g('.ctx-asst-count',cx.asstCount??L(K.asstCfg,{}).ctxCount??'20');for(const k of assistantKinds)g('.ctx-'+k,cx[k]??'');renderPreS(K.preConn,$('.conn-preset-select'),$('.conn-preset-del'),$('.conn-preset-exp'));renderPreS(K.preSys,$('.sys-preset-select'),$('.sys-preset-del'),$('.sys-preset-exp'));renderPreS(K.preTheme,$('.theme-preset-select'),$('.theme-preset-del'),$('.theme-preset-exp'));renderPreS(K.preChar,$('.char-preset-select'),$('.char-preset-del'),$('.char-preset-exp'));(function(){var _cid=getCurCharId();if(_cid!=='default'){var _cps=getP(K.preChar);for(var _ci=0;_ci<_cps.length;_ci++){if(_cps[_ci].charId===_cid){var _cs=$('.char-preset-select');if(_cs){_cs.value=_ci;var _cd=$('.char-preset-del'),_ce=$('.char-preset-exp');if(_cd)_cd.classList.remove('hidden');if(_ce)_ce.classList.remove('hidden')}break}}}})();
   loadRolePrompt();
   $('.world-rows').replaceChildren();blocks().forEach(x=>bookRow(x));
   showConfigTab($('.config-overlay .tab-item[data-tab="conn"]'));
   var co=$('.config-overlay');if(co)co.classList.remove('hidden')});
 on('.config-cancel','click',function(){applyTheme(L(K.theme,{}));var co=$('.config-overlay');if(co)co.classList.add('hidden')});
 on('.config-overlay','click',function(e){if(e.target===$('.config-overlay'))$('.config-cancel').click()});
-on('.config-save','click',function(){saveRolePromptField();SV(bookKey,readBookForm());SV(K.cfg,{...letterFiles.config(),url:gv('.config-url'),key:gv('.config-key'),model:gv('.config-model-manual')||'gpt-4o',system:gv('.config-system'),replyFormat:gv('.config-reply-format')});localStorage.setItem(K.chara,gv('.config-chara'));localStorage.setItem(K.userP,gv('.config-user-persona'));SV(K.theme,{...readLook(),toolMask:Number(gv('.tool-mask')),bg:gv('.theme-bg-color')||'#ffffff',text:gv('.theme-text-color')||'#2c2c2c',accent:gv('.theme-accent-color')||'#1a1a1a',fsize:+(gv('.theme-font-size'))||14});applyTheme(L(K.theme,{}));localStorage.setItem(K.fontUrl,gv('.font-url-input'));localStorage.setItem(K.fontUrlU,gv('.font-user-url-input'));localStorage.setItem(K.fontUrlC,gv('.font-char-url-input'));applyFont();SV(K.ctx,{letterCount:gv('.ctx-letter-count')||'5',letterHidden:getCtx().letterHidden||'',asstCount:gv('.ctx-asst-count')||'20',...Object.fromEntries(assistantKinds.map(k=>[k,gv('.ctx-'+k)]))});var co=$('.config-overlay');if(co)co.classList.add('hidden')});
+on('.config-save','click',function(){if(!validTokens('.config-tokens'))return;saveRolePromptField();SV(bookKey,readBookForm());SV(K.cfg,{...letterFiles.config(),url:gv('.config-url'),key:gv('.config-key'),maxTokens:gv('.config-tokens'),model:gv('.config-model-manual')||'gpt-4o',system:gv('.config-system'),replyFormat:gv('.config-reply-format')});localStorage.setItem(K.chara,gv('.config-chara'));localStorage.setItem(K.userP,gv('.config-user-persona'));SV(K.theme,{...readLook(),toolMask:Number(gv('.tool-mask')),bg:gv('.theme-bg-color')||'#ffffff',text:gv('.theme-text-color')||'#2c2c2c',accent:gv('.theme-accent-color')||'#1a1a1a',fsize:+(gv('.theme-font-size'))||14});applyTheme(L(K.theme,{}));localStorage.setItem(K.fontUrl,gv('.font-url-input'));localStorage.setItem(K.fontUrlU,gv('.font-user-url-input'));localStorage.setItem(K.fontUrlC,gv('.font-char-url-input'));applyFont();SV(K.ctx,{letterCount:gv('.ctx-letter-count')||'5',letterHidden:getCtx().letterHidden||'',asstCount:gv('.ctx-asst-count')||'20',...Object.fromEntries(assistantKinds.map(k=>[k,gv('.ctx-'+k)]))});var co=$('.config-overlay');if(co)co.classList.add('hidden')});
 
 function showConfigTab(tab){
   const modal=tab.closest('.config-modal');
@@ -2198,10 +2282,10 @@ $$('.tab-item').forEach(tab=>tab.addEventListener('click',()=>showConfigTab(tab)
 function syncColor(picker,input){var pk=$(picker),inp=$(input);if(pk)pk.addEventListener('input',function(){if(inp)inp.value=this.value});if(inp)inp.addEventListener('change',function(){var v=this.value.trim();if(/^#[0-9a-fA-F]{3,8}$/.test(v)&&pk)pk.value=v.length===4?'#'+v[1]+v[1]+v[2]+v[2]+v[3]+v[3]:v})}
 syncColor('.theme-bg-color','.theme-bg-input');syncColor('.theme-text-color','.theme-text-input');syncColor('.theme-accent-color','.theme-accent-input');
 on('.theme-font-size','input',function(){var sv=$('.theme-font-size + .size-val');if(sv)sv.textContent=this.value+'px';W.style.setProperty('--fsize',this.value+'px')});
-on('.fetch-models-btn','click',function(){var u=gv('.config-url'),k=gv('.config-key');if(!u||!k)return;var btn=$('.fetch-models-btn');if(btn)btn.classList.add('spinning');fetch(u.replace(/\/+$/,'')+'/v1/models',{headers:{'Authorization':'Bearer '+k}}).then(function(r){return r.json()}).then(function(d){var sel=$('.config-model-select');if(!sel)return;sel.innerHTML='';(d.data||[]).map(function(m){return m.id}).sort().forEach(function(m){var o=document.createElement('option');o.value=m;o.textContent=m;sel.appendChild(o)});var mi=$('.config-model-manual');if(sel.options.length&&mi)mi.value=sel.value}).catch(function(){}).finally(function(){if(btn)btn.classList.remove('spinning')})});
+on('.fetch-models-btn','click',function(){var u=gv('.config-url'),k=gv('.config-key');if(!u||!k)return;var btn=$('.fetch-models-btn');if(btn)btn.classList.add('spinning');fetch(replyTools.endpoint(u,'models'),{headers:{'Authorization':'Bearer '+k}}).then(function(r){return r.json()}).then(function(d){var sel=$('.config-model-select');if(!sel)return;sel.innerHTML='';(d.data||[]).map(function(m){return m.id}).sort().forEach(function(m){var o=document.createElement('option');o.value=m;o.textContent=m;sel.appendChild(o)});var mi=$('.config-model-manual');if(sel.options.length&&mi)mi.value=sel.value}).catch(function(){}).finally(function(){if(btn)btn.classList.remove('spinning')})});
 on('.config-model-select','change',function(){var mi=$('.config-model-manual');if(this.value&&mi)mi.value=this.value});
 
-regP('.conn-preset-save','.conn-preset-name','.conn-preset-select','.conn-preset-del','.conn-preset-exp',K.preConn,function(){return{url:gv('.config-url'),key:gv('.config-key'),model:gv('.config-model-manual')}},function(p){var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.config-url',p.url);g('.config-key',p.key);g('.config-model-manual',p.model)});
+regP('.conn-preset-save','.conn-preset-name','.conn-preset-select','.conn-preset-del','.conn-preset-exp',K.preConn,function(){return{url:gv('.config-url'),key:gv('.config-key'),maxTokens:gv('.config-tokens'),model:gv('.config-model-manual')}},function(p){var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.config-url',p.url);g('.config-key',p.key);g('.config-model-manual',p.model);g('.config-tokens',replyTools.maxValue(p))});
 regP('.sys-preset-save','.sys-preset-name','.sys-preset-select','.sys-preset-del','.sys-preset-exp',K.preSys,function(){return{system:gv('.config-system')}},function(p){var el=$('.config-system');if(el)el.value=p.system||''});
 regP('.theme-preset-save','.theme-preset-name','.theme-preset-select','.theme-preset-del','.theme-preset-exp',K.preTheme,function(){return{...readLook(),bg:gv('.theme-bg-color'),text:gv('.theme-text-color'),accent:gv('.theme-accent-color'),fsize:+(gv('.theme-font-size'))||14,fontUrl:gv('.font-url-input'),fontUrlU:gv('.font-user-url-input'),fontUrlC:gv('.font-char-url-input')}},function(p){fillLook(p);paintLook(p);var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.theme-bg-color',p.bg);g('.theme-bg-input',p.bg);g('.theme-text-color',p.text);g('.theme-text-input',p.text);g('.theme-accent-color',p.accent);g('.theme-accent-input',p.accent);g('.theme-font-size',p.fsize||14);var sv=$('.theme-font-size + .size-val');if(sv)sv.textContent=(p.fsize||14)+'px';g('.font-url-input',p.fontUrl);g('.font-user-url-input',p.fontUrlU);g('.font-char-url-input',p.fontUrlC)});
 let namedDefaultRole = '';
@@ -2286,8 +2370,8 @@ $('.char-preset-del').onclick=function(){const role=getP(K.preChar)[Number($('.c
   $('.char-preset-del').classList.remove('hidden');
   $('.char-preset-exp').classList.remove('hidden');
 };
-regP('.char-preset-api-save','.char-preset-api-name','.char-preset-api-select','.char-preset-api-del','.char-preset-api-exp',K.charApiPre,function(){return{url:gv('.char-api-url'),key:gv('.char-api-key'),model:gv('.char-api-model'),prompt:gv('.char-api-prompt')}},function(p){var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.char-api-url',p.url);g('.char-api-key',p.key);g('.char-api-model',p.model);g('.char-api-prompt',p.prompt)});
-regP('.asst-preset-save','.asst-preset-name','.asst-preset-select','.asst-preset-del','.asst-preset-exp',K.asstPre,function(){return{url:gv('.asst-api-url'),key:gv('.asst-api-key'),model:gv('.asst-api-model'),ctxCount:gv('.asst-ctx-count'),style:gv('.asst-style'),system:gv('.asst-system'),constraint:gv('.asst-style-constraint')}},function(p){var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.asst-api-url',p.url);g('.asst-api-key',p.key);g('.asst-api-model',p.model);g('.asst-ctx-count',p.ctxCount||'20');g('.asst-style',p.style);g('.asst-system',p.system);g('.asst-style-constraint',p.constraint)});
+regP('.char-preset-api-save','.char-preset-api-name','.char-preset-api-select','.char-preset-api-del','.char-preset-api-exp',K.charApiPre,function(){return{url:gv('.char-api-url'),key:gv('.char-api-key'),maxTokens:gv('.char-api-tokens'),model:gv('.char-api-model'),prompt:gv('.char-api-prompt')}},function(p){var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.char-api-url',p.url);g('.char-api-key',p.key);g('.char-api-model',p.model);g('.char-api-tokens',replyTools.maxValue(p));g('.char-api-prompt',p.prompt)});
+regP('.asst-preset-save','.asst-preset-name','.asst-preset-select','.asst-preset-del','.asst-preset-exp',K.asstPre,function(){return{url:gv('.asst-api-url'),key:gv('.asst-api-key'),maxTokens:gv('.asst-api-tokens'),model:gv('.asst-api-model'),ctxCount:gv('.asst-ctx-count'),style:gv('.asst-style'),system:gv('.asst-system'),constraint:gv('.asst-style-constraint')}},function(p){var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.asst-api-url',p.url);g('.asst-api-key',p.key);g('.asst-api-model',p.model);g('.asst-api-tokens',replyTools.maxValue(p));g('.asst-ctx-count',p.ctxCount||'20');g('.asst-style',p.style);g('.asst-system',p.system);g('.asst-style-constraint',p.constraint)});
 regP('.asst-constraint-preset-save','.asst-constraint-preset-name','.asst-constraint-preset-select','.asst-constraint-preset-del','.asst-constraint-preset-exp',K.asstConPre,function(){return{constraint:gv('.asst-style-constraint')}},function(p){var el=$('.asst-style-constraint');if(el)el.value=p.constraint||''});
 
 on('.conn-import-trigger','click',function(e){e.preventDefault();impJ(function(d){if(!d||!d.data)return;var l=getP(K.preConn);l.push(d.data);saveP(K.preConn,l);renderPreS(K.preConn,$('.conn-preset-select'),$('.conn-preset-del'),$('.conn-preset-exp'))})});
@@ -2348,10 +2432,10 @@ on('.user-trigger','click',function(e){e.preventDefault();oF($('.user-file-input
 on('.user-file-input','change',function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(e){var el=$('.config-user-persona');if(el)el.value=e.target.result;var un=$('.user-upload-name');if(un)un.textContent=f.name;var uc=$('.user-clear-btn');if(uc)uc.classList.remove('hidden')};r.readAsText(f);this.value=''});
 on('.user-clear-btn','click',function(){var el=$('.config-user-persona');if(el)el.value='';localStorage.removeItem(K.userP);var un=$('.user-upload-name');if(un)un.textContent='\u672a\u5bfc\u5165';var uc=$('.user-clear-btn');if(uc)uc.classList.add('hidden')});
 
-on('.char-api-btn','click',function(){var c=L(K.charApi+'_'+getCurCharId(),{});var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.char-api-url',c.url);g('.char-api-key',c.key);g('.char-api-model',c.model);g('.char-api-prompt',c.prompt);renderPreS(K.charApiPre,$('.char-preset-api-select'),$('.char-preset-api-del'),$('.char-preset-api-exp'));var ov=$('.char-api-overlay');if(ov)ov.classList.remove('hidden')});
+on('.char-api-btn','click',function(){var c=L(K.charApi+'_'+getCurCharId(),{});var g=function(s,v){var el=$(s);if(el)el.value=v||''};g('.char-api-url',c.url);g('.char-api-key',c.key);g('.char-api-model',c.model);g('.char-api-tokens',replyTools.maxValue(c));g('.char-api-prompt',c.prompt);renderPreS(K.charApiPre,$('.char-preset-api-select'),$('.char-preset-api-del'),$('.char-preset-api-exp'));var ov=$('.char-api-overlay');if(ov)ov.classList.remove('hidden')});
 on('.char-api-cancel','click',function(){var ov=$('.char-api-overlay');if(ov)ov.classList.add('hidden')});
 on('.char-api-overlay','click',function(e){if(e.target===$('.char-api-overlay'))$('.char-api-overlay').classList.add('hidden')});
-on('.char-api-save','click',function(){SV(K.charApi+'_'+getCurCharId(),{url:gv('.char-api-url'),key:gv('.char-api-key'),model:gv('.char-api-model'),prompt:gv('.char-api-prompt')});var ov=$('.char-api-overlay');if(ov)ov.classList.add('hidden')});
+on('.char-api-save','click',function(){if(!validTokens('.char-api-tokens'))return;SV(K.charApi+'_'+getCurCharId(),{url:gv('.char-api-url'),key:gv('.char-api-key'),maxTokens:gv('.char-api-tokens'),model:gv('.char-api-model'),prompt:gv('.char-api-prompt')});var ov=$('.char-api-overlay');if(ov)ov.classList.add('hidden')});
 
 function toolMask(n){const v=Number.isFinite(Number(n))?Math.max(0,Math.min(100,Number(n))):90;W.style.setProperty('--tool-white',v/100);$('.tool-mask').value=v;$('.tool-mask-value').textContent=v+'%'}
 on('.tool-mask','input',function(){toolMask(this.value)});
