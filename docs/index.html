@@ -829,6 +829,7 @@ window.wyrReplyTools=(()=>{
     return continuation&&!/^\s*<(think|thinking|reasoning|analysis)\b/i.test(text)?text:window.wyrAssistantBody(text);
   }
   function partialError(message,text,code){const e=Error(message);e.code=code;e.partialText=visible(text,true);return e}
+  function checkpoint(error,received='',previous=''){for(const text of [error?.partialText,received,previous])if(typeof text==='string'&&text)return text;return ''}
   async function receive(response,previous='',onText){
     const merge=chunk=>append(previous,visible(chunk,!!previous));
     try{
@@ -842,7 +843,7 @@ window.wyrReplyTools=(()=>{
     }
   }
   function control(action,label='续写'){const b=document.createElement('button');b.type='button';b.className='wyr-continue';b.title=label;b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h8M5 11h5M5 16h6m3-5 5 5-5 5m5-5h-7"/></svg>';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await action(b)}catch(e){b.title=e.message}finally{b.disabled=false}};return b}
-  return {tokens,maxValue,endpoint,append,messages,continuing,partialError,control,receive};
+  return {tokens,maxValue,endpoint,append,messages,continuing,partialError,checkpoint,control,receive};
 })();
 window.readWyrReply=async function(response,onText){
   if(!response.ok){
@@ -1813,11 +1814,13 @@ async function doReq(c,p,turn,retry,prepared,paused=null){
   async function sendReq(userContent,saved){
     const base=saved||replyTools.messages([...sys,...ctx,{role:'user',content:userContent}]);
     const messages=paused?replyTools.continuing(base,paused.partial):base;
+    let received='';
     try {
       const endpoint=replyTools.endpoint(c.url);
       const response = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages,temperature:0.7,...replyTools.tokens(c),stream:true})});
       if(response.status===413)throw Error('请求太大，请缩短正文或拆分附件');
-      const parsed=await letterFiles.parse(stripThinking(await replyTools.receive(response,paused?.partial)),c);
+      received=await replyTools.receive(response,paused?.partial);
+      const parsed=await letterFiles.parse(stripThinking(received),c);
       const result = pT(parsed.body);
       const snapshot = await replySnapshot;
       if(!result.body.trim())throw Error('收到空回信');
@@ -1831,9 +1834,10 @@ async function doReq(c,p,turn,retry,prepared,paused=null){
         displayReplyFiles(received);
       }
     } catch (error) {
-      if(error.partialText||paused){
-        const data=error.partialText?{text:p,turn,snapshot:await replySnapshot,base,partial:error.partialText}:paused;
-        if(error.partialText)await rawPut(DT,'wyr.pending-letter:'+roleId,data);
+      const partial=replyTools.checkpoint(error,received,paused?.partial);
+      if(partial||paused){
+        const data=partial?{text:p,turn,snapshot:await replySnapshot,base,partial}:paused;
+        if(partial)await rawPut(DT,'wyr.pending-letter:'+roleId,data);
         if(belongsToView())showPartialLetter(roleId,data,error.message);
         return false;
       }
@@ -1862,14 +1866,15 @@ async function retryLetterFiles(item,button){
       {role:'assistant',content:item.a+letterFiles.memory(item.files)},
       {role:'user',content:'只补寄上封回信中未成功生成的附件，用约定的附件标记。不要重写正文，不重复已有附件。'}];
     if(!prepared.pictures.length)messages[1].content=messages[1].content[0].text;
-    let result,partial;
+    let result,partial,received='';
     const base=item.filePause?.base||messages;
     try{
       const input=item.filePause?replyTools.continuing(base,item.filePause.text):base;
       const response=await fetch(replyTools.endpoint(c.url),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},body:JSON.stringify({model:c.model||'gpt-4o',messages:input,temperature:0.7,...replyTools.tokens(c),stream:true})});
-      result=await letterFiles.parse(stripThinking(await replyTools.receive(response,item.filePause?.text)),c);
+      received=await replyTools.receive(response,item.filePause?.text);
+      result=await letterFiles.parse(stripThinking(received),c);
       if(!result.files.length)throw Error('未收到完整附件');
-    }catch(e){if(!e.partialText)throw e;partial={base,text:e.partialText}}
+    }catch(e){const text=replyTools.checkpoint(e,received,item.filePause?.text);if(!text)throw e;partial={base,text}}
     const key=['body',meta.bucket,meta.rid];let updated;
     await ledgerTx(await openDB(),'readwrite',st=>{
       const req=st.get(key);req.onsuccess=()=>{

@@ -589,7 +589,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       }
       work.messages.splice(insertAt,0,response);
     }
-    let checkpoint=Date.now();
+    let checkpoint=Date.now(),received='';
     function preview(chunk){
       live(chunk);
       if(Date.now()-checkpoint<5000)return;
@@ -605,7 +605,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
     }
     try{
       const res=await request(config,'chat/completions',{method:'POST',body:JSON.stringify({model:config.model,messages,...rt.tokens(config),stream:true}),signal:controller.signal});
-      const raw=await rt.receive(res,previous,preview);
+      const raw=received=await rt.receive(res,previous,preview);
       controller.signal.throwIfAborted();
       if(typeof raw!=='string'||!raw.trim()) throw Error('接口返回了空回复，尚未收到可解析的作品内容。');
       let {html,label}=designReply(raw);
@@ -619,7 +619,7 @@ window.installDesignStudio = function ({mail, handoff, openAppearance, refreshSt
       const response={role:'assistant',text:raw,label:label||(version?'第 '+version+' 稿':raw),version,replyTo:userIndex};
       install(response);
     }catch(error){
-      const partial=controller.signal.aborted?previous:error.partialText||previous;
+      const partial=controller.signal.aborted?previous:rt.checkpoint(error,received,previous);
       if(!partial)throw error;
       message.state='sent';
       install({role:'assistant',replyTo:userIndex,text:partial,unfinished:{base,draft},failed:controller.signal.aborted?'续写已停止':error.message||'未完成'});
