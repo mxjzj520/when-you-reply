@@ -1464,5 +1464,5 @@ try {
   syncTheme();
   if (parent !== window) new MutationObserver(syncTheme).observe(host, {attributes:true, attributeFilter:['class']});
 } catch {}
-restorePlayback();
+if(localStorage.getItem('wyr.music.auto-play')==='true')restorePlayback();
 </script></html>

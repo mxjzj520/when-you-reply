@@ -140,6 +140,12 @@ SOFTWARE.
     reset.push(()=>{expand(false);sync()});expand(false);sync();
   }
   preset('conn','连接预设');preset('theme','外观预设');preset('char','角色预设');
+  const musicGroup=element('section','st-group st-music-group'),musicRow=element('div','st-music-row'),musicCopy=element('div','st-music-copy');
+  musicCopy.append(element('div','st-music-label','进入网站时自动播放音乐'),element('small','st-music-note','关闭后仍可手动播放'));
+  const musicToggle=button('进入网站时自动播放音乐');musicToggle.classList.add('st-music-toggle');musicToggle.setAttribute('role','switch');
+  const syncMusicToggle=()=>musicToggle.setAttribute('aria-checked',String(localStorage.getItem('wyr.music.auto-play')==='true'));
+  musicToggle.onclick=()=>musicToggle.setAttribute('aria-checked',String(musicToggle.getAttribute('aria-checked')!=='true'));
+  musicRow.append(musicCopy,musicToggle);musicGroup.append(title('音乐'),musicRow);q('[data-panel=conn]').append(musicGroup);reset.push(syncMusicToggle);syncMusicToggle();
   labelField('.config-url','API 地址');labelField('.config-key','API 密钥');labelField('.config-model-manual','模型');
   const url=q('.config-url'),key=q('.config-key'),manual=q('.config-model-manual');
   url.placeholder='https://';url.inputMode='url';url.spellcheck=false;
