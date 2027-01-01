@@ -1824,14 +1824,14 @@ async function doReq(c,p,turn,retry,prepared,paused=null){
       const result = pT(parsed.body);
       const snapshot = await replySnapshot;
       if(!result.body.trim())throw Error('收到空回信');
-      const received=await addH(roleId,p,result.body,result.title,snapshot,turn,parsed);
-      if (roleId === getCurCharId() && (!currentReply || currentReply.view < view)) currentReply = {...received,view};
+      const savedReply=await addH(roleId,p,result.body,result.title,snapshot,turn,parsed);
+      if (roleId === getCurCharId() && (!currentReply || currentReply.view < view)) currentReply = {...savedReply,view};
       if (belongsToView()) {
-        viewedReply=received;selectBar.hidden=true;
+        viewedReply=savedReply;selectBar.hidden=true;
         lR.classList.remove('loading');
         lastResp = result.body;
         renderAndApplyFonts(lR,result.body,'char');
-        displayReplyFiles(received);
+        displayReplyFiles(savedReply);
       }
     } catch (error) {
       const partial=replyTools.checkpoint(error,received,paused?.partial);
